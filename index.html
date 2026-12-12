@@ -354,11 +354,11 @@ const Core = (() => {
 
   // Sportarten -> Valhalla-Profile
   const SPORTS = {
-    gravel:  { name: 'Gravel',   detour: 1.3 },
-    mtb:     { name: 'MTB',      detour: 1.35 },
-    rennrad: { name: 'Rennrad',  detour: 1.3 },
-    laufen:  { name: 'Laufen',   detour: 1.25 },
-    wandern: { name: 'Wandern',  detour: 1.25 },
+    gravel:  { name: 'Gravel',   detour: 1.5 },
+    mtb:     { name: 'MTB',      detour: 1.55 },
+    rennrad: { name: 'Rennrad',  detour: 1.4 },
+    laufen:  { name: 'Laufen',   detour: 1.4 },
+    wandern: { name: 'Wandern',  detour: 1.4 },
   };
   function costing(sport, km, hm) {
     const r = hm / Math.max(1, km), hills = r < 8 ? 0.05 : r < 15 ? 0.3 : r < 25 ? 0.6 : 0.9;
@@ -636,7 +636,7 @@ const aside = document.querySelector('aside');
 aside.insertAdjacentHTML('beforeend', `
   <section class="sec" id="resSec" hidden><h2>Varianten <span>beste zuerst</span></h2><div id="res" style="padding:0"></div><div id="dl"></div></section>
   <details><summary>Einstellungen &amp; Hinweise</summary>
-    <p>Version 2026-12-12g</p>
+    <p>Version 2026-12-12h</p>
     <label>Routing-Server (Valhalla)<input type="url" id="srv"></label>
     <label>Wegpunkte pro Anfrage<input type="number" id="chunk" min="2" max="10"></label>
     <label>Pause zwischen Anfragen (ms)<input type="number" id="pause" min="0" max="5000" step="100"></label>
@@ -783,9 +783,21 @@ $('go').onclick = async () => {
   for (let i = 0; i < vs.length && !stop; i++) {
     const step = (k, n) => { const frac = (i + (k === 'hm' ? 0.95 : (k - 1) / n)) / vs.length; $('barI').style.width = (frac * 100).toFixed(0) + '%'; $('prog').textContent = `Variante ${i + 1} von ${vs.length} · ` + (k === 'hm' ? 'Höhenmeter' : `Abschnitt ${k}/${n}`); };
     try {
-      const r = await Core.runVariant(cl, c, vs[i], d, step);
-      results.push(r); ratios.push(r.routeShapeKm / r.shapeKm);
-      d = Math.min(2.2, Math.max(1.05, ratios.reduce((a, b) => a + b, 0) / ratios.length)); detour = d;
+      const dUsed = d, lim = c.km, aim = lim * 0.92;
+      let r = await Core.runVariant(cl, c, vs[i], dUsed, step);
+      const learn = x => { ratios.push(x.routeShapeKm / x.shapeKm); d = Math.min(2.4, Math.max(1.05, ratios.reduce((a, b) => a + b, 0) / ratios.length)); detour = d; };
+      learn(r);
+      // Größe nachjustieren, wenn deutlich zu lang oder zu kurz
+      if (!stop && (r.km > lim * 1.03 || r.km < lim * 0.72)) {
+        const f = Math.min(1.6, Math.max(0.45, aim / r.km)), v2 = { ...vs[i], sc: vs[i].sc * f };
+        try {
+          const r2 = await Core.runVariant(cl, c, v2, dUsed, (k, n) => { step(k, n); $('prog').textContent += ' · Größe angepasst'; });
+          learn(r2);
+          const fits = x => x.km <= lim * 1.05;
+          if ((fits(r2) && !fits(r)) || (fits(r2) === fits(r) && Math.abs(r2.km - aim) < Math.abs(r.km - aim))) { r2.adjusted = true; r = r2; }
+        } catch (e) { /* erste Version behalten */ }
+      }
+      results.push(r);
     } catch (err) { results.push({ fail: String(err.message || err), v: vs[i] }); }
     renderRes(c);
     if (sel < 0) { const best = rankList(c).find(x => !x.fail); if (best) select(best, c, false); }
@@ -813,7 +825,7 @@ function renderRes(c) {
     ? `<div class="card fail"><svg viewBox="0 0 110 84"></svg><div><div class="t"><b>Variante fehlgeschlagen</b></div><div class="stats">${escapeHtml(r.fail)}</div></div></div>`
     : `<button type="button" class="card" data-i="${results.indexOf(r)}" aria-pressed="${results.indexOf(r) === sel}">${mini(r, c)}<div>
         <div class="t"><b>Drehung ${(r.rot + 540) % 360 - 180}°</b><span class="fid">${r.fid} %</span></div>
-        <div class="stats"><span>${fmt(r.km)} km</span><span>${r.hm == null ? '– hm' : r.hm + ' hm'}</span><span>Ø ${r.avgM} m Abweichung</span>${r.spurs ? `<span>${r.spurs} Sackgasse${r.spurs > 1 ? 'n' : ''} entfernt</span>` : ''}</div>
+        <div class="stats"><span>${fmt(r.km)} km</span><span>${r.hm == null ? '– hm' : r.hm + ' hm'}</span><span>Ø ${r.avgM} m Abweichung</span>${r.adjusted ? '<span>Größe angepasst</span>' : ''}${r.spurs ? `<span>${r.spurs} Sackgasse${r.spurs > 1 ? 'n' : ''} entfernt</span>` : ''}</div>
         ${r === firstOk ? '<span class="tag best">Beste Wahl</span>' : ''}${r.tooLong ? '<span class="tag bad">zu lang</span>' : ''}${r.tooHigh ? '<span class="tag bad">zu viele hm</span>' : ''}
       </div></button>`).join('');
   $('res').querySelectorAll('.card[data-i]').forEach(b => b.onclick = () => select(results[+b.dataset.i], c, true));
