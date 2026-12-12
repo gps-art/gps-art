@@ -84,6 +84,12 @@ input[type=text]{flex:1}
   <section class="sec">
     <h2>2 · Figur</h2>
     <div class="chips" id="chips"></div>
+    <div class="lim" style="margin-top:14px">
+      <label for="rotN">Ausrichtung (Grad)</label><input type="number" id="rotN" min="-180" max="180" step="5">
+      <input type="range" id="rotR" min="-180" max="180" step="5" aria-label="Ausrichtung">
+    </div>
+    <div class="row" style="margin-top:2px"><button class="btn" type="button" data-rot="-45">↺ 45°</button><button class="btn" type="button" data-rot="0">0°</button><button class="btn" type="button" data-rot="45">↻ 45°</button></div>
+    <label class="opt"><input type="checkbox" id="fixRot"><span>Ausrichtung fest halten (Varianten nur verschieben und skalieren)</span></label>
     <div id="textrow" hidden>
       <input type="text" id="txt" maxlength="12" placeholder="Text, z. B. HI oder 2027" aria-label="Text für die Strecke" style="width:100%">
       <label class="opt"><input type="checkbox" id="loop" checked><span>Als Runde: unten als Unterstrich zurück zum Start</span></label>
@@ -253,7 +259,7 @@ const Core = (() => {
     const s = opt.shape; let u = s.pts;
     const L = plen(u), mpu = opt.shapeKm * 1000 / L;
     const bb = bbox(u), cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
-    const r = (opt.rot || 0) * D2R, cs = Math.cos(r), sn = Math.sin(r);
+    const r = -(opt.rot || 0) * D2R, cs = Math.cos(r), sn = Math.sin(r);
     let m = u.map(([x, y]) => { const X = (x - cx) * mpu, Y = (y - cy) * mpu; return [X * cs - Y * sn, X * sn + Y * cs]; });
     if (s.closed && opt.mode !== 'B') m = startAt(m, opt.f || 0);
     let off;
@@ -343,14 +349,15 @@ const Core = (() => {
   }
 
   // Varianten: Drehung, Größe, Ankerpunkt (A) bzw. Richtung/Abstand (B)
-  function variants(n, shape, mode) {
+  function variants(n, shape, mode, fixed) {
     const A = [[0,0,1],[0,.5,1],[20,.25,.9],[-20,.75,.9],[35,0,1.1],[-35,.5,1.1],[10,.25,1],[-10,.75,1]];
     const T = [[0,0,1],[6,0,.9],[-6,0,.9],[0,0,1.12],[12,0,1],[-12,0,1],[3,0,.8],[-3,0,1.2]];
     const dirs = [0, 90, 180, 270, 45, 135, 225, 315];
     const out = [];
     for (let i = 0; i < n; i++) {
       const [rot, f, sc] = (shape.text ? T : A)[i % 8];
-      const v = { rot: shape.closed ? rot : T[i % 8][0], f: shape.closed && !shape.text ? f : 0, sc };
+      const v = { rot: fixed ? 0 : (shape.closed ? rot : T[i % 8][0]), f: shape.closed && !shape.text ? f : 0, sc };
+      if (fixed && shape.text) v.sc = [1, .9, 1.1, .8, 1.2, .95, 1.05, .85][i % 8];
       if (mode === 'B') { v.dir = dirs[i % 8]; v.distF = i % 2 ? 1 : 0.6; }
       out.push(v);
     }
@@ -393,7 +400,7 @@ const Core = (() => {
     const sp = SPORTS[cfg.sport];
     const approachKm = cfg.mode === 'B' ? 2 * cfg.approachKm * v.distF : 0;
     const shapeKm = Math.max(1, (cfg.km * 0.88 - approachKm * 1.2) / detour) * v.sc;
-    const pl = place({ shape: cfg.shape, start: cfg.start, shapeKm, rot: v.rot, f: v.f, mode: cfg.mode, dir: v.dir, dist: cfg.approachKm * (v.distF || 0) });
+    const pl = place({ shape: cfg.shape, start: cfg.start, shapeKm, rot: (cfg.baseRot || 0) + v.rot, f: v.f, mode: cfg.mode, dir: v.dir, dist: cfg.approachKm * (v.distF || 0) });
     const wM = waypoints(pl.meters, cfg.shape.smooth), wLL = wM.map(pl.proj.ll);
     const cost = costing(cfg.sport, cfg.km, cfg.hm);
     let parts, shapeRoute;
@@ -422,7 +429,7 @@ const Core = (() => {
     const fid = fidelity(shapeRoute.map(pl.proj.xy), pl.meters);
     let hm = null;
     try { onStep && onStep('hm'); hm = gain(await cl.heights(full)); } catch (e) { hm = null; }
-    return { v, route: full, shapeLL: pl.ll, km, hm, fid: fid.score, avgM: fid.avgM, shapeKm: plen(pl.meters) / 1000, routeShapeKm: plenLL(shapeRoute) / 1000 };
+    return { v, rot: (cfg.baseRot || 0) + v.rot, route: full, shapeLL: pl.ll, km, hm, fid: fid.score, avgM: fid.avgM, shapeKm: plen(pl.meters) / 1000, routeShapeKm: plenLL(shapeRoute) / 1000 };
   }
 
   function rank(list, cfg) {
@@ -453,7 +460,7 @@ const aside = document.querySelector('aside');
 aside.insertAdjacentHTML('beforeend', `
   <section class="sec" id="resSec" hidden><h2>Varianten <span>beste zuerst</span></h2><div id="res" style="padding:0"></div><div id="dl"></div></section>
   <details><summary>Einstellungen &amp; Hinweise</summary>
-    <p>Version 2026-12-12d</p>
+    <p>Version 2026-12-12e</p>
     <label>Routing-Server (Valhalla)<input type="url" id="srv"></label>
     <label>Wegpunkte pro Anfrage<input type="number" id="chunk" min="2" max="10"></label>
     <label>Pause zwischen Anfragen (ms)<input type="number" id="pause" min="0" max="5000" step="100"></label>
@@ -463,7 +470,7 @@ aside.insertAdjacentHTML('beforeend', `
 
 const ICON = { herz: 'herz', stern: 'stern', kreis: 'kreis', pferd: 'pferd', dino: 'dino' };
 const KEY = 'gpsart.v1';
-const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, n: 6, srv: 'https://valhalla1.openstreetmap.de', chunk: 10, pause: 1100 };
+const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, rot: 0, fixRot: false, n: 6, srv: 'https://valhalla1.openstreetmap.de', chunk: 10, pause: 1100 };
 let S = { ...def };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 if (!(S.chunk >= 2 && S.chunk <= 10)) S.chunk = 10;
@@ -539,6 +546,10 @@ $('sports').innerHTML = Object.entries(Core.SPORTS).map(([k, s]) => `<button typ
 $('sports').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.sport = b.dataset.k; syncUI(); save(); preview(); };
 const pair = (n, r, key) => { const f = v => { S[key] = Math.max(0, +v || 0); $(n).value = S[key]; $(r).value = S[key]; save(); preview(); }; $(n).onchange = e => f(e.target.value); $(r).oninput = e => f(e.target.value); };
 pair('kmN', 'kmR', 'km'); pair('hmN', 'hmR', 'hm');
+const setRot = v => { v = ((+v || 0) + 540) % 360 - 180; S.rot = v; $('rotN').value = v; $('rotR').value = v; save(); preview(); };
+$('rotN').onchange = e => setRot(e.target.value); $('rotR').oninput = e => setRot(e.target.value);
+document.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => setRot(+b.dataset.rot === 0 ? 0 : S.rot + +b.dataset.rot));
+$('fixRot').onchange = e => { S.fixRot = e.target.checked; save(); };
 document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => { S.mode = r.value; save(); preview(); });
 $('appr').onchange = e => { S.appr = Math.max(0.5, +e.target.value || 3); save(); preview(); };
 $('nVar').onchange = e => { S.n = +e.target.value; save(); };
@@ -552,21 +563,23 @@ function syncUI() {
   $('textrow').hidden = S.shape !== 'text'; $('txt').value = S.text; $('loop').checked = S.loop;
   for (const [n, r, k] of [['kmN', 'kmR', 'km'], ['hmN', 'hmR', 'hm']]) { $(n).value = S[k]; $(r).value = S[k]; }
   document.querySelector(`input[name=mode][value=${S.mode}]`).checked = true;
+  $('rotN').value = S.rot; $('rotR').value = S.rot; $('fixRot').checked = !!S.fixRot;
   $('appr').value = S.appr; $('nVar').value = S.n; $('srv').value = S.srv; $('chunk').value = S.chunk; $('pause').value = S.pause;
   $('startTxt').textContent = S.startName || '';
 }
 
 // ---------- Vorschau ----------
 let detour = null, running = false, stop = false, results = [], sel = -1;
-function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk }; }
+function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, baseRot: S.rot || 0 }; }
 function preview() {
   shapeLayer.clearLayers(); const c = cfg();
   if (!running && results.length) { results = []; sel = -1; routeLayer.clearLayers(); $('resSec').hidden = true; $('dl').innerHTML = ''; $('prog').textContent = 'Einstellungen geändert – neu berechnen.'; $('barI').style.width = '0'; }
   if (!c) { $('sizeHint').textContent = 'Bitte mindestens einen Buchstaben eingeben.'; return; }
-  const v = Core.variants(1, c.shape, c.mode)[0], d = detour || Core.SPORTS[c.sport].detour;
+  const v = Core.variants(1, c.shape, c.mode, S.fixRot)[0], d = detour || Core.SPORTS[c.sport].detour;
   const appr = c.mode === 'B' ? 2 * c.approachKm * v.distF : 0, shapeKm = Math.max(1, (c.km * 0.88 - appr * 1.2) / d) * v.sc;
-  const pl = Core.place({ shape: c.shape, start: c.start, shapeKm, rot: v.rot, f: v.f, mode: c.mode, dir: v.dir, dist: c.approachKm * (v.distF || 0) });
-  L.polyline(pl.ll, { color: '#12343b', weight: 3, dashArray: '6 7', opacity: .75 }).addTo(shapeLayer);
+  const pl = Core.place({ shape: c.shape, start: c.start, shapeKm, rot: c.baseRot + v.rot, f: v.f, mode: c.mode, dir: v.dir, dist: c.approachKm * (v.distF || 0) });
+  const pv = L.polyline(pl.ll, { color: '#12343b', weight: 3, dashArray: '6 7', opacity: .75 }).addTo(shapeLayer);
+  if (!map.getBounds().contains(pv.getBounds())) map.fitBounds(pv.getBounds(), { padding: [30, 30] });
   const bb = pl.meters.reduce((a, [x, y]) => [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)], [1e9, 1e9, -1e9, -1e9]);
   const w = (bb[2] - bb[0]) / 1000, h = (bb[3] - bb[1]) / 1000;
   const complex = ['pferd', 'dino'].includes(S.shape) || (S.shape === 'text' && (S.text || '').replace(/\s/g, '').length > 2);
@@ -579,7 +592,7 @@ $('go').onclick = async () => {
   const c = cfg(); if (!c) return;
   running = true; stop = false; results = []; sel = -1; routeLayer.clearLayers(); renderRes(c);
   $('go').textContent = 'Abbrechen'; $('resSec').hidden = false;
-  const cl = Core.client(S.srv, S.pause), vs = Core.variants(S.n, c.shape, c.mode);
+  const cl = Core.client(S.srv, S.pause), vs = Core.variants(S.n, c.shape, c.mode, S.fixRot);
   let d = Core.SPORTS[c.sport].detour; const ratios = [];
   for (let i = 0; i < vs.length && !stop; i++) {
     const step = (k, n) => { const frac = (i + (k === 'hm' ? 0.95 : (k - 1) / n)) / vs.length; $('barI').style.width = (frac * 100).toFixed(0) + '%'; $('prog').textContent = `Variante ${i + 1} von ${vs.length} · ` + (k === 'hm' ? 'Höhenmeter' : `Abschnitt ${k}/${n}`); };
@@ -613,7 +626,7 @@ function renderRes(c) {
   $('res').innerHTML = list.map((r, i) => r.fail
     ? `<div class="card fail"><svg viewBox="0 0 110 84"></svg><div><div class="t"><b>Variante fehlgeschlagen</b></div><div class="stats">${escapeHtml(r.fail)}</div></div></div>`
     : `<button type="button" class="card" data-i="${results.indexOf(r)}" aria-pressed="${results.indexOf(r) === sel}">${mini(r, c)}<div>
-        <div class="t"><b>Drehung ${r.v.rot}°</b><span class="fid">${r.fid} %</span></div>
+        <div class="t"><b>Drehung ${(r.rot + 540) % 360 - 180}°</b><span class="fid">${r.fid} %</span></div>
         <div class="stats"><span>${fmt(r.km)} km</span><span>${r.hm == null ? '– hm' : r.hm + ' hm'}</span><span>Ø ${r.avgM} m Abweichung</span></div>
         ${r === firstOk ? '<span class="tag best">Beste Wahl</span>' : ''}${r.tooLong ? '<span class="tag bad">zu lang</span>' : ''}${r.tooHigh ? '<span class="tag bad">zu viele hm</span>' : ''}
       </div></button>`).join('');
