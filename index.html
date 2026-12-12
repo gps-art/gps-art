@@ -140,6 +140,7 @@ input[type=text]{flex:1}
     <h2>5 · Lage der Figur</h2>
     <label class="opt"><input type="radio" name="mode" value="A" checked><span><b>Start liegt auf der Figur</b><br><span class="hint" style="margin:0">Sauberste Zeichnung, Start = Ziel</span></span></label>
     <label class="opt"><input type="radio" name="mode" value="B"><span><b>Mit Anfahrt</b> bis <input type="number" id="appr" min="0.5" max="30" step="0.5" style="width:84px;min-height:36px;padding:4px 8px"> km<br><span class="hint" style="margin:0">Figur darf versetzt liegen, An-/Abfahrt sieht man in Strava</span></span></label>
+    <label class="opt"><input type="checkbox" id="spurs"><span><b>Sackgassen automatisch entfernen</b><br><span class="hint" style="margin:0">Streicht Hin-und-zurück-Stichwege, die nichts zur Figur beitragen</span></span></label>
     <div class="row" style="margin-top:8px"><label for="nVar"><b>Varianten</b></label><select id="nVar"><option>3</option><option>4</option><option selected>6</option><option>8</option></select></div>
   </section>
 
@@ -414,6 +415,66 @@ const Core = (() => {
   }
   function plenLL(pts) { if (pts.length < 2) return 0; const P = proj(pts[0]); return plen(pts.map(P.xy)); }
 
+  // ---------- Sackgassen (Hin-und-zurück-Stichwege) entfernen ----------
+  // r: Route in Metern, s: Form in Metern. Gibt Liste der zu behaltenden Indizes + Anzahl entfernter Stiche zurück.
+  function removeSpurs(r, s, o = {}) {
+    const tol = o.tol || 18, maxSpur = o.maxSpur || 4000, minTip = o.minTip || 35;
+    const shapeS = resample(s, Math.max(20, plen(s) / 700));
+    let idx = r.map((_, i) => i), removed = 0;
+    for (let iter = 0; iter < 60; iter++) {
+      const p = idx.map(i => r[i]), n = p.length; if (n < 5) break;
+      const cum = new Float64Array(n); for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + hyp(p[i - 1], p[i]);
+      // Raster für schnelle Nachbarsuche
+      const G = 25, grid = new Map(), key = (x, y) => Math.floor(x / G) + ',' + Math.floor(y / G);
+      p.forEach((q, i) => { const k = key(q[0], q[1]); (grid.get(k) || grid.set(k, []).get(k)).push(i); });
+      // nächster Routenpunkt je Formpunkt (für Qualitätsprüfung)
+      let found = null;
+      for (let j = 2; j < n && !found; j++) {
+        const gx = Math.floor(p[j][0] / G), gy = Math.floor(p[j][1] / G); let bestI = -1;
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+          for (const i of grid.get((gx + dx) + ',' + (gy + dy)) || []) {
+            if (i >= j - 1 || cum[j] - cum[i] > maxSpur || cum[j] - cum[i] < 2 * minTip) continue;
+            if (hyp(p[i], p[j]) > tol) continue;
+            if (bestI < 0 || i < bestI) bestI = i;
+          }
+        }
+        if (bestI < 0) continue;
+        let i = bestI, jj = j;
+        // Stich bis zur Abzweigung ausdehnen
+        for (let g = 0; g < 5000; g++) {
+          const T = tol + 7, c = [];
+          if (i > 0 && jj < n - 1) c.push([hyp(p[i - 1], p[jj + 1]), -1, 1]);
+          if (i > 0) c.push([hyp(p[i - 1], p[jj]), -1, 0]);
+          if (jj < n - 1) c.push([hyp(p[i], p[jj + 1]), 0, 1]);
+          const ok = c.filter(x => x[0] < T).sort((a, b) => a[0] - b[0]);
+          if (!ok.length || cum[jj + ok[0][2]] - cum[i + ok[0][1]] > maxSpur) break;
+          i += ok[0][1]; jj += ok[0][2];
+        }
+        const j2 = jj;
+        // Spitze = weitester Punkt von p[i]
+        let m = i, md = 0; for (let k = i + 1; k < j2; k++) { const d = hyp(p[i], p[k]); if (d > md) { md = d; m = k; } }
+        if (md < minTip) { j = Math.max(j, j2); continue; }
+        // Hin- und Rückweg müssen deckungsgleich sein
+        const out = p.slice(i, m + 1), back = p.slice(m, j2 + 1);
+        const smp = resample(out, 15); let near = 0; for (const q of smp) if (polyDist(q, back) < tol + 7) near++;
+        if (near / smp.length < 0.9) { j = Math.max(j, j2); continue; }
+        // Qualitätsprüfung: verschlechtert sich die Abdeckung der Form ohne den Stich?
+        const rest = p.slice(0, i + 1).concat(p.slice(j2));
+        const spur = p.slice(i, j2 + 1);
+        let worse = 0, cnt = 0;
+        for (const q of shapeS) {
+          const dSpur = polyDist(q, spur); if (dSpur > 250) continue;
+          const dRest = polyDist(q, rest); if (dSpur + 1 < dRest) { cnt++; worse = Math.max(worse, dRest - dSpur); }
+        }
+        if (worse > (o.maxWorse || 40)) { j = Math.max(j, j2); continue; } // Stich zeichnet einen Teil der Figur -> behalten
+        found = [i, j2];
+      }
+      if (!found) break;
+      idx = idx.slice(0, found[0] + 1).concat(idx.slice(found[1] + 1)); removed++;
+    }
+    return { keep: idx, removed };
+  }
+
   // Wegpunkte in Abschnitte mit max. n Punkten (1 Punkt Überlappung)
   function chunks(w, n) { const out = []; for (let i = 0; i < w.length - 1; i += n - 1) out.push(w.slice(i, i + n)); return out; }
 
@@ -440,6 +501,10 @@ const Core = (() => {
         throw e;
       }
     }
+    let spurs = 0;
+    if (cfg.spurs !== false && shapeRoute.length > 4) {
+      const rm = removeSpurs(shapeRoute.map(pl.proj.xy), pl.meters); spurs = rm.removed; shapeRoute = rm.keep.map(i => shapeRoute[i]);
+    }
     let full = shapeRoute;
     if (cfg.mode === 'B') {
       onStep && onStep(parts.length + 1, parts.length + 3);
@@ -451,7 +516,7 @@ const Core = (() => {
     const fid = fidelity(shapeRoute.map(pl.proj.xy), pl.meters);
     let hm = null;
     try { onStep && onStep('hm'); hm = gain(await cl.heights(full)); } catch (e) { hm = null; }
-    return { v, rot: (cfg.baseRot || 0) + v.rot, route: full, shapeLL: pl.ll, km, hm, fid: fid.score, avgM: fid.avgM, shapeKm: plen(pl.meters) / 1000, routeShapeKm: plenLL(shapeRoute) / 1000 };
+    return { spurs, v, rot: (cfg.baseRot || 0) + v.rot, route: full, shapeLL: pl.ll, km, hm, fid: fid.score, avgM: fid.avgM, shapeKm: plen(pl.meters) / 1000, routeShapeKm: plenLL(shapeRoute) / 1000 };
   }
 
   function rank(list, cfg) {
@@ -465,7 +530,7 @@ const Core = (() => {
       pts.map(p => '<trkpt lat="' + p[0].toFixed(6) + '" lon="' + p[1].toFixed(6) + '"/>').join('\n') + '\n</trkseg></trk>\n</gpx>\n';
   }
 
-  return { SHAPES, SPORTS, textShape, place, waypoints, fidelity, gain, decode, encode, costing, variants, client, runVariant, rank, gpx, plen, plenLL, proj, chunks };
+  return { removeSpurs, SHAPES, SPORTS, textShape, place, waypoints, fidelity, gain, decode, encode, costing, variants, client, runVariant, rank, gpx, plen, plenLL, proj, chunks };
 })();
 // ===== CORE END =====
 
@@ -571,7 +636,7 @@ const aside = document.querySelector('aside');
 aside.insertAdjacentHTML('beforeend', `
   <section class="sec" id="resSec" hidden><h2>Varianten <span>beste zuerst</span></h2><div id="res" style="padding:0"></div><div id="dl"></div></section>
   <details><summary>Einstellungen &amp; Hinweise</summary>
-    <p>Version 2026-12-12f</p>
+    <p>Version 2026-12-12g</p>
     <label>Routing-Server (Valhalla)<input type="url" id="srv"></label>
     <label>Wegpunkte pro Anfrage<input type="number" id="chunk" min="2" max="10"></label>
     <label>Pause zwischen Anfragen (ms)<input type="number" id="pause" min="0" max="5000" step="100"></label>
@@ -581,7 +646,7 @@ aside.insertAdjacentHTML('beforeend', `
 
 const ICON = { herz: 'herz', stern: 'stern', kreis: 'kreis', pferd: 'pferd', dino: 'dino' };
 const KEY = 'gpsart.v1';
-const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, rot: 0, fixRot: false, custom: null, cdet: 60, n: 6, srv: 'https://valhalla1.openstreetmap.de', chunk: 10, pause: 1100 };
+const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, rot: 0, fixRot: false, custom: null, cdet: 60, spurs: true, n: 6, srv: 'https://valhalla1.openstreetmap.de', chunk: 10, pause: 1100 };
 let S = { ...def };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 if (!(S.chunk >= 2 && S.chunk <= 10)) S.chunk = 10;
@@ -670,6 +735,7 @@ const setRot = v => { v = ((+v || 0) + 540) % 360 - 180; S.rot = v; $('rotN').va
 $('rotN').onchange = e => setRot(e.target.value); $('rotR').oninput = e => setRot(e.target.value);
 document.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => setRot(+b.dataset.rot === 0 ? 0 : S.rot + +b.dataset.rot));
 $('fixRot').onchange = e => { S.fixRot = e.target.checked; save(); };
+$('spurs').onchange = e => { S.spurs = e.target.checked; save(); };
 document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => { S.mode = r.value; save(); preview(); });
 $('appr').onchange = e => { S.appr = Math.max(0.5, +e.target.value || 3); save(); preview(); };
 $('nVar').onchange = e => { S.n = +e.target.value; save(); };
@@ -683,14 +749,14 @@ function syncUI() {
   $('textrow').hidden = S.shape !== 'text'; $('customRow').hidden = S.shape !== 'eigene'; $('txt').value = S.text; $('loop').checked = S.loop;
   for (const [n, r, k] of [['kmN', 'kmR', 'km'], ['hmN', 'hmR', 'hm']]) { $(n).value = S[k]; $(r).value = S[k]; }
   document.querySelector(`input[name=mode][value=${S.mode}]`).checked = true;
-  $('rotN').value = S.rot; $('rotR').value = S.rot; $('fixRot').checked = !!S.fixRot;
+  $('rotN').value = S.rot; $('rotR').value = S.rot; $('fixRot').checked = !!S.fixRot; $('spurs').checked = S.spurs !== false;
   $('appr').value = S.appr; $('nVar').value = S.n; $('srv').value = S.srv; $('chunk').value = S.chunk; $('pause').value = S.pause;
   $('startTxt').textContent = S.startName || '';
 }
 
 // ---------- Vorschau ----------
 let detour = null, running = false, stop = false, results = [], sel = -1;
-function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, baseRot: S.rot || 0 }; }
+function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, baseRot: S.rot || 0, spurs: S.spurs !== false }; }
 function preview() {
   shapeLayer.clearLayers(); const c = cfg();
   if (!running && results.length) { results = []; sel = -1; routeLayer.clearLayers(); $('resSec').hidden = true; $('dl').innerHTML = ''; $('prog').textContent = 'Einstellungen geändert – neu berechnen.'; $('barI').style.width = '0'; }
@@ -747,7 +813,7 @@ function renderRes(c) {
     ? `<div class="card fail"><svg viewBox="0 0 110 84"></svg><div><div class="t"><b>Variante fehlgeschlagen</b></div><div class="stats">${escapeHtml(r.fail)}</div></div></div>`
     : `<button type="button" class="card" data-i="${results.indexOf(r)}" aria-pressed="${results.indexOf(r) === sel}">${mini(r, c)}<div>
         <div class="t"><b>Drehung ${(r.rot + 540) % 360 - 180}°</b><span class="fid">${r.fid} %</span></div>
-        <div class="stats"><span>${fmt(r.km)} km</span><span>${r.hm == null ? '– hm' : r.hm + ' hm'}</span><span>Ø ${r.avgM} m Abweichung</span></div>
+        <div class="stats"><span>${fmt(r.km)} km</span><span>${r.hm == null ? '– hm' : r.hm + ' hm'}</span><span>Ø ${r.avgM} m Abweichung</span>${r.spurs ? `<span>${r.spurs} Sackgasse${r.spurs > 1 ? 'n' : ''} entfernt</span>` : ''}</div>
         ${r === firstOk ? '<span class="tag best">Beste Wahl</span>' : ''}${r.tooLong ? '<span class="tag bad">zu lang</span>' : ''}${r.tooHigh ? '<span class="tag bad">zu viele hm</span>' : ''}
       </div></button>`).join('');
   $('res').querySelectorAll('.card[data-i]').forEach(b => b.onclick = () => select(results[+b.dataset.i], c, true));
