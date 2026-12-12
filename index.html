@@ -95,6 +95,29 @@ input[type=text]{flex:1}
       <label class="opt"><input type="checkbox" id="loop" checked><span>Als Runde: unten als Unterstrich zurück zum Start</span></label>
       <p class="hint">Buchstaben werden durchgehend gefahren, Verbindungen liegen auf der Grundlinie. 2–5 Zeichen wirken am besten. Auch ♥ geht.</p>
     </div>
+    <div id="customRow" hidden>
+      <style>
+      #drop{display:grid;place-items:center;text-align:center;gap:4px;min-height:96px;margin-top:12px;padding:14px;border:2px dashed var(--line);border-radius:12px;cursor:pointer;color:var(--mute);font-size:15px}
+      #drop.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--bg));color:var(--ink)}
+      #drop b{color:var(--ink)}
+      .emo{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+      .emo button{min-width:44px;min-height:44px;font-size:22px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer}
+      #cprev{display:block;width:100%;max-width:340px;aspect-ratio:4/3;margin-top:10px;background:var(--panel);border-radius:10px}
+      </style>
+      <label id="drop" for="cfile" tabindex="0"><b>Bild hierher ziehen</b><span>oder tippen zum Auswählen · Einfügen mit Strg+V</span></label>
+      <input type="file" id="cfile" accept="image/*" hidden>
+      <div class="row" style="margin-top:10px"><input type="text" id="cemo" maxlength="8" placeholder="Emoji oder Zeichen, z. B. 🦖" aria-label="Emoji oder Zeichen"><button class="btn" type="button" id="cemoGo">Übernehmen</button></div>
+      <div class="emo" id="emoList"></div>
+      <canvas id="cprev" width="340" height="255" aria-label="Erkannter Umriss"></canvas>
+      <p class="hint" id="cinfo">Noch keine eigene Figur. Es wird immer der äußere Umriss der größten Fläche gefahren.</p>
+      <div class="lim" id="cctl">
+        <label for="cthr">Schwelle hell/dunkel</label><span></span>
+        <input type="range" id="cthr" min="10" max="245" step="1" aria-label="Schwelle hell/dunkel">
+        <label for="cdet">Detailgrad (Punkte)</label><span id="cdetV" class="num" style="text-align:right"></span>
+        <input type="range" id="cdet" min="16" max="120" step="2" aria-label="Detailgrad">
+      </div>
+      <label class="opt"><input type="checkbox" id="cinv"><span>Invertieren (helle Figur auf dunklem Grund)</span></label>
+    </div>
   </section>
 
   <section class="sec">
@@ -167,7 +190,6 @@ const Core = (() => {
     herz:   { name: 'Herz',  pts: heart,  smooth: true,  closed: true },
     stern:  { name: 'Stern', pts: star,   smooth: false, closed: true },
     kreis:  { name: 'Kreis', pts: circle, smooth: true,  closed: true },
-    pferd:  { name: 'Pferd', pts: horse,  smooth: false, closed: true },
     dino:   { name: 'Dino',  pts: dino,   smooth: false, closed: true },
   };
 
@@ -448,6 +470,95 @@ const Core = (() => {
 // ===== CORE END =====
 
 
+// ===== OUTLINE START =====
+const Outline = (() => {
+  // mask: Uint8Array w*h (1 = Figur). Behält nur die größte zusammenhängende Fläche (8er-Nachbarschaft)
+  function largest(mask, w, h) {
+    const lab = new Int32Array(w * h), q = new Int32Array(w * h); let best = 0, bestN = 0, id = 0;
+    for (let i = 0; i < w * h; i++) {
+      if (!mask[i] || lab[i]) continue;
+      id++; let qh = 0, qt = 0, n = 0; q[qt++] = i; lab[i] = id;
+      while (qh < qt) {
+        const p = q[qh++], x = p % w, y = (p / w) | 0; n++;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+          const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
+          const k = Y * w + X; if (mask[k] && !lab[k]) { lab[k] = id; q[qt++] = k; }
+        }
+      }
+      if (n > bestN) { bestN = n; best = id; }
+    }
+    const out = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) out[i] = lab[i] === best ? 1 : 0;
+    return { mask: out, count: bestN };
+  }
+  // Moore-Nachbar-Konturverfolgung (im Uhrzeigersinn, Bildkoordinaten)
+  function trace(m, w, h) {
+    const at = (x, y) => x >= 0 && y >= 0 && x < w && y < h && m[y * w + x] === 1;
+    let sx = -1, sy = -1;
+    outer: for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (m[y * w + x]) { sx = x; sy = y; break outer; }
+    if (sx < 0) return [];
+    const D = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
+    const pts = [[sx, sy]]; let x = sx, y = sy, d = 0, firstDir = -1;
+    for (let it = 0; it < 8 * w * h; it++) {
+      let found = -1;
+      for (let k = 0; k < 8; k++) { const i = (d + 6 + k) % 8; if (at(x + D[i][0], y + D[i][1])) { found = i; break; } }
+      if (found < 0) break; // Einzelpixel
+      if (x === sx && y === sy) { if (firstDir === found && pts.length > 2) break; if (firstDir < 0) firstDir = found; }
+      x += D[found][0]; y += D[found][1]; d = found; pts.push([x, y]);
+    }
+    if (pts.length > 1 && pts[pts.length - 1][0] === sx && pts[pts.length - 1][1] === sy) pts.pop();
+    return pts;
+  }
+  function smooth(p, k) {
+    const n = p.length; if (n < 5 || k < 1) return p.slice();
+    return p.map((_, i) => { let sx = 0, sy = 0; for (let j = -k; j <= k; j++) { const q = p[(i + j + n) % n]; sx += q[0]; sy += q[1]; } return [sx / (2 * k + 1), sy / (2 * k + 1)]; });
+  }
+  function dp(p, eps) { // offene Linie
+    if (p.length < 3) return p.slice();
+    const keep = new Uint8Array(p.length); keep[0] = keep[p.length - 1] = 1; const st = [[0, p.length - 1]];
+    while (st.length) {
+      const [a, b] = st.pop(); let md = -1, mi = -1; const [ax, ay] = p[a], [bx, by] = p[b], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1;
+      for (let i = a + 1; i < b; i++) { const d = Math.abs(dy * (p[i][0] - ax) - dx * (p[i][1] - ay)) / L; if (d > md) { md = d; mi = i; } }
+      if (md > eps) { keep[mi] = 1; st.push([a, mi], [mi, b]); }
+    }
+    return p.filter((_, i) => keep[i]);
+  }
+  // geschlossene Kontur auf etwa target Punkte vereinfachen
+  function simplifyClosed(p, target) {
+    if (p.length <= target) return p.concat([p[0]]);
+    // am weitesten entfernten Punkt vom Start teilen
+    let far = 0, fd = -1; for (let i = 0; i < p.length; i++) { const d = Math.hypot(p[i][0] - p[0][0], p[i][1] - p[0][1]); if (d > fd) { fd = d; far = i; } }
+    const run = eps => { const a = dp(p.slice(0, far + 1), eps), b = dp(p.slice(far).concat([p[0]]), eps); return a.concat(b.slice(1)); };
+    let lo = 0.05, hi = 50, best = run(hi);
+    for (let i = 0; i < 25; i++) { const mid = (lo + hi) / 2, r = run(mid); if (r.length > target + 1) lo = mid; else { hi = mid; best = r; } }
+    return best;
+  }
+  // Komplett: Maske -> Punkte (y nach oben), null wenn nichts gefunden
+  function fromMask(mask, w, h, detail) {
+    const L = largest(mask, w, h); if (L.count < 30) return null;
+    let c = trace(L.mask, w, h); if (c.length < 8) return null;
+    c = smooth(c, 2);
+    const pts = simplifyClosed(c, detail || 60);
+    return { pts: pts.map(([x, y]) => [x, h - y]), area: L.count };
+  }
+  // RGBA-Pixel -> Maske. mode: 'auto' | 'alpha' | 'dark' ; thr 0..255
+  function maskFromRGBA(data, w, h, thr, invert, mode) {
+    let hasAlpha = false; for (let i = 3; i < data.length; i += 4) if (data[i] < 200) { hasAlpha = true; break; }
+    const useAlpha = mode === 'alpha' || (mode !== 'dark' && hasAlpha);
+    const m = new Uint8Array(w * h);
+    for (let i = 0, p = 0; p < w * h; p++, i += 4) {
+      const a = data[i + 3]; let on;
+      if (useAlpha) on = a > 128; else { const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]; on = a > 128 && lum < thr; }
+      m[p] = (on ? 1 : 0) ^ (invert ? 1 : 0);
+    }
+    // Rand frei halten (sonst schließt der Bildrand mit ein)
+    for (let x = 0; x < w; x++) { m[x] = 0; m[(h - 1) * w + x] = 0; } for (let y = 0; y < h; y++) { m[y * w] = 0; m[y * w + w - 1] = 0; }
+    return { mask: m, usedAlpha: useAlpha };
+  }
+  return { largest, trace, smooth, simplifyClosed, fromMask, maskFromRGBA };
+})();
+// ===== OUTLINE END =====
+
+
 </script>
 <script>
 if (typeof L === 'undefined') {
@@ -460,7 +571,7 @@ const aside = document.querySelector('aside');
 aside.insertAdjacentHTML('beforeend', `
   <section class="sec" id="resSec" hidden><h2>Varianten <span>beste zuerst</span></h2><div id="res" style="padding:0"></div><div id="dl"></div></section>
   <details><summary>Einstellungen &amp; Hinweise</summary>
-    <p>Version 2026-12-12e</p>
+    <p>Version 2026-12-12f</p>
     <label>Routing-Server (Valhalla)<input type="url" id="srv"></label>
     <label>Wegpunkte pro Anfrage<input type="number" id="chunk" min="2" max="10"></label>
     <label>Pause zwischen Anfragen (ms)<input type="number" id="pause" min="0" max="5000" step="100"></label>
@@ -470,10 +581,11 @@ aside.insertAdjacentHTML('beforeend', `
 
 const ICON = { herz: 'herz', stern: 'stern', kreis: 'kreis', pferd: 'pferd', dino: 'dino' };
 const KEY = 'gpsart.v1';
-const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, rot: 0, fixRot: false, n: 6, srv: 'https://valhalla1.openstreetmap.de', chunk: 10, pause: 1100 };
+const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, rot: 0, fixRot: false, custom: null, cdet: 60, n: 6, srv: 'https://valhalla1.openstreetmap.de', chunk: 10, pause: 1100 };
 let S = { ...def };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 if (!(S.chunk >= 2 && S.chunk <= 10)) S.chunk = 10;
+if (!['herz', 'stern', 'kreis', 'dino', 'text', 'eigene'].includes(S.shape)) S.shape = 'herz';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 // ---------- Karte ----------
@@ -534,12 +646,20 @@ function miniPath(pts) {
   const k = Math.min(42 / (a[2] - a[0] || 1), 30 / (a[3] - a[1] || 1)), ox = (46 - (a[2] - a[0]) * k) / 2, oy = (34 - (a[3] - a[1]) * k) / 2;
   return 'M' + pts.map(([x, y]) => ((x - a[0]) * k + ox).toFixed(1) + ' ' + (34 - ((y - a[1]) * k + oy)).toFixed(1)).join('L');
 }
-const chipDefs = [...Object.entries(Core.SHAPES).map(([k, s]) => [k, s.name, s.pts]), ['text', 'Text', Core.textShape('Ab', false).pts]];
-$('chips').innerHTML = chipDefs.map(([k, n, p]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="false"><svg viewBox="0 0 46 34" aria-hidden="true"><path d="${miniPath(p)}"/></svg>${n}</button>`).join('');
+const PLUS = [[0, 1], [2, 1], [1, 1], [1, 2], [1, 0]];
+function renderChips() {
+  const defs = [...Object.entries(Core.SHAPES).map(([k, s]) => [k, s.name, s.pts]), ['text', 'Text', Core.textShape('Ab', false).pts], ['eigene', 'Eigene', S.custom ? S.custom.pts : PLUS]];
+  $('chips').innerHTML = defs.map(([k, n, p]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${k === S.shape}"><svg viewBox="0 0 46 34" aria-hidden="true"><path d="${miniPath(p)}"/></svg>${n}</button>`).join('');
+}
+renderChips();
 $('chips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; S.shape = b.dataset.k; syncUI(); save(); preview(); };
 $('txt').oninput = () => { S.text = $('txt').value; save(); preview(); };
 $('loop').onchange = () => { S.loop = $('loop').checked; save(); preview(); };
-function getShape() { return S.shape === 'text' ? Core.textShape(S.text || '', S.loop) : Core.SHAPES[S.shape]; }
+function getShape() {
+  if (S.shape === 'text') return Core.textShape(S.text || '', S.loop);
+  if (S.shape === 'eigene') return S.custom ? { name: S.custom.name, pts: S.custom.pts, smooth: false, closed: true } : null;
+  return Core.SHAPES[S.shape];
+}
 
 // ---------- Sport & Limits ----------
 $('sports').innerHTML = Object.entries(Core.SPORTS).map(([k, s]) => `<button type="button" data-k="${k}" aria-pressed="false">${s.name}</button>`).join('');
@@ -560,7 +680,7 @@ $('pause').onchange = e => { S.pause = Math.max(0, +e.target.value || 0); save()
 function syncUI() {
   document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.shape));
   document.querySelectorAll('#sports button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.sport));
-  $('textrow').hidden = S.shape !== 'text'; $('txt').value = S.text; $('loop').checked = S.loop;
+  $('textrow').hidden = S.shape !== 'text'; $('customRow').hidden = S.shape !== 'eigene'; $('txt').value = S.text; $('loop').checked = S.loop;
   for (const [n, r, k] of [['kmN', 'kmR', 'km'], ['hmN', 'hmR', 'hm']]) { $(n).value = S[k]; $(r).value = S[k]; }
   document.querySelector(`input[name=mode][value=${S.mode}]`).checked = true;
   $('rotN').value = S.rot; $('rotR').value = S.rot; $('fixRot').checked = !!S.fixRot;
@@ -574,7 +694,7 @@ function cfg() { const shape = getShape(); return shape && { shape, start: S.sta
 function preview() {
   shapeLayer.clearLayers(); const c = cfg();
   if (!running && results.length) { results = []; sel = -1; routeLayer.clearLayers(); $('resSec').hidden = true; $('dl').innerHTML = ''; $('prog').textContent = 'Einstellungen geändert – neu berechnen.'; $('barI').style.width = '0'; }
-  if (!c) { $('sizeHint').textContent = 'Bitte mindestens einen Buchstaben eingeben.'; return; }
+  if (!c) { $('sizeHint').textContent = S.shape === 'eigene' ? 'Bitte zuerst ein Bild oder Emoji wählen.' : 'Bitte mindestens einen Buchstaben eingeben.'; return; }
   const v = Core.variants(1, c.shape, c.mode, S.fixRot)[0], d = detour || Core.SPORTS[c.sport].detour;
   const appr = c.mode === 'B' ? 2 * c.approachKm * v.distF : 0, shapeKm = Math.max(1, (c.km * 0.88 - appr * 1.2) / d) * v.sc;
   const pl = Core.place({ shape: c.shape, start: c.start, shapeKm, rot: c.baseRot + v.rot, f: v.f, mode: c.mode, dir: v.dir, dist: c.approachKm * (v.distF || 0) });
@@ -582,7 +702,7 @@ function preview() {
   if (!map.getBounds().contains(pv.getBounds())) map.fitBounds(pv.getBounds(), { padding: [30, 30] });
   const bb = pl.meters.reduce((a, [x, y]) => [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)], [1e9, 1e9, -1e9, -1e9]);
   const w = (bb[2] - bb[0]) / 1000, h = (bb[3] - bb[1]) / 1000;
-  const complex = ['pferd', 'dino'].includes(S.shape) || (S.shape === 'text' && (S.text || '').replace(/\s/g, '').length > 2);
+  const complex = ['dino', 'eigene'].includes(S.shape) || (S.shape === 'text' && (S.text || '').replace(/\s/g, '').length > 2);
   $('sizeHint').textContent = `Figur ca. ${w.toFixed(1).replace('.', ',')} × ${h.toFixed(1).replace('.', ',')} km.` + (complex && S.km < 30 ? ' Tipp: Für diese Figur werden ab etwa 30–40 km die Details erkennbar.' : '');
 }
 
@@ -649,6 +769,88 @@ function select(r, c, fit) {
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
 }
+
+// ---------- Eigene Figur ----------
+const EMOJIS = ['🐶', '🐱', '🦖', '🐟', '🦄', '🐘', '🦋', '🐌', '🚲', '🍕', '🍄', '⭐', '🌵', '🎸', '⚓', '🚀'];
+$('emoList').innerHTML = EMOJIS.map(e => `<button type="button" data-e="${e}" aria-label="${e}">${e}</button>`).join('');
+let src = null; // {img: ImageData, kind, name}
+const CW = 240;
+function loadCanvas(drawFn, w, h) {
+  const k = Math.min(CW / w, CW / h, 1e9), W = Math.max(8, Math.round(w * k)) + 8, H = Math.max(8, Math.round(h * k)) + 8;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently: true });
+  drawFn(g, 4, 4, W - 8, H - 8); return g.getImageData(0, 0, W, H);
+}
+function otsu(d) {
+  const hist = new Array(256).fill(0); let n = 0;
+  for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; hist[Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2])]++; n++; }
+  let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let sB = 0, wB = 0, best = 0, thr = 128;
+  for (let i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; const wF = n - wB; if (!wF) break; sB += i * hist[i]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best) { best = v; thr = i; } }
+  return thr + 1;
+}
+function borderDark(d, w, h) { let dark = 0, n = 0; const px = i => { const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; if (d[i + 3] > 128) { n++; if (lum < 110) dark++; } };
+  for (let x = 4; x < w - 4; x++) { px((4 * w + x) * 4); px(((h - 5) * w + x) * 4); } for (let y = 4; y < h - 4; y++) { px((y * w + 4) * 4); px((y * w + w - 5) * 4); } return n && dark / n > 0.6; }
+function setSource(img, kind, name) {
+  src = { img, kind, name };
+  const hasAlpha = (() => { const { data, width: w, height: h } = img; let n = 0;
+    for (let y = 5; y < h - 5; y++) for (let x = 5; x < w - 5; x++) if (data[(y * w + x) * 4 + 3] < 200) n++;
+    return n > 0.02 * (w - 10) * (h - 10); })();
+  src.alpha = hasAlpha;
+  if (!hasAlpha) { $('cthr').value = otsu(img.data); $('cinv').checked = borderDark(img.data, img.width, img.height); }
+  else $('cinv').checked = false;
+  $('cthr').disabled = hasAlpha; extract();
+}
+function extract() {
+  if (!src) return drawPrev(null);
+  const { data, width: w, height: h } = src.img;
+  const m = Outline.maskFromRGBA(data, w, h, +$('cthr').value, $('cinv').checked, src.alpha ? 'alpha' : 'dark');
+  const r = Outline.fromMask(m.mask, w, h, S.cdet);
+  drawPrev(m.mask, w, h, r);
+  if (!r) { $('cinfo').textContent = 'Kein klarer Umriss gefunden – Schwelle verschieben oder Invertieren probieren.'; return; }
+  S.custom = { name: src.name, pts: r.pts.map(([x, y]) => [+x.toFixed(2), +y.toFixed(2)]) };
+  $('cinfo').textContent = `Umriss erkannt: ${r.pts.length - 1} Eckpunkte` + (src.alpha ? ' (aus transparentem Hintergrund).' : '. Gefahren wird der äußere Rand der größten Fläche.');
+  save(); renderChips(); preview();
+}
+function drawPrev(mask, w, h, r) {
+  const cv = $('cprev'), g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); if (!mask) return;
+  const k = Math.min(cv.width / w, cv.height / h), ox = (cv.width - w * k) / 2, oy = (cv.height - h * k) / 2;
+  const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h; const tg = tmp.getContext('2d'), id = tg.createImageData(w, h);
+  for (let i = 0; i < w * h; i++) { const on = mask[i]; id.data[i * 4] = 18; id.data[i * 4 + 1] = 52; id.data[i * 4 + 2] = 59; id.data[i * 4 + 3] = on ? 70 : 0; }
+  tg.putImageData(id, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(tmp, ox, oy, w * k, h * k);
+  if (r) { g.strokeStyle = '#ff6a2b'; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath(); r.pts.forEach(([x, y], i) => { const X = ox + x * k, Y = oy + (h - y) * k; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke();
+    const [sx, sy] = r.pts[0]; g.fillStyle = '#ff6a2b'; g.beginPath(); g.arc(ox + sx * k, oy + (h - sy) * k, 5, 0, 7); g.fill(); }
+}
+function fromEmoji(e) {
+  e = (e || '').trim(); if (!e) return;
+  const img = loadCanvas((g, x, y, w, h) => { g.font = `${Math.round(h * 0.82)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText(e, x + w / 2, y + h / 2 + h * 0.04); }, CW, CW);
+  setSource(img, 'emoji', 'Figur ' + e);
+}
+function fromFile(f) {
+  if (!f || !/^image\//.test(f.type)) { $('cinfo').textContent = 'Bitte eine Bilddatei wählen (PNG, JPG, SVG, WebP …).'; return; }
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => { const w = im.naturalWidth || 300, h = im.naturalHeight || 300; setSource(loadCanvas((g, x, y, W, H) => g.drawImage(im, x, y, W, H), w, h), 'bild', 'Eigene Figur'); URL.revokeObjectURL(url); };
+  im.onerror = () => { $('cinfo').textContent = 'Das Bild konnte nicht gelesen werden.'; URL.revokeObjectURL(url); };
+  im.src = url;
+}
+$('cfile').onchange = e => { fromFile(e.target.files[0]); e.target.value = ''; };
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) fromFile(f); else { const s = e.dataTransfer.getData('text'); if (s) fromEmoji(s); } });
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('cfile').click(); } });
+document.addEventListener('paste', e => {
+  if (S.shape !== 'eigene') return;
+  const it = [...(e.clipboardData || {}).items || []].find(i => i.type.startsWith('image/'));
+  if (it) { e.preventDefault(); fromFile(it.getAsFile()); }
+});
+$('cemoGo').onclick = () => fromEmoji($('cemo').value);
+$('cemo').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fromEmoji($('cemo').value); } });
+$('emoList').onclick = e => { const b = e.target.closest('[data-e]'); if (b) { $('cemo').value = b.dataset.e; fromEmoji(b.dataset.e); } };
+$('cthr').oninput = extract; $('cinv').onchange = extract;
+$('cdet').value = S.cdet; $('cdetV').textContent = S.cdet;
+$('cdet').oninput = e => { S.cdet = +e.target.value; $('cdetV').textContent = S.cdet; if (src) extract(); else save(); };
+if (S.custom) { $('cinfo').textContent = 'Gespeicherte Figur geladen. Neues Bild oder Emoji ersetzt sie.'; const P = S.custom.pts; let a = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of P) a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)];
+  const w = Math.ceil(a[2]) + 4, h = Math.ceil(a[3]) + 4; drawPrev(new Uint8Array(w * h), w, h, { pts: P }); }
 
 syncUI(); preview();
 }
