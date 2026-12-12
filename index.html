@@ -396,10 +396,20 @@ const Core = (() => {
     const pl = place({ shape: cfg.shape, start: cfg.start, shapeKm, rot: v.rot, f: v.f, mode: cfg.mode, dir: v.dir, dist: cfg.approachKm * (v.distF || 0) });
     const wM = waypoints(pl.meters, cfg.shape.smooth), wLL = wM.map(pl.proj.ll);
     const cost = costing(cfg.sport, cfg.km, cfg.hm);
-    const parts = chunks(wLL, cfg.chunk); let shapeRoute = [];
-    for (let i = 0; i < parts.length; i++) {
-      onStep && onStep(i + 1, parts.length + (cfg.mode === 'B' ? 2 : 0) + 1);
-      const seg = await cl.route(parts[i], cost); if (shapeRoute.length) seg.shift(); shapeRoute = shapeRoute.concat(seg);
+    let parts, shapeRoute;
+    for (let attempt = 0; ; attempt++) {
+      parts = chunks(wLL, cfg.chunk); shapeRoute = [];
+      try {
+        for (let i = 0; i < parts.length; i++) {
+          onStep && onStep(i + 1, parts.length + (cfg.mode === 'B' ? 2 : 0) + 1);
+          const seg = await cl.route(parts[i], cost); if (shapeRoute.length) seg.shift(); shapeRoute = shapeRoute.concat(seg);
+        }
+        break;
+      } catch (e) {
+        const m = /max locations:?\s*(\d+)/i.exec(String(e.message || e));
+        if (m && attempt < 2 && +m[1] >= 2 && +m[1] < cfg.chunk) { cfg.chunk = +m[1]; continue; }
+        throw e;
+      }
     }
     let full = shapeRoute;
     if (cfg.mode === 'B') {
@@ -443,9 +453,9 @@ const aside = document.querySelector('aside');
 aside.insertAdjacentHTML('beforeend', `
   <section class="sec" id="resSec" hidden><h2>Varianten <span>beste zuerst</span></h2><div id="res" style="padding:0"></div><div id="dl"></div></section>
   <details><summary>Einstellungen &amp; Hinweise</summary>
-    <p>Version 2026-12-12c</p>
+    <p>Version 2026-12-12d</p>
     <label>Routing-Server (Valhalla)<input type="url" id="srv"></label>
-    <label>Wegpunkte pro Anfrage<input type="number" id="chunk" min="5" max="50"></label>
+    <label>Wegpunkte pro Anfrage<input type="number" id="chunk" min="2" max="10"></label>
     <label>Pause zwischen Anfragen (ms)<input type="number" id="pause" min="0" max="5000" step="100"></label>
     <p>Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap). Ortssuche: Nominatim. Bitte fair nutzen – die Pause schont die kostenlosen Server. Kartendaten © OpenStreetMap-Mitwirkende.</p>
     <p>Prüfe jede Route vor der Fahrt: Sperrungen, Privatwege und Naturschutzregeln kennt die Karte nicht immer.</p>
@@ -453,9 +463,10 @@ aside.insertAdjacentHTML('beforeend', `
 
 const ICON = { herz: 'herz', stern: 'stern', kreis: 'kreis', pferd: 'pferd', dino: 'dino' };
 const KEY = 'gpsart.v1';
-const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, n: 6, srv: 'https://valhalla1.openstreetmap.de', chunk: 20, pause: 1100 };
+const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, n: 6, srv: 'https://valhalla1.openstreetmap.de', chunk: 10, pause: 1100 };
 let S = { ...def };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+if (!(S.chunk >= 2 && S.chunk <= 10)) S.chunk = 10;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 // ---------- Karte ----------
@@ -532,7 +543,7 @@ document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => { 
 $('appr').onchange = e => { S.appr = Math.max(0.5, +e.target.value || 3); save(); preview(); };
 $('nVar').onchange = e => { S.n = +e.target.value; save(); };
 $('srv').onchange = e => { S.srv = e.target.value.trim() || def.srv; save(); };
-$('chunk').onchange = e => { S.chunk = Math.max(5, Math.min(50, +e.target.value || 20)); save(); };
+$('chunk').onchange = e => { S.chunk = Math.max(2, Math.min(10, +e.target.value || 10)); save(); };
 $('pause').onchange = e => { S.pause = Math.max(0, +e.target.value || 0); save(); };
 
 function syncUI() {
