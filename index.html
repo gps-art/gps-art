@@ -140,7 +140,8 @@ input[type=text]{flex:1}
     <h2>5 · Lage der Figur</h2>
     <label class="opt"><input type="radio" name="mode" value="A" checked><span><b>Start liegt auf der Figur</b><br><span class="hint" style="margin:0">Sauberste Zeichnung, Start = Ziel</span></span></label>
     <label class="opt"><input type="radio" name="mode" value="B"><span><b>Mit Anfahrt</b> bis <input type="number" id="appr" min="0.5" max="30" step="0.5" style="width:84px;min-height:36px;padding:4px 8px"> km<br><span class="hint" style="margin:0">Figur darf versetzt liegen, An-/Abfahrt sieht man in Strava</span></span></label>
-    <label class="opt"><input type="checkbox" id="spurs"><span><b>Sackgassen automatisch entfernen</b><br><span class="hint" style="margin:0">Streicht Hin-und-zurück-Stichwege, die nichts zur Figur beitragen</span></span></label>
+    <div class="row" style="margin:6px 0 4px"><label for="method"><b>Methode</b></label><select id="method"><option value="abgleich">Kartenabgleich – glatter (empfohlen)</option><option value="wegpunkte">Wegpunkte – klassisch</option></select></div>
+    <label class="opt"><input type="checkbox" id="spurs"><span><b>Sackgassen &amp; Schlenker entfernen</b><br><span class="hint" style="margin:0">Streicht Stichwege und kleine Schleifen, die nichts zur Figur beitragen</span></span></label>
     <div class="row" style="margin-top:8px"><label for="nVar"><b>Varianten</b></label><select id="nVar"><option>3</option><option>4</option><option selected>6</option><option>8</option></select></div>
   </section>
 
@@ -411,7 +412,16 @@ const Core = (() => {
       const j = await call('/height', { encoded_polyline: encode(pts, 6), resample_distance: Math.round(step), range: false });
       return j.height || [];
     }
-    return { route, heights };
+    // Kartenabgleich: Figur als dichte Spur auf das Wegenetz legen
+    async function trace(pts, cost, radius) {
+      const [cc, o] = cost;
+      const j = await call('/trace_route', { encoded_polyline: encode(pts, 6), costing: cc, costing_options: { [cc]: o }, shape_match: 'map_snap',
+        trace_options: { search_radius: Math.round(radius), gps_accuracy: Math.round(Math.min(100, radius * 0.6)), breakage_distance: 3000, turn_penalty_factor: 200 },
+        units: 'kilometers', directions_type: 'none' });
+      const legs = (j.trip && j.trip.legs) || []; if (!legs.length) throw new Error('Kartenabgleich ohne Ergebnis');
+      return legs.map(l => decode(l.shape, 6)).filter(s => s.length > 1);
+    }
+    return { route, heights, trace };
   }
   function plenLL(pts) { if (pts.length < 2) return 0; const P = proj(pts[0]); return plen(pts.map(P.xy)); }
 
@@ -457,7 +467,7 @@ const Core = (() => {
         // Hin- und Rückweg müssen deckungsgleich sein
         const out = p.slice(i, m + 1), back = p.slice(m, j2 + 1);
         const smp = resample(out, 15); let near = 0; for (const q of smp) if (polyDist(q, back) < tol + 7) near++;
-        if (near / smp.length < 0.9) { j = Math.max(j, j2); continue; }
+        if (near / smp.length < 0.9 && cum[j2] - cum[i] > (o.maxLoop || 1500)) { j = Math.max(j, j2); continue; }
         // Qualitätsprüfung: verschlechtert sich die Abdeckung der Form ohne den Stich?
         const rest = p.slice(0, i + 1).concat(p.slice(j2));
         const spur = p.slice(i, j2 + 1);
@@ -486,15 +496,32 @@ const Core = (() => {
     const pl = place({ shape: cfg.shape, start: cfg.start, shapeKm, rot: (cfg.baseRot || 0) + v.rot, f: v.f, mode: cfg.mode, dir: v.dir, dist: cfg.approachKm * (v.distF || 0) });
     const wM = waypoints(pl.meters, cfg.shape.smooth), wLL = wM.map(pl.proj.ll);
     const cost = costing(cfg.sport, cfg.km, cfg.hm);
-    let parts, shapeRoute;
-    for (let attempt = 0; ; attempt++) {
-      parts = chunks(wLL, cfg.chunk); shapeRoute = [];
+    let parts = [], shapeRoute = null, method = 'wegpunkte', matchErr = null;
+    if (cfg.method !== 'wegpunkte' && (cl.traceFails || 0) < 2) {
+      try {
+        onStep && onStep(1, 2 + (cfg.mode === 'B' ? 2 : 0));
+        const L = plen(pl.meters), dense = resample(pl.meters, Math.max(35, L / 1500)).map(pl.proj.ll);
+        const radius = Math.min(150, Math.max(50, L / 120));
+        const segs = await cl.trace(dense, cost, radius);
+        const first = pl.ll[0], last = pl.ll[pl.ll.length - 1], gapM = (a, b) => plenLL([a, b]);
+        let out = [];
+        if (gapM(first, segs[0][0]) > 40) out = await cl.route([first, segs[0][0]], cost);
+        for (const s of segs) {
+          if (out.length && gapM(out[out.length - 1], s[0]) > 30) { const con = await cl.route([out[out.length - 1], s[0]], cost); out = out.concat(con.slice(1)); }
+          out = out.concat(out.length ? s.slice(1) : s);
+        }
+        if (gapM(out[out.length - 1], last) > 40) { const con = await cl.route([out[out.length - 1], last], cost); out = out.concat(con.slice(1)); }
+        shapeRoute = out; method = 'abgleich'; cl.traceFails = 0;
+      } catch (e) { matchErr = String(e.message || e); shapeRoute = null; cl.traceFails = (cl.traceFails || 0) + 1; }
+    }
+    for (let attempt = 0; !shapeRoute; attempt++) {
+      parts = chunks(wLL, cfg.chunk); let acc = [];
       try {
         for (let i = 0; i < parts.length; i++) {
           onStep && onStep(i + 1, parts.length + (cfg.mode === 'B' ? 2 : 0) + 1);
-          const seg = await cl.route(parts[i], cost); if (shapeRoute.length) seg.shift(); shapeRoute = shapeRoute.concat(seg);
+          const seg = await cl.route(parts[i], cost); if (acc.length) seg.shift(); acc = acc.concat(seg);
         }
-        break;
+        shapeRoute = acc; break;
       } catch (e) {
         const m = /max locations:?\s*(\d+)/i.exec(String(e.message || e));
         if (m && attempt < 2 && +m[1] >= 2 && +m[1] < cfg.chunk) { cfg.chunk = +m[1]; continue; }
@@ -516,7 +543,7 @@ const Core = (() => {
     const fid = fidelity(shapeRoute.map(pl.proj.xy), pl.meters);
     let hm = null;
     try { onStep && onStep('hm'); hm = gain(await cl.heights(full)); } catch (e) { hm = null; }
-    return { spurs, v, rot: (cfg.baseRot || 0) + v.rot, route: full, shapeLL: pl.ll, km, hm, fid: fid.score, avgM: fid.avgM, shapeKm: plen(pl.meters) / 1000, routeShapeKm: plenLL(shapeRoute) / 1000 };
+    return { method, matchErr, spurs, v, rot: (cfg.baseRot || 0) + v.rot, route: full, shapeLL: pl.ll, km, hm, fid: fid.score, avgM: fid.avgM, shapeKm: plen(pl.meters) / 1000, routeShapeKm: plenLL(shapeRoute) / 1000 };
   }
 
   function rank(list, cfg) {
@@ -636,7 +663,7 @@ const aside = document.querySelector('aside');
 aside.insertAdjacentHTML('beforeend', `
   <section class="sec" id="resSec" hidden><h2>Varianten <span>beste zuerst</span></h2><div id="res" style="padding:0"></div><div id="dl"></div></section>
   <details><summary>Einstellungen &amp; Hinweise</summary>
-    <p>Version 2026-12-12h</p>
+    <p>Version 2026-12-13a</p>
     <label>Routing-Server (Valhalla)<input type="url" id="srv"></label>
     <label>Wegpunkte pro Anfrage<input type="number" id="chunk" min="2" max="10"></label>
     <label>Pause zwischen Anfragen (ms)<input type="number" id="pause" min="0" max="5000" step="100"></label>
@@ -646,7 +673,7 @@ aside.insertAdjacentHTML('beforeend', `
 
 const ICON = { herz: 'herz', stern: 'stern', kreis: 'kreis', pferd: 'pferd', dino: 'dino' };
 const KEY = 'gpsart.v1';
-const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, rot: 0, fixRot: false, custom: null, cdet: 60, spurs: true, n: 6, srv: 'https://valhalla1.openstreetmap.de', chunk: 10, pause: 1100 };
+const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, rot: 0, fixRot: false, custom: null, cdet: 60, spurs: true, method: 'abgleich', n: 6, srv: 'https://valhalla1.openstreetmap.de', chunk: 10, pause: 1100 };
 let S = { ...def };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 if (!(S.chunk >= 2 && S.chunk <= 10)) S.chunk = 10;
@@ -736,6 +763,7 @@ $('rotN').onchange = e => setRot(e.target.value); $('rotR').oninput = e => setRo
 document.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => setRot(+b.dataset.rot === 0 ? 0 : S.rot + +b.dataset.rot));
 $('fixRot').onchange = e => { S.fixRot = e.target.checked; save(); };
 $('spurs').onchange = e => { S.spurs = e.target.checked; save(); };
+$('method').onchange = e => { S.method = e.target.value; save(); };
 document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => { S.mode = r.value; save(); preview(); });
 $('appr').onchange = e => { S.appr = Math.max(0.5, +e.target.value || 3); save(); preview(); };
 $('nVar').onchange = e => { S.n = +e.target.value; save(); };
@@ -749,14 +777,14 @@ function syncUI() {
   $('textrow').hidden = S.shape !== 'text'; $('customRow').hidden = S.shape !== 'eigene'; $('txt').value = S.text; $('loop').checked = S.loop;
   for (const [n, r, k] of [['kmN', 'kmR', 'km'], ['hmN', 'hmR', 'hm']]) { $(n).value = S[k]; $(r).value = S[k]; }
   document.querySelector(`input[name=mode][value=${S.mode}]`).checked = true;
-  $('rotN').value = S.rot; $('rotR').value = S.rot; $('fixRot').checked = !!S.fixRot; $('spurs').checked = S.spurs !== false;
+  $('rotN').value = S.rot; $('rotR').value = S.rot; $('fixRot').checked = !!S.fixRot; $('spurs').checked = S.spurs !== false; $('method').value = S.method === 'wegpunkte' ? 'wegpunkte' : 'abgleich';
   $('appr').value = S.appr; $('nVar').value = S.n; $('srv').value = S.srv; $('chunk').value = S.chunk; $('pause').value = S.pause;
   $('startTxt').textContent = S.startName || '';
 }
 
 // ---------- Vorschau ----------
 let detour = null, running = false, stop = false, results = [], sel = -1;
-function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, baseRot: S.rot || 0, spurs: S.spurs !== false }; }
+function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, baseRot: S.rot || 0, spurs: S.spurs !== false, method: S.method === 'wegpunkte' ? 'wegpunkte' : 'abgleich' }; }
 function preview() {
   shapeLayer.clearLayers(); const c = cfg();
   if (!running && results.length) { results = []; sel = -1; routeLayer.clearLayers(); $('resSec').hidden = true; $('dl').innerHTML = ''; $('prog').textContent = 'Einstellungen geändert – neu berechnen.'; $('barI').style.width = '0'; }
@@ -825,7 +853,7 @@ function renderRes(c) {
     ? `<div class="card fail"><svg viewBox="0 0 110 84"></svg><div><div class="t"><b>Variante fehlgeschlagen</b></div><div class="stats">${escapeHtml(r.fail)}</div></div></div>`
     : `<button type="button" class="card" data-i="${results.indexOf(r)}" aria-pressed="${results.indexOf(r) === sel}">${mini(r, c)}<div>
         <div class="t"><b>Drehung ${(r.rot + 540) % 360 - 180}°</b><span class="fid">${r.fid} %</span></div>
-        <div class="stats"><span>${fmt(r.km)} km</span><span>${r.hm == null ? '– hm' : r.hm + ' hm'}</span><span>Ø ${r.avgM} m Abweichung</span>${r.adjusted ? '<span>Größe angepasst</span>' : ''}${r.spurs ? `<span>${r.spurs} Sackgasse${r.spurs > 1 ? 'n' : ''} entfernt</span>` : ''}</div>
+        <div class="stats"><span>${fmt(r.km)} km</span><span>${r.hm == null ? '– hm' : r.hm + ' hm'}</span><span>Ø ${r.avgM} m Abweichung</span><span>${r.method === 'abgleich' ? 'Kartenabgleich' : (r.matchErr ? 'Wegpunkte (Abgleich nicht möglich)' : 'Wegpunkte')}</span>${r.adjusted ? '<span>Größe angepasst</span>' : ''}${r.spurs ? `<span>${r.spurs} Umweg${r.spurs > 1 ? 'e' : ''} entfernt</span>` : ''}</div>
         ${r === firstOk ? '<span class="tag best">Beste Wahl</span>' : ''}${r.tooLong ? '<span class="tag bad">zu lang</span>' : ''}${r.tooHigh ? '<span class="tag bad">zu viele hm</span>' : ''}
       </div></button>`).join('');
   $('res').querySelectorAll('.card[data-i]').forEach(b => b.onclick = () => select(results[+b.dataset.i], c, true));
