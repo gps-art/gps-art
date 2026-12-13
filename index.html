@@ -356,16 +356,18 @@ const Core = (() => {
     laufen:  { name: 'Laufen',   detour: 1.4 },
     wandern: { name: 'Wandern',  detour: 1.4 },
   };
+  // Profile für GPS-Art: möglichst direkte Wege statt „bequemer“ Umwege.
+  // shortest = reine Distanz (Zugangsregeln gelten weiter); Höhen werden nur beim Ranking bewertet.
   function costing(sport, km, hm) {
-    const r = hm / Math.max(1, km), hills = r < 8 ? 0.05 : r < 15 ? 0.3 : r < 25 ? 0.6 : 0.9;
     switch (sport) {
-      case 'mtb': return ['bicycle', { bicycle_type: 'Mountain', use_roads: 0.1, avoid_bad_surfaces: 0, use_hills: hills }];
-      case 'rennrad': return ['bicycle', { bicycle_type: 'Road', use_roads: 0.6, avoid_bad_surfaces: 0.95, use_hills: hills }];
-      case 'laufen': return ['pedestrian', { walking_speed: 10, use_hills: hills }];
-      case 'wandern': return ['pedestrian', { use_hills: hills }];
-      default: return ['bicycle', { bicycle_type: 'Cross', use_roads: 0.15, avoid_bad_surfaces: 0.1, use_hills: hills }];
+      case 'mtb': return ['bicycle', { bicycle_type: 'Mountain', shortest: true, use_roads: 0.5, avoid_bad_surfaces: 0, use_hills: 1 }];
+      case 'rennrad': return ['bicycle', { bicycle_type: 'Road', use_roads: 0.8, avoid_bad_surfaces: 0.9, use_hills: 0.7 }];
+      case 'laufen': return ['pedestrian', { shortest: true, walking_speed: 10, use_tracks: 1, use_hills: 1, use_living_streets: 1 }];
+      case 'wandern': return ['pedestrian', { shortest: true, use_tracks: 1, use_hills: 1, use_living_streets: 1 }];
+      default: return ['bicycle', { bicycle_type: 'Cross', shortest: true, use_roads: 0.5, avoid_bad_surfaces: 0, use_hills: 1 }];
     }
   }
+
 
   // Varianten: Drehung, Größe, Ankerpunkt (A) bzw. Richtung/Abstand (B)
   // Kandidaten für die automatische Suche. fixedRot: null = automatisch, sonst feste Drehung in Grad
@@ -415,7 +417,7 @@ const Core = (() => {
     async function trace(pts, cost, radius) {
       const [cc, o] = cost;
       const j = await call('/trace_route', { encoded_polyline: encode(pts, 6), costing: cc, costing_options: { [cc]: o }, shape_match: 'map_snap',
-        trace_options: { search_radius: Math.round(radius), gps_accuracy: Math.round(Math.min(100, radius * 0.6)), breakage_distance: 3000, turn_penalty_factor: 200 },
+        trace_options: { search_radius: Math.round(radius), gps_accuracy: Math.round(Math.min(100, radius * 0.6)), breakage_distance: 3000 },
         units: 'kilometers', directions_type: 'none' });
       const legs = (j.trip && j.trip.legs) || []; if (!legs.length) throw new Error('Kartenabgleich ohne Ergebnis');
       return legs.map(l => decode(l.shape, 6)).filter(s => s.length > 1);
@@ -664,7 +666,7 @@ const aside = document.querySelector('aside');
 aside.insertAdjacentHTML('beforeend', `
   <section class="sec" id="resSec" hidden><h2>Varianten <span>beste zuerst</span></h2><div id="res" style="padding:0"></div><div id="dl"></div></section>
   <details><summary>Einstellungen &amp; Hinweise</summary>
-    <p>Version 2026-12-13b</p>
+    <p>Version 2026-12-13c</p>
     <label>Feste Ausrichtung in Grad (leer = automatisch suchen)<input type="number" id="rotFix" min="-180" max="180" step="5" placeholder="automatisch"></label>
     <label>Routing-Server (Valhalla)<input type="url" id="srv"></label>
     <label>Wegpunkte pro Anfrage<input type="number" id="chunk" min="2" max="10"></label>
