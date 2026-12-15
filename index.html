@@ -56,8 +56,8 @@ button,input,select{font:inherit;color:inherit}
 <div class="top">
   <form class="search" id="searchForm" role="search">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-    <input type="search" id="q" placeholder="Startpunkt suchen" aria-label="Startpunkt suchen" autocomplete="off" enterkeyhint="search">
-    <button class="ibtn" type="button" id="locBtn" aria-label="Mein Standort" title="Mein Standort"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+    <input type="search" id="q" data-i18n-ph="searchPh" data-i18n-aria="searchPh" placeholder="Startpunkt suchen" aria-label="Startpunkt suchen" autocomplete="off" enterkeyhint="search">
+    <button class="ibtn" type="button" id="locBtn" data-i18n-aria="locate" data-i18n-title="locate" aria-label="Mein Standort" title="Mein Standort"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
   </form>
   <ul id="hits"></ul>
 </div>
@@ -74,7 +74,7 @@ button,input,select{font:inherit;color:inherit}
 @media(max-width:760px){#status{left:50%;top:calc(72px + env(safe-area-inset-top));max-width:calc(100vw - 24px)}.legend{display:none}}
 </style>
 <div id="status" hidden role="status"><i></i><span id="statusTxt"></span></div>
-<div class="legend" aria-hidden="true"><span><b class="d"></b>Wunschfigur</span><span><b></b>Route</span></div>
+<div class="legend" aria-hidden="true"><span><b class="d"></b><i data-i18n="legendShape" style="font-style:normal">Wunschfigur</i></span><span><b></b><i data-i18n="legendRoute" style="font-style:normal">Route</i></span></div>
 
 <style>
 /* ---------- Panel (Desktop: links schwebend, Handy: Bottom-Sheet) ---------- */
@@ -84,7 +84,11 @@ button,input,select{font:inherit;color:inherit}
 .brand{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 14px}
 .brand h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.3px}
 .brand h1 b{color:var(--acc)}
-.startchip{display:flex;align-items:center;gap:6px;max-width:60%;border:0;background:var(--soft);border-radius:14px;padding:6px 10px;font-size:13px;font-weight:600;cursor:pointer;color:var(--mute)}
+.langsel{display:flex;align-items:center;gap:2px;padding:0 2px 0 8px;border-radius:12px;background:var(--soft);cursor:pointer}
+.langsel svg{width:16px;height:16px;fill:none;stroke:var(--mute);stroke-width:1.8}
+.langsel select{border:0;background:transparent;min-height:36px;font-weight:700;font-size:13px;padding:0 4px;cursor:pointer}
+.brand2{margin:-6px 0 10px}
+.startchip{display:flex;align-items:center;gap:6px;max-width:100%;border:0;background:var(--soft);border-radius:14px;padding:6px 10px;font-size:13px;font-weight:600;cursor:pointer;color:var(--mute)}
 .startchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
 .startchip svg{flex:none;width:14px;height:14px;fill:var(--acc)}
 .blk{padding:14px 0;border-top:1px solid var(--line)}
@@ -101,12 +105,15 @@ button,input,select{font:inherit;color:inherit}
   .leaflet-top.leaflet-right{top:calc(66px + env(safe-area-inset-top))}
 }
 </style>
-<aside id="panel" aria-label="Einstellungen">
-  <button class="grab" id="grab" type="button" aria-label="Bereich vergrößern oder verkleinern"></button>
+<aside id="panel" data-i18n-aria="panel" aria-label="Einstellungen">
+  <button class="grab" id="grab" type="button" data-i18n-aria="grab" aria-label="Bereich vergrößern oder verkleinern"></button>
   <div id="scroll">
     <div class="brand">
       <h1>GPS-Art <b>Planer</b></h1>
-      <button class="startchip" type="button" id="startChip" title="Startpunkt ändern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span id="startTxt"></span></button>
+      <label class="langsel" title="Sprache / Language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg><select id="lang" data-i18n-aria="lang" aria-label="Sprache"><option value="de">Deutsch</option><option value="en">English</option><option value="fr">Français</option><option value="it">Italiano</option></select></label>
+    </div>
+    <div class="brand2">
+      <button class="startchip" type="button" id="startChip" data-i18n-title="startChange" title="Startpunkt ändern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span id="startTxt"></span></button>
     </div>
 
     <style>
@@ -134,27 +141,27 @@ button,input,select{font:inherit;color:inherit}
     .slim input[type=range]{grid-column:1/-1}
     </style>
     <section class="blk">
-      <p class="lbl">Figur</p>
+      <p class="lbl" data-i18n="figure">Figur</p>
       <div class="chips" id="chips"></div>
       <div class="sub" id="textrow" hidden>
-        <input type="text" class="field" id="txt" maxlength="12" placeholder="Text, z. B. HI oder 2027" aria-label="Text für die Strecke">
-        <label class="opt"><input type="checkbox" id="loop" checked><span>Als Runde: unten als Strich zurück zum Start</span></label>
-        <p class="hint" style="margin:0">2–5 Zeichen wirken am besten. Auch ♥ geht.</p>
+        <input type="text" class="field" id="txt" maxlength="12" data-i18n-ph="textPh" data-i18n-aria="textAria" placeholder="Text, z. B. HI oder 2027" aria-label="Text für die Strecke">
+        <label class="opt"><input type="checkbox" id="loop" checked><span data-i18n="loop">Als Runde: unten als Strich zurück zum Start</span></label>
+        <p class="hint" style="margin:0" data-i18n="textHint">2–5 Zeichen wirken am besten. Auch ♥ geht.</p>
       </div>
       <div class="sub" id="customRow" hidden>
-        <label id="drop" for="cfile" tabindex="0"><b>Bild hierher ziehen</b><span>oder tippen · Einfügen mit Strg+V</span></label>
+        <label id="drop" for="cfile" tabindex="0"><b data-i18n="dropTitle">Bild hierher ziehen</b><span data-i18n="dropSub">oder tippen · Einfügen mit Strg+V</span></label>
         <input type="file" id="cfile" accept="image/*" hidden>
-        <div class="row" style="margin-top:10px"><input type="text" class="field" id="cemo" maxlength="8" placeholder="oder Emoji, z. B. 🦖" aria-label="Emoji oder Zeichen"><button class="btn" type="button" id="cemoGo">OK</button></div>
+        <div class="row" style="margin-top:10px"><input type="text" class="field" id="cemo" maxlength="8" data-i18n-ph="emoPh" data-i18n-aria="emoAria" placeholder="oder Emoji, z. B. 🦖" aria-label="Emoji oder Zeichen"><button class="btn" type="button" id="cemoGo">OK</button></div>
         <div class="emo" id="emoList"></div>
-        <canvas id="cprev" width="340" height="255" aria-label="Erkannter Umriss"></canvas>
-        <p class="hint" id="cinfo">Gefahren wird der äußere Umriss der größten Fläche.</p>
+        <canvas id="cprev" width="340" height="255" data-i18n-aria="cprevAria" aria-label="Erkannter Umriss"></canvas>
+        <p class="hint" id="cinfo"></p>
         <div class="slim">
-          <label for="cthr">Schwelle hell/dunkel</label><span></span>
-          <input type="range" id="cthr" min="10" max="245" step="1" aria-label="Schwelle hell/dunkel">
-          <label for="cdet">Detailgrad</label><span id="cdetV" class="num"></span>
-          <input type="range" id="cdet" min="16" max="120" step="2" aria-label="Detailgrad">
+          <label for="cthr" data-i18n="thr">Schwelle hell/dunkel</label><span></span>
+          <input type="range" id="cthr" min="10" max="245" step="1" data-i18n-aria="thr" aria-label="Schwelle hell/dunkel">
+          <label for="cdet" data-i18n="detail">Detailgrad</label><span id="cdetV" class="num"></span>
+          <input type="range" id="cdet" min="16" max="120" step="2" data-i18n-aria="detail" aria-label="Detailgrad">
         </div>
-        <label class="opt"><input type="checkbox" id="cinv"><span>Invertieren (helle Figur auf dunklem Grund)</span></label>
+        <label class="opt"><input type="checkbox" id="cinv"><span data-i18n="invert">Invertieren (helle Figur auf dunklem Grund)</span></label>
       </div>
     </section>
 
@@ -168,7 +175,7 @@ button,input,select{font:inherit;color:inherit}
     .seg3 button[aria-checked=true]{background:var(--chipbg);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
     </style>
     <section class="blk">
-      <p class="lbl">Sportart</p>
+      <p class="lbl" data-i18n="sport">Sportart</p>
       <div class="seg" id="sports"></div>
     </section>
 
@@ -186,16 +193,16 @@ button,input,select{font:inherit;color:inherit}
     #sizeHint{margin-top:4px}
     </style>
     <section class="blk">
-      <div class="big"><label class="lbl" for="kmN">Maximale Länge</label><span class="bignum"><input type="number" id="kmN" min="3" max="300" step="1" class="num"><span>km</span></span></div>
-      <input type="range" id="kmR" min="3" max="200" step="1" aria-label="Maximale Länge">
-      <div class="minor"><label for="hmN">Max. Höhenmeter</label><input type="number" id="hmN" min="0" max="5000" step="10" class="num">
-        <input type="range" id="hmR" min="0" max="3000" step="10" aria-label="Max. Höhenmeter"></div>
+      <div class="big"><label class="lbl" for="kmN" data-i18n="maxLen">Maximale Länge</label><span class="bignum"><input type="number" id="kmN" min="3" max="300" step="1" class="num"><span>km</span></span></div>
+      <input type="range" id="kmR" min="3" max="200" step="1" data-i18n-aria="maxLen" aria-label="Maximale Länge">
+      <div class="minor"><label for="hmN" data-i18n="maxHm">Max. Höhenmeter</label><input type="number" id="hmN" min="0" max="5000" step="10" class="num">
+        <input type="range" id="hmR" min="0" max="3000" step="10" data-i18n-aria="maxHm" aria-label="Max. Höhenmeter"></div>
       <p class="hint" id="sizeHint"></p>
     </section>
     <section class="blk">
-      <p class="lbl">Genauigkeit <span class="val" id="precTxt" style="font-size:12px;color:var(--mute);font-weight:600"></span></p>
-      <div class="seg3" id="prec" role="radiogroup" aria-label="Genauigkeit">
-        <button type="button" data-k="glatt" role="radio">Glatt</button><button type="button" data-k="ausgewogen" role="radio">Ausgewogen</button><button type="button" data-k="genau" role="radio">Genau</button>
+      <p class="lbl"><span data-i18n="precision">Genauigkeit</span> <span class="val" id="precTxt" style="font-size:12px;color:var(--mute);font-weight:600"></span></p>
+      <div class="seg3" id="prec" role="radiogroup" data-i18n-aria="precision" aria-label="Genauigkeit">
+        <button type="button" data-k="glatt" role="radio" data-i18n="prec_glatt">Glatt</button><button type="button" data-k="ausgewogen" role="radio" data-i18n="prec_ausgewogen">Ausgewogen</button><button type="button" data-k="genau" role="radio" data-i18n="prec_genau">Genau</button>
       </div>
     </section>
 
@@ -211,26 +218,26 @@ button,input,select{font:inherit;color:inherit}
     .kv select,.kv input{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--chipbg);padding:4px 10px;font-size:15px}
     .kv input[type=number]{width:96px;text-align:right}
     .kv.wide{grid-template-columns:1fr}
-    .kv.wide input{width:100%}
+    .kv.wide input,.kv.wide select{width:100%}
     .fine{color:var(--mute);font-size:12px;margin:6px 0 0}
     </style>
     <details class="more" id="more">
-      <summary>Weitere Optionen</summary>
+      <summary data-i18n="more">Weitere Optionen</summary>
       <div class="grp">
-        <h3>Lage der Figur</h3>
-        <label class="opt"><input type="radio" name="mode" value="A" checked><span><b>Start liegt auf der Figur</b> – sauberste Zeichnung, Start = Ziel</span></label>
-        <label class="opt"><input type="radio" name="mode" value="B"><span><b>Mit Anfahrt</b> bis <input type="number" id="appr" min="0.5" max="30" step="0.5" style="width:70px;min-height:34px;border:1px solid var(--line);border-radius:8px;padding:2px 6px;background:var(--chipbg)"> km – Figur darf versetzt liegen</span></label>
-        <h3>Berechnung</h3>
-        <div class="kv"><label for="method">Methode</label><select id="method"><option value="auto">Automatisch – beste von beiden</option><option value="abgleich">Nur Kartenabgleich</option><option value="wegpunkte">Nur Wegpunkte</option></select></div>
-        <label class="opt"><input type="checkbox" id="spurs"><span>Sackgassen &amp; Schlenker entfernen, die nichts zur Figur beitragen</span></label>
-        <div class="kv"><label for="depth">Suchtiefe</label><select id="depth"><option value="schnell">Schnell (empfohlen)</option><option value="normal">Normal</option><option value="gruendlich">Gründlich</option></select></div>
-        <div class="kv"><label for="nVar">Angezeigte Routen</label><select id="nVar"><option>3</option><option>4</option><option>6</option><option>8</option></select></div>
-        <div class="kv"><label for="rotFix">Feste Ausrichtung (Grad, leer = automatisch)</label><input type="number" id="rotFix" min="-180" max="180" step="5" placeholder="auto"></div>
-        <h3>Technik</h3>
-        <div class="kv wide"><label for="srv">Routing-Server (Valhalla)</label><input type="url" id="srv"></div>
-        <div class="kv"><label for="chunk">Max. Punkte pro Server-Anfrage <span style="display:block;font-size:11px;color:var(--mute)">technische Grenze, beeinflusst die Form nicht</span></label><input type="number" id="chunk" min="2" max="10"></div>
-        <div class="kv"><label for="pause">Pause zwischen Anfragen (ms)</label><input type="number" id="pause" min="0" max="5000" step="100"></div>
-        <p class="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer. Version 2026-12-15e</p>
+        <h3 data-i18n="placement">Lage der Figur</h3>
+        <label class="opt"><input type="radio" name="mode" value="A" checked><span><b data-i18n="modeA_b">Start liegt auf der Figur</b><span data-i18n="modeA_t"> – sauberste Zeichnung, Start = Ziel</span></span></label>
+        <label class="opt"><input type="radio" name="mode" value="B"><span><b data-i18n="modeB_b">Mit Anfahrt</b><span data-i18n="modeB_upto"> bis </span><input type="number" id="appr" min="0.5" max="30" step="0.5" style="width:70px;min-height:34px;border:1px solid var(--line);border-radius:8px;padding:2px 6px;background:var(--chipbg)"><span data-i18n="modeB_t"> km – Figur darf versetzt liegen</span></span></label>
+        <h3 data-i18n="calc">Berechnung</h3>
+        <div class="kv wide"><label for="method" data-i18n="method">Methode</label><select id="method"><option value="auto" data-i18n="m_auto">Automatisch – beste von beiden</option><option value="abgleich" data-i18n="m_abgleich">Nur Kartenabgleich</option><option value="wegpunkte" data-i18n="m_wegpunkte">Nur Wegpunkte</option></select></div>
+        <label class="opt"><input type="checkbox" id="spurs"><span data-i18n="spurs">Sackgassen &amp; Schlenker entfernen, die nichts zur Figur beitragen</span></label>
+        <div class="kv"><label for="depth" data-i18n="depth">Suchtiefe</label><select id="depth"><option value="schnell" data-i18n="d_schnell">Schnell (empfohlen)</option><option value="normal" data-i18n="d_normal">Normal</option><option value="gruendlich" data-i18n="d_gruendlich">Gründlich</option></select></div>
+        <div class="kv"><label for="nVar" data-i18n="nVar">Angezeigte Routen</label><select id="nVar"><option>3</option><option>4</option><option>6</option><option>8</option></select></div>
+        <div class="kv"><label for="rotFix" data-i18n="rotFix">Feste Ausrichtung (Grad, leer = automatisch)</label><input type="number" id="rotFix" min="-180" max="180" step="5" placeholder="auto"></div>
+        <h3 data-i18n="tech">Technik</h3>
+        <div class="kv wide"><label for="srv" data-i18n="srv">Routing-Server (Valhalla)</label><input type="url" id="srv"></div>
+        <div class="kv"><label for="chunk"><span data-i18n="chunk">Max. Punkte pro Server-Anfrage</span> <span style="display:block;font-size:11px;color:var(--mute)" data-i18n="chunkHint">technische Grenze, beeinflusst die Form nicht</span></label><input type="number" id="chunk" min="2" max="10"></div>
+        <div class="kv"><label for="pause" data-i18n="pause">Pause zwischen Anfragen (ms)</label><input type="number" id="pause" min="0" max="5000" step="100"></div>
+        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-15f</p>
       </div>
     </details>
 
@@ -255,9 +262,9 @@ button,input,select{font:inherit;color:inherit}
     .card.fail{grid-template-columns:1fr;cursor:default}
     </style>
     <section class="blk" id="resSec" hidden>
-      <h2>Deine Routen <span>beste zuerst</span></h2>
+      <h2><span data-i18n="results" style="font:inherit;color:inherit">Deine Routen</span> <span data-i18n="bestFirst">beste zuerst</span></h2>
       <div id="res"></div>
-      <p class="hint">Import: Strava (Web: Routen → GPX importieren), Komoot oder Garmin Connect.</p>
+      <p class="hint" data-i18n="importHint">Import: Strava (Web: Routen → GPX importieren), Komoot oder Garmin Connect.</p>
     </section>
   </div>
 
@@ -856,10 +863,172 @@ const Outline = (() => {
 // ===== OUTLINE END =====
 
 
+// ===== I18N START =====
+const I18N = {
+  de: {
+    osm: '© OpenStreetMap-Mitwirkende', langName: 'Deutsch', lang: 'Sprache', panel: 'Einstellungen', grab: 'Bereich vergrößern oder verkleinern',
+    searchPh: 'Startpunkt suchen', locate: 'Mein Standort', startChange: 'Startpunkt ändern', start: 'Start',
+    legendShape: 'Wunschfigur', legendRoute: 'Route',
+    figure: 'Figur', shape_herz: 'Herz', shape_stern: 'Stern', shape_kreis: 'Kreis', shape_dino: 'Dino', shape_text: 'Text', shape_eigene: 'Eigene',
+    textPh: 'Text, z. B. HI oder 2027', textAria: 'Text für die Strecke', loop: 'Als Runde: unten als Strich zurück zum Start', textHint: '2–5 Zeichen wirken am besten. Auch ♥ geht.',
+    dropTitle: 'Bild hierher ziehen', dropSub: 'oder tippen · Einfügen mit Strg+V', emoPh: 'oder Emoji, z. B. 🦖', emoAria: 'Emoji oder Zeichen', cprevAria: 'Erkannter Umriss',
+    cinfoDefault: 'Gefahren wird der äußere Umriss der größten Fläche.', thr: 'Schwelle hell/dunkel', detail: 'Detailgrad', invert: 'Invertieren (helle Figur auf dunklem Grund)',
+    cNone: 'Kein klarer Umriss gefunden – Schwelle verschieben oder Invertieren probieren.', cFound: 'Umriss erkannt: {n} Eckpunkte', cAlpha: ' (aus transparentem Hintergrund).', cOuter: '. Gefahren wird der äußere Rand der größten Fläche.',
+    cBadFile: 'Bitte eine Bilddatei wählen (PNG, JPG, SVG, WebP …).', cReadErr: 'Das Bild konnte nicht gelesen werden.', cSaved: 'Gespeicherte Figur geladen. Neues Bild oder Emoji ersetzt sie.', customName: 'Eigene Figur',
+    sport: 'Sportart', sport_gravel: 'Gravel', sport_mtb: 'MTB', sport_rennrad: 'Rennrad', sport_laufen: 'Laufen', sport_wandern: 'Wandern',
+    maxLen: 'Maximale Länge', maxHm: 'Max. Höhenmeter',
+    precision: 'Genauigkeit', prec_glatt: 'Glatt', prec_ausgewogen: 'Ausgewogen', prec_genau: 'Genau',
+    precTxt_glatt: 'weniger Ecken, ruhige Linie', precTxt_ausgewogen: 'Mittelweg', precTxt_genau: 'Form zuerst, mehr Ecken',
+    more: 'Weitere Optionen', placement: 'Lage der Figur', modeA_b: 'Start liegt auf der Figur', modeA_t: ' – sauberste Zeichnung, Start = Ziel',
+    modeB_b: 'Mit Anfahrt', modeB_upto: ' bis ', modeB_t: ' km – Figur darf versetzt liegen',
+    calc: 'Berechnung', method: 'Methode', m_auto: 'Automatisch – beste von beiden', m_abgleich: 'Nur Kartenabgleich', m_wegpunkte: 'Nur Wegpunkte',
+    spurs: 'Sackgassen & Schlenker entfernen, die nichts zur Figur beitragen',
+    depth: 'Suchtiefe', d_schnell: 'Schnell (empfohlen)', d_normal: 'Normal', d_gruendlich: 'Gründlich', nVar: 'Angezeigte Routen', rotFix: 'Feste Ausrichtung (Grad, leer = automatisch)',
+    tech: 'Technik', srv: 'Routing-Server (Valhalla)', chunk: 'Max. Punkte pro Server-Anfrage', chunkHint: 'technische Grenze, beeinflusst die Form nicht', pause: 'Pause zwischen Anfragen (ms)',
+    fine: 'Routing & Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.',
+    results: 'Deine Routen', bestFirst: 'beste zuerst', importHint: 'Import: Strava (Web: Routen → GPX importieren), Komoot oder Garmin Connect.',
+    go: 'Route zeichnen', goAgain: 'Neu zeichnen', cancel: 'Abbrechen', cancelling: 'Wird abgebrochen …',
+    mapFail: 'Die Karte konnte nicht geladen werden. Meist wird die Datei dann nur in einer Vorschau geöffnet (Dateien-App, Mail, Messenger). Öffne sie über einen Link im Browser (Safari/Chrome) oder am Computer.',
+    searching: 'Suche …', searchDown: 'Suche nicht erreichbar – tippe stattdessen auf die Karte.', noHits: 'Nichts gefunden.', geoDenied: 'Standort nicht freigegeben – suche einen Ort oder tippe auf die Karte.',
+    hintPick: 'Wähle oben ein Bild oder Emoji.', hintLetter: 'Gib mindestens einen Buchstaben ein.',
+    sizeHint: 'Figur ca. {w} × {h} km · Ausrichtung wird automatisch gesucht.', sizeTip: ' Tipp: ab 30–40 km werden Details gut erkennbar.', changed: 'Einstellungen geändert – neu zeichnen.',
+    p_search: 'Suche Ausrichtung {i} von {n}', p_best: ' · beste bisher {f} %', p_fine: 'Feinsuche {i} von {n}', p_polish: 'Feinschliff {i} von {n}', p_cmp: 'Vergleiche Methoden {i} von {n}',
+    sum_ok: '{n} Routen aus {m} geprüften Lagen.', sum_stop: 'Abgebrochen – {n} Route(n) fertig.', sum_none: 'Keine Route berechnet – siehe Hinweis oben.',
+    sum_wp: ' · Methode: Wegpunkte', sum_mix: ' · Kartenabgleich {a}×, Wegpunkte {w}×', sum_merr: ' (Abgleich: {e})',
+    tooShort: 'Route viel zu kurz ({km} km) – verworfen', incomplete: 'Abgleich unvollständig ({p} % der Figur)',
+    noRoute: 'Keine Route möglich', routeN: 'Route {n}', bestTag: 'Beste Wahl', tooLong: 'zu lang', tooHigh: 'zu viele hm', fidTitle: 'Formtreue',
+    f_avg: 'Ø {m} m neben der Figur', f_p90: '90 % unter {m} m', f_p90title: '90 % der Strecke liegen näher an der Figur', f_rot: 'Ausrichtung {r}°',
+    f_match: 'Kartenabgleich', f_stages: ' in {n} Etappen', f_tail: ', Rest {p} % per Wegpunkte', f_wp: 'Wegpunkte', f_other: 'andere Methode: {f} %', f_adj: 'Größe angepasst',
+    f_spurs1: '1 Umweg entfernt', f_spursN: '{n} Umwege entfernt', gpx: 'GPX herunterladen',
+  },
+  en: {
+    osm: '© OpenStreetMap contributors', langName: 'English', lang: 'Language', panel: 'Settings', grab: 'Expand or collapse panel',
+    searchPh: 'Search start point', locate: 'My location', startChange: 'Change start point', start: 'Start',
+    legendShape: 'Target shape', legendRoute: 'Route',
+    figure: 'Shape', shape_herz: 'Heart', shape_stern: 'Star', shape_kreis: 'Circle', shape_dino: 'Dino', shape_text: 'Text', shape_eigene: 'Custom',
+    textPh: 'Text, e.g. HI or 2027', textAria: 'Text for the route', loop: 'As a loop: return to start along an underline', textHint: '2–5 characters work best. ♥ works too.',
+    dropTitle: 'Drag an image here', dropSub: 'or tap · paste with Ctrl+V', emoPh: 'or emoji, e.g. 🦖', emoAria: 'Emoji or character', cprevAria: 'Detected outline',
+    cinfoDefault: 'The route follows the outer outline of the largest area.', thr: 'Light/dark threshold', detail: 'Level of detail', invert: 'Invert (light shape on dark background)',
+    cNone: 'No clear outline found – adjust the threshold or try inverting.', cFound: 'Outline detected: {n} points', cAlpha: ' (from transparent background).', cOuter: '. The route follows the outer edge of the largest area.',
+    cBadFile: 'Please choose an image file (PNG, JPG, SVG, WebP …).', cReadErr: 'The image could not be read.', cSaved: 'Saved shape loaded. A new image or emoji replaces it.', customName: 'Custom shape',
+    sport: 'Sport', sport_gravel: 'Gravel', sport_mtb: 'MTB', sport_rennrad: 'Road', sport_laufen: 'Running', sport_wandern: 'Hiking',
+    maxLen: 'Maximum distance', maxHm: 'Max. elevation gain (m)',
+    precision: 'Precision', prec_glatt: 'Smooth', prec_ausgewogen: 'Balanced', prec_genau: 'Precise',
+    precTxt_glatt: 'fewer corners, calm line', precTxt_ausgewogen: 'middle ground', precTxt_genau: 'shape first, more corners',
+    more: 'More options', placement: 'Shape position', modeA_b: 'Start is on the shape', modeA_t: ' – cleanest drawing, start = finish',
+    modeB_b: 'With approach', modeB_upto: ' up to ', modeB_t: ' km – shape may be offset',
+    calc: 'Calculation', method: 'Method', m_auto: 'Automatic – best of both', m_abgleich: 'Map matching only', m_wegpunkte: 'Waypoints only',
+    spurs: 'Remove dead ends and detours that add nothing to the shape',
+    depth: 'Search depth', d_schnell: 'Fast (recommended)', d_normal: 'Normal', d_gruendlich: 'Thorough', nVar: 'Routes shown', rotFix: 'Fixed orientation (degrees, empty = automatic)',
+    tech: 'Technical', srv: 'Routing server (Valhalla)', chunk: 'Max. points per server request', chunkHint: 'technical limit, does not affect the shape', pause: 'Pause between requests (ms)',
+    fine: 'Routing & elevation: FOSSGIS Valhalla server (OpenStreetMap), place search: Nominatim/Photon – please use fairly. Map data © OpenStreetMap contributors. Check the route before you go: the map does not always know about closures and private roads.',
+    results: 'Your routes', bestFirst: 'best first', importHint: 'Import: Strava (web: Routes → import GPX), Komoot or Garmin Connect.',
+    go: 'Draw route', goAgain: 'Draw again', cancel: 'Cancel', cancelling: 'Cancelling …',
+    mapFail: 'The map could not be loaded. This usually happens when the file is only opened in a preview (Files app, mail, messenger). Open it via a link in your browser (Safari/Chrome) or on a computer.',
+    searching: 'Searching …', searchDown: 'Search unavailable – tap the map instead.', noHits: 'Nothing found.', geoDenied: 'Location not allowed – search for a place or tap the map.',
+    hintPick: 'Choose an image or emoji above.', hintLetter: 'Enter at least one letter.',
+    sizeHint: 'Shape approx. {w} × {h} km · orientation is found automatically.', sizeTip: ' Tip: details become clear from about 30–40 km.', changed: 'Settings changed – draw again.',
+    p_search: 'Finding orientation {i} of {n}', p_best: ' · best so far {f} %', p_fine: 'Fine-tuning {i} of {n}', p_polish: 'Finishing {i} of {n}', p_cmp: 'Comparing methods {i} of {n}',
+    sum_ok: '{n} routes from {m} tested positions.', sum_stop: 'Cancelled – {n} route(s) done.', sum_none: 'No route calculated – see note above.',
+    sum_wp: ' · method: waypoints', sum_mix: ' · map matching {a}×, waypoints {w}×', sum_merr: ' (matching: {e})',
+    tooShort: 'Route far too short ({km} km) – discarded', incomplete: 'Matching incomplete ({p} % of the shape)',
+    noRoute: 'No route possible', routeN: 'Route {n}', bestTag: 'Best choice', tooLong: 'too long', tooHigh: 'too much climbing', fidTitle: 'Shape accuracy',
+    f_avg: 'avg. {m} m off the shape', f_p90: '90 % within {m} m', f_p90title: '90 % of the route is closer to the shape than this', f_rot: 'Orientation {r}°',
+    f_match: 'Map matching', f_stages: ' in {n} stages', f_tail: ', remaining {p} % by waypoints', f_wp: 'Waypoints', f_other: 'other method: {f} %', f_adj: 'Size adjusted',
+    f_spurs1: '1 detour removed', f_spursN: '{n} detours removed', gpx: 'Download GPX',
+  },
+  fr: {
+    osm: '© les contributeurs d’OpenStreetMap', langName: 'Français', lang: 'Langue', panel: 'Réglages', grab: 'Agrandir ou réduire le panneau',
+    searchPh: 'Chercher un départ', locate: 'Ma position', startChange: 'Changer le point de départ', start: 'Départ',
+    legendShape: 'Forme souhaitée', legendRoute: 'Itinéraire',
+    figure: 'Figure', shape_herz: 'Cœur', shape_stern: 'Étoile', shape_kreis: 'Cercle', shape_dino: 'Dino', shape_text: 'Texte', shape_eigene: 'Personnalisée',
+    textPh: 'Texte, p. ex. HI ou 2027', textAria: 'Texte pour l’itinéraire', loop: 'En boucle : retour au départ par un trait en dessous', textHint: '2 à 5 caractères donnent le meilleur résultat. ♥ fonctionne aussi.',
+    dropTitle: 'Glissez une image ici', dropSub: 'ou touchez · coller avec Ctrl+V', emoPh: 'ou émoji, p. ex. 🦖', emoAria: 'Émoji ou caractère', cprevAria: 'Contour détecté',
+    cinfoDefault: 'L’itinéraire suit le contour extérieur de la plus grande surface.', thr: 'Seuil clair/foncé', detail: 'Niveau de détail', invert: 'Inverser (forme claire sur fond foncé)',
+    cNone: 'Aucun contour net trouvé – ajustez le seuil ou essayez d’inverser.', cFound: 'Contour détecté : {n} points', cAlpha: ' (fond transparent).', cOuter: '. L’itinéraire suit le bord extérieur de la plus grande surface.',
+    cBadFile: 'Veuillez choisir un fichier image (PNG, JPG, SVG, WebP…).', cReadErr: 'Impossible de lire l’image.', cSaved: 'Forme enregistrée chargée. Une nouvelle image ou un émoji la remplace.', customName: 'Forme personnalisée',
+    sport: 'Sport', sport_gravel: 'Gravel', sport_mtb: 'VTT', sport_rennrad: 'Route', sport_laufen: 'Course', sport_wandern: 'Rando',
+    maxLen: 'Distance maximale', maxHm: 'Dénivelé max. (m)',
+    precision: 'Précision', prec_glatt: 'Fluide', prec_ausgewogen: 'Équilibré', prec_genau: 'Précis',
+    precTxt_glatt: 'moins d’angles, tracé calme', precTxt_ausgewogen: 'compromis', precTxt_genau: 'la forme d’abord, plus d’angles',
+    more: 'Plus d’options', placement: 'Position de la figure', modeA_b: 'Le départ est sur la figure', modeA_t: ' – tracé le plus net, départ = arrivée',
+    modeB_b: 'Avec approche', modeB_upto: ' jusqu’à ', modeB_t: ' km – la figure peut être décalée',
+    calc: 'Calcul', method: 'Méthode', m_auto: 'Automatique – le meilleur des deux', m_abgleich: 'Map-matching uniquement', m_wegpunkte: 'Points de passage uniquement',
+    spurs: 'Supprimer les impasses et détours qui n’apportent rien à la figure',
+    depth: 'Profondeur de recherche', d_schnell: 'Rapide (recommandé)', d_normal: 'Normale', d_gruendlich: 'Approfondie', nVar: 'Itinéraires affichés', rotFix: 'Orientation fixe (degrés, vide = automatique)',
+    tech: 'Technique', srv: 'Serveur de routage (Valhalla)', chunk: 'Points max. par requête', chunkHint: 'limite technique, sans effet sur la forme', pause: 'Pause entre les requêtes (ms)',
+    fine: 'Routage et altitude : serveur Valhalla de FOSSGIS (OpenStreetMap), recherche de lieux : Nominatim/Photon – merci d’en faire un usage raisonnable. Données cartographiques © contributeurs OpenStreetMap. Vérifiez l’itinéraire avant de partir : la carte ne connaît pas toujours les fermetures et chemins privés.',
+    results: 'Vos itinéraires', bestFirst: 'les meilleurs d’abord', importHint: 'Import : Strava (web : Itinéraires → importer un GPX), Komoot ou Garmin Connect.',
+    go: 'Tracer l’itinéraire', goAgain: 'Retracer', cancel: 'Annuler', cancelling: 'Annulation…',
+    mapFail: 'La carte n’a pas pu être chargée. Cela arrive souvent quand le fichier est seulement ouvert en aperçu (app Fichiers, e-mail, messagerie). Ouvrez-le via un lien dans votre navigateur (Safari/Chrome) ou sur un ordinateur.',
+    searching: 'Recherche…', searchDown: 'Recherche indisponible – touchez plutôt la carte.', noHits: 'Aucun résultat.', geoDenied: 'Position non autorisée – recherchez un lieu ou touchez la carte.',
+    hintPick: 'Choisissez une image ou un émoji ci-dessus.', hintLetter: 'Saisissez au moins une lettre.',
+    sizeHint: 'Figure env. {w} × {h} km · l’orientation est trouvée automatiquement.', sizeTip: ' Astuce : les détails deviennent lisibles à partir de 30–40 km.', changed: 'Paramètres modifiés – retracez.',
+    p_search: 'Recherche d’orientation {i} sur {n}', p_best: ' · meilleure jusqu’ici {f} %', p_fine: 'Affinage {i} sur {n}', p_polish: 'Finition {i} sur {n}', p_cmp: 'Comparaison des méthodes {i} sur {n}',
+    sum_ok: '{n} itinéraires sur {m} positions testées.', sum_stop: 'Annulé – {n} itinéraire(s) prêt(s).', sum_none: 'Aucun itinéraire calculé – voir la remarque ci-dessus.',
+    sum_wp: ' · méthode : points de passage', sum_mix: ' · map-matching {a}×, points de passage {w}×', sum_merr: ' (map-matching : {e})',
+    tooShort: 'Itinéraire beaucoup trop court ({km} km) – écarté', incomplete: 'Map-matching incomplet ({p} % de la figure)',
+    noRoute: 'Aucun itinéraire possible', routeN: 'Itinéraire {n}', bestTag: 'Meilleur choix', tooLong: 'trop long', tooHigh: 'trop de dénivelé', fidTitle: 'Fidélité à la forme',
+    f_avg: 'moy. {m} m hors de la figure', f_p90: '90 % à moins de {m} m', f_p90title: '90 % de l’itinéraire est plus proche de la figure', f_rot: 'Orientation {r}°',
+    f_match: 'Map-matching', f_stages: ' en {n} étapes', f_tail: ', reste {p} % par points de passage', f_wp: 'Points de passage', f_other: 'autre méthode : {f} %', f_adj: 'Taille ajustée',
+    f_spurs1: '1 détour supprimé', f_spursN: '{n} détours supprimés', gpx: 'Télécharger le GPX',
+  },
+  it: {
+    osm: '© contributori di OpenStreetMap', langName: 'Italiano', lang: 'Lingua', panel: 'Impostazioni', grab: 'Espandi o riduci il pannello',
+    searchPh: 'Cerca partenza', locate: 'La mia posizione', startChange: 'Cambia punto di partenza', start: 'Partenza',
+    legendShape: 'Figura desiderata', legendRoute: 'Percorso',
+    figure: 'Figura', shape_herz: 'Cuore', shape_stern: 'Stella', shape_kreis: 'Cerchio', shape_dino: 'Dino', shape_text: 'Testo', shape_eigene: 'Personalizzata',
+    textPh: 'Testo, es. HI o 2027', textAria: 'Testo per il percorso', loop: 'Ad anello: ritorno al via con una linea sotto', textHint: '2–5 caratteri rendono meglio. Funziona anche ♥.',
+    dropTitle: 'Trascina qui un’immagine', dropSub: 'oppure tocca · incolla con Ctrl+V', emoPh: 'o emoji, es. 🦖', emoAria: 'Emoji o carattere', cprevAria: 'Contorno rilevato',
+    cinfoDefault: 'Il percorso segue il contorno esterno dell’area più grande.', thr: 'Soglia chiaro/scuro', detail: 'Livello di dettaglio', invert: 'Inverti (figura chiara su sfondo scuro)',
+    cNone: 'Nessun contorno chiaro – regola la soglia o prova a invertire.', cFound: 'Contorno rilevato: {n} punti', cAlpha: ' (da sfondo trasparente).', cOuter: '. Il percorso segue il bordo esterno dell’area più grande.',
+    cBadFile: 'Scegli un file immagine (PNG, JPG, SVG, WebP …).', cReadErr: 'Impossibile leggere l’immagine.', cSaved: 'Figura salvata caricata. Una nuova immagine o emoji la sostituisce.', customName: 'Figura personalizzata',
+    sport: 'Sport', sport_gravel: 'Gravel', sport_mtb: 'MTB', sport_rennrad: 'Strada', sport_laufen: 'Corsa', sport_wandern: 'Trekking',
+    maxLen: 'Distanza massima', maxHm: 'Dislivello max. (m)',
+    precision: 'Precisione', prec_glatt: 'Fluido', prec_ausgewogen: 'Bilanciato', prec_genau: 'Preciso',
+    precTxt_glatt: 'meno angoli, linea tranquilla', precTxt_ausgewogen: 'via di mezzo', precTxt_genau: 'prima la forma, più angoli',
+    more: 'Altre opzioni', placement: 'Posizione della figura', modeA_b: 'La partenza è sulla figura', modeA_t: ' – disegno più pulito, partenza = arrivo',
+    modeB_b: 'Con avvicinamento', modeB_upto: ' fino a ', modeB_t: ' km – la figura può essere spostata',
+    calc: 'Calcolo', method: 'Metodo', m_auto: 'Automatico – il migliore dei due', m_abgleich: 'Solo map matching', m_wegpunkte: 'Solo waypoint',
+    spurs: 'Rimuovi vicoli ciechi e deviazioni che non aggiungono nulla alla figura',
+    depth: 'Profondità di ricerca', d_schnell: 'Veloce (consigliato)', d_normal: 'Normale', d_gruendlich: 'Approfondita', nVar: 'Percorsi mostrati', rotFix: 'Orientamento fisso (gradi, vuoto = automatico)',
+    tech: 'Tecnica', srv: 'Server di routing (Valhalla)', chunk: 'Punti max. per richiesta', chunkHint: 'limite tecnico, non influisce sulla forma', pause: 'Pausa tra le richieste (ms)',
+    fine: 'Routing e quote: server Valhalla di FOSSGIS (OpenStreetMap), ricerca luoghi: Nominatim/Photon – usare con moderazione. Dati cartografici © contributori di OpenStreetMap. Controlla il percorso prima di partire: la mappa non conosce sempre chiusure e strade private.',
+    results: 'I tuoi percorsi', bestFirst: 'prima i migliori', importHint: 'Importa: Strava (web: Percorsi → importa GPX), Komoot o Garmin Connect.',
+    go: 'Disegna percorso', goAgain: 'Ridisegna', cancel: 'Annulla', cancelling: 'Annullamento…',
+    mapFail: 'Impossibile caricare la mappa. Di solito succede quando il file viene aperto solo in anteprima (app File, e-mail, messaggistica). Aprilo tramite un link nel browser (Safari/Chrome) o su un computer.',
+    searching: 'Ricerca…', searchDown: 'Ricerca non disponibile – tocca la mappa.', noHits: 'Nessun risultato.', geoDenied: 'Posizione non consentita – cerca un luogo o tocca la mappa.',
+    hintPick: 'Scegli un’immagine o un emoji sopra.', hintLetter: 'Inserisci almeno una lettera.',
+    sizeHint: 'Figura circa {w} × {h} km · l’orientamento viene cercato automaticamente.', sizeTip: ' Suggerimento: i dettagli si vedono bene da 30–40 km.', changed: 'Impostazioni modificate – ridisegna.',
+    p_search: 'Ricerca orientamento {i} di {n}', p_best: ' · migliore finora {f} %', p_fine: 'Rifinitura {i} di {n}', p_polish: 'Finitura {i} di {n}', p_cmp: 'Confronto metodi {i} di {n}',
+    sum_ok: '{n} percorsi da {m} posizioni provate.', sum_stop: 'Annullato – {n} percorso/i pronto/i.', sum_none: 'Nessun percorso calcolato – vedi nota sopra.',
+    sum_wp: ' · metodo: waypoint', sum_mix: ' · map matching {a}×, waypoint {w}×', sum_merr: ' (map matching: {e})',
+    tooShort: 'Percorso troppo corto ({km} km) – scartato', incomplete: 'Map matching incompleto ({p} % della figura)',
+    noRoute: 'Nessun percorso possibile', routeN: 'Percorso {n}', bestTag: 'Scelta migliore', tooLong: 'troppo lungo', tooHigh: 'troppo dislivello', fidTitle: 'Fedeltà alla forma',
+    f_avg: 'media {m} m fuori dalla figura', f_p90: '90 % entro {m} m', f_p90title: 'il 90 % del percorso è più vicino alla figura', f_rot: 'Orientamento {r}°',
+    f_match: 'Map matching', f_stages: ' in {n} tappe', f_tail: ', resto {p} % con waypoint', f_wp: 'Waypoint', f_other: 'altro metodo: {f} %', f_adj: 'Dimensione adattata',
+    f_spurs1: '1 deviazione rimossa', f_spursN: '{n} deviazioni rimosse', gpx: 'Scarica GPX',
+  },
+};
+const LANGS = ['de', 'en', 'fr', 'it'];
+let LANG = (() => { try { const s = JSON.parse(localStorage.getItem('gpsart.v1') || '{}'); if (LANGS.includes(s.lang)) return s.lang; } catch (e) {} const n = (navigator.language || 'de').slice(0, 2).toLowerCase(); return LANGS.includes(n) ? n : 'en'; })();
+function t(k, v) { let s = (I18N[LANG] && I18N[LANG][k] != null) ? I18N[LANG][k] : (I18N.de[k] != null ? I18N.de[k] : k); if (v) for (const x in v) s = s.split('{' + x + '}').join(v[x]); return s; }
+// Fehlermeldungen aus der Rechenlogik (deutsch) in die gewählte Sprache übertragen
+function trErr(m) { m = String(m || ''); let r = /^Abgleich unvollständig \((\d+) % der Figur\)/.exec(m); if (r) return t('incomplete', { p: r[1] });
+  r = /^Route viel zu kurz \(([\d.,]+) km\)/.exec(m); if (r) return t('tooShort', { km: r[1] }); return m; }
+function applyStatic() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('[data-i18n]').forEach(e => { e.textContent = t(e.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(e => { e.placeholder = t(e.dataset.i18nPh); });
+  document.querySelectorAll('[data-i18n-aria]').forEach(e => { e.setAttribute('aria-label', t(e.dataset.i18nAria)); });
+  document.querySelectorAll('[data-i18n-title]').forEach(e => { e.title = t(e.dataset.i18nTitle); });
+}
+// ===== I18N END =====
+
 </script>
 <script>
 if (typeof L === 'undefined') {
-  document.getElementById('map').innerHTML = '<div style="padding:24px;font:16px/1.5 Manrope,sans-serif;max-width:520px;margin-left:auto">Die Karte konnte nicht geladen werden. Meist wird die Datei dann nur in einer Vorschau geöffnet (Dateien-App, Mail, Messenger). Öffne sie über einen Link im Browser (Safari/Chrome) oder am Computer.</div>';
+  applyStatic(); const d = document.createElement('div'); d.style.cssText = 'padding:24px;font:16px/1.5 Manrope,sans-serif;max-width:520px;margin-left:auto'; d.textContent = t('mapFail'); document.getElementById('map').append(d);
 }
 if (typeof L !== 'undefined') {
 const $ = id => document.getElementById(id);
@@ -872,6 +1041,15 @@ if (!(S.chunk >= 2 && S.chunk <= 10)) S.chunk = 10;
 if (!['herz', 'stern', 'kreis', 'dino', 'text', 'eigene'].includes(S.shape)) S.shape = 'herz';
 if (S.v !== 5) { S.method = 'auto'; S.precision = S.precision || 'genau'; S.depth = 'schnell'; if (S.n === 6) S.n = 4; if (!(S.pause >= 1050)) S.pause = 1050; S.v = 5; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+S.lang = LANG;
+const fmt = n => new Intl.NumberFormat(LANG, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
+// Name für GPX-Datei
+const shapeLabel = c => c.key === 'text' ? '„' + (c.textVal || '').trim() + '“' : c.key === 'eigene' ? (t('customName') + (S.custom && S.custom.name ? ' ' + S.custom.name : '')) : t('shape_' + c.key);
+let lastSum = null, lastC = null;
+const updateHint = () => preview(true);
+const sumText = () => { if (!lastSum) return ''; const { stop, okN, m, how: [wp, nA, me] } = lastSum;
+  const how = okN ? (wp ? t('sum_wp') : t('sum_mix', { a: nA, w: okN - nA }) + (nA === 0 && me ? t('sum_merr', { e: trErr(me).slice(0, 80) }) : '')) : '';
+  return (stop ? t('sum_stop', { n: okN }) : okN ? t('sum_ok', { n: okN, m }) : t('sum_none')) + how; };
 
 // ---------- Bottom-Sheet (Handy) ----------
 const panel = $('panel');
@@ -893,9 +1071,9 @@ window.addEventListener('resize', () => setSheet(sheet));
 const map = L.map('map', { zoomControl: false }).setView(S.start, 13);
 L.control.zoom({ position: 'topright' }).addTo(map);
 const base = {
-  'Standard': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap-Mitwirkende' }),
-  'Rad (CyclOSM)': L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', { maxZoom: 20, attribution: '© OpenStreetMap-Mitwirkende, CyclOSM' }),
-  'Topo': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenStreetMap-Mitwirkende, SRTM | © OpenTopoMap' }),
+  'Standard': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: t('osm') }),
+  'Rad (CyclOSM)': L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', { maxZoom: 20, attribution: t('osm') + ', CyclOSM' }),
+  'Topo': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: t('osm') + ', SRTM | © OpenTopoMap' }),
 };
 base['Standard'].addTo(map); L.control.layers(base, null, { position: 'topright' }).addTo(map);
 { let ok = 0, bad = 0, switched = false;
@@ -904,7 +1082,7 @@ base['Standard'].addTo(map); L.control.layers(base, null, { position: 'topright'
 const fix = () => map.invalidateSize();
 setTimeout(fix, 300); setTimeout(fix, 1500); window.addEventListener('resize', fix); window.addEventListener('orientationchange', () => setTimeout(fix, 400));
 const candLayer = L.layerGroup().addTo(map), shapeLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map);
-const startMk = L.circleMarker(S.start, { radius: 9, color: '#fff', weight: 3, fillColor: '#ff6a2b', fillOpacity: 1 }).addTo(map).bindTooltip('Start');
+const startMk = L.circleMarker(S.start, { radius: 9, color: '#fff', weight: 3, fillColor: '#ff6a2b', fillOpacity: 1 }).addTo(map).bindTooltip(t('start'));
 map.on('click', e => { setStart([e.latlng.lat, e.latlng.lng], null); });
 // Platz für Panel/Sheet beim Zoomen auf eine Route
 const pad = () => mobile() ? { paddingTopLeft: [24, 90], paddingBottomRight: [24, sheetHeights()[sheet] + 24] } : { paddingTopLeft: [panel.getBoundingClientRect().width + 48, 60], paddingBottomRight: [60, 70] };
@@ -921,7 +1099,7 @@ $('startChip').onclick = () => { $('q').focus(); };
 // ---------- Ortssuche ----------
 $('searchForm').addEventListener('submit', async e => {
   e.preventDefault(); const q = $('q').value.trim(); if (!q) return;
-  const ul = $('hits'); ul.innerHTML = '<li class="hint">Suche …</li>';
+  const ul = $('hits'); ul.innerHTML = ''; const hintLi = k => { const li = document.createElement('li'); li.className = 'hint'; li.textContent = t(k); ul.append(li); }; hintLi('searching');
   let hits = null;
   try {
     const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=de&q=' + encodeURIComponent(q));
@@ -934,8 +1112,8 @@ $('searchForm').addEventListener('submit', async e => {
       return { name: nm, short: [p.name || p.street, p.city].filter(Boolean).join(', '), ll: [f.geometry.coordinates[1], f.geometry.coordinates[0]] }; });
   } catch (err) {}
   ul.innerHTML = '';
-  if (!hits) { ul.innerHTML = '<li class="hint">Suche nicht erreichbar – tippe stattdessen auf die Karte.</li>'; return; }
-  if (!hits.length) { ul.innerHTML = '<li class="hint">Nichts gefunden.</li>'; return; }
+  if (!hits) { hintLi('searchDown'); return; }
+  if (!hits.length) { hintLi('noHits'); return; }
   for (const h of hits) {
     const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = h.name;
     b.onclick = () => { setStart(h.ll, h.short || h.name); map.setView(S.start, 13); ul.innerHTML = ''; $('q').value = ''; $('q').blur(); };
@@ -945,8 +1123,8 @@ $('searchForm').addEventListener('submit', async e => {
 $('q').addEventListener('input', () => { if (!$('q').value) $('hits').innerHTML = ''; });
 $('locBtn').onclick = () => {
   if (!navigator.geolocation) return;
-  navigator.geolocation.getCurrentPosition(p => { setStart([p.coords.latitude, p.coords.longitude], 'Mein Standort'); map.setView(S.start, 13); },
-    () => { $('hits').innerHTML = '<li class="hint">Standort nicht freigegeben – suche einen Ort oder tippe auf die Karte.</li>'; });
+  navigator.geolocation.getCurrentPosition(p => { setStart([p.coords.latitude, p.coords.longitude], t('locate')); map.setView(S.start, 13); },
+    () => { $('hits').innerHTML = ''; const li = document.createElement('li'); li.className = 'hint'; li.textContent = t('geoDenied'); $('hits').append(li); });
 };
 
 // ---------- Figur ----------
@@ -958,7 +1136,7 @@ function miniPath(pts, W = 44, H = 32) {
 const PLUS = [[0, 1], [2, 1], [1, 1], [1, 2], [1, 0]];
 function renderChips() {
   const defs = [...Object.entries(Core.SHAPES).map(([k, s]) => [k, s.name, s.pts]), ['text', 'Text', Core.textShape('Ab', false).pts], ['eigene', 'Eigene', S.custom ? S.custom.pts : PLUS]];
-  $('chips').innerHTML = defs.map(([k, n, p]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${k === S.shape}"><svg viewBox="0 0 44 32" aria-hidden="true"><path d="${miniPath(p)}"/></svg>${n}</button>`).join('');
+  $('chips').innerHTML = defs.map(([k, n, p]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${k === S.shape}"><svg viewBox="0 0 44 32" aria-hidden="true"><path d="${miniPath(p)}"/></svg>${t('shape_' + k)}</button>`).join('');
 }
 renderChips();
 $('chips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; S.shape = b.dataset.k; syncUI(); save(); preview(); if (mobile() && (S.shape === 'eigene' || S.shape === 'text') && sheet !== 'full') setSheet('full'); };
@@ -979,14 +1157,14 @@ const SICON = {
   laufen: '<circle cx="15" cy="4" r="2"/><path d="M8 21l3-5 3 2 1-6-4-1-3 3M15 12l2 3h3M11 11l2-3"/>',
   wandern: '<circle cx="11" cy="4" r="2"/><path d="M11 7l-1 6 3 3v5M10 13l-3 8M10 9l-3 3M14 8l3 3M18 9v12"/>',
 };
-$('sports').innerHTML = Object.entries(Core.SPORTS).map(([k, s]) => `<button type="button" data-k="${k}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true">${SICON[k] || ''}</svg>${s.name}</button>`).join('');
+const renderSports = () => { $('sports').innerHTML = Object.keys(Core.SPORTS).map(k => `<button type="button" data-k="${k}" aria-pressed="${k === S.sport}"><svg viewBox="0 0 24 24" aria-hidden="true">${SICON[k] || ''}</svg>${t('sport_' + k)}</button>`).join(''); };
+renderSports();
 $('sports').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.sport = b.dataset.k; syncUI(); save(); preview(); };
 const pair = (n, r, key) => { const f = v => { S[key] = Math.max(0, +v || 0); $(n).value = S[key]; $(r).value = S[key]; save(); preview(); }; $(n).onchange = e => f(e.target.value); $(r).oninput = e => f(e.target.value); };
 pair('kmN', 'kmR', 'km'); pair('hmN', 'hmR', 'hm');
 $('rotFix').onchange = e => { const v = e.target.value.trim(); S.rotFix = v === '' || isNaN(+v) ? null : ((+v + 540) % 360 - 180); e.target.value = S.rotFix == null ? '' : S.rotFix; save(); preview(); };
 $('spurs').onchange = e => { S.spurs = e.target.checked; save(); };
 $('method').onchange = e => { S.method = e.target.value; save(); };
-const PRECTXT = { glatt: 'weniger Ecken, ruhige Linie', ausgewogen: 'Mittelweg', genau: 'Form zuerst, mehr Ecken' };
 $('prec').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; S.precision = b.dataset.k; syncUI(); save(); };
 document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => { S.mode = r.value; save(); preview(); });
 $('appr').onchange = e => { S.appr = Math.max(0.5, +e.target.value || 3); save(); preview(); };
@@ -1003,37 +1181,37 @@ function syncUI() {
   for (const [n, r, k] of [['kmN', 'kmR', 'km'], ['hmN', 'hmR', 'hm']]) { $(n).value = S[k]; $(r).value = S[k]; }
   document.querySelector(`input[name=mode][value=${S.mode}]`).checked = true;
   $('rotFix').value = S.rotFix == null ? '' : S.rotFix; $('spurs').checked = S.spurs !== false; $('method').value = ['auto', 'abgleich', 'wegpunkte'].includes(S.method) ? S.method : 'auto';
-  document.querySelectorAll('#prec [data-k]').forEach(b => b.setAttribute('aria-checked', b.dataset.k === S.precision)); $('precTxt').textContent = PRECTXT[S.precision] || '';
+  document.querySelectorAll('#prec [data-k]').forEach(b => b.setAttribute('aria-checked', b.dataset.k === S.precision)); $('precTxt').textContent = t('precTxt_' + (S.precision || 'genau'));
   $('appr').value = S.appr; $('nVar').value = S.n; $('depth').value = ['schnell', 'normal', 'gruendlich'].includes(S.depth) ? S.depth : 'schnell'; $('srv').value = S.srv; $('chunk').value = S.chunk; $('pause').value = S.pause;
   $('startTxt').textContent = S.startName || '';
 }
 
 // ---------- Vorschau ----------
 let detour = null, running = false, stop = false, results = [], sel = -1;
-function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, spurs: S.spurs !== false, precision: S.precision || 'genau', method: S.method === 'wegpunkte' ? 'wegpunkte' : 'abgleich', auto: S.method !== 'abgleich' && S.method !== 'wegpunkte' }; }
+function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, key: S.shape, textVal: S.text, spurs: S.spurs !== false, precision: S.precision || 'genau', method: S.method === 'wegpunkte' ? 'wegpunkte' : 'abgleich', auto: S.method !== 'abgleich' && S.method !== 'wegpunkte' }; }
 const status = t => { $('status').hidden = !t; $('statusTxt').textContent = t || ''; };
-function preview() {
-  shapeLayer.clearLayers(); const c = cfg();
-  if (!running && results.length) { results = []; sel = -1; routeLayer.clearLayers(); $('resSec').hidden = true; $('prog').textContent = 'Einstellungen geändert – neu zeichnen.'; $('barI').style.width = '0'; }
-  if (!c) { $('sizeHint').textContent = S.shape === 'eigene' ? 'Wähle oben ein Bild oder Emoji.' : 'Gib mindestens einen Buchstaben ein.'; return; }
+function preview(onlyHint) {
+  const c = cfg();
+  if (!onlyHint) shapeLayer.clearLayers();
+  if (!onlyHint && !running && results.length) { results = []; sel = -1; routeLayer.clearLayers(); $('resSec').hidden = true; $('prog').textContent = t('changed'); $('barI').style.width = '0'; }
+  if (!c) { $('sizeHint').textContent = t(S.shape === 'eigene' ? 'hintPick' : 'hintLetter'); return; }
   const v = Core.variants(1, c.shape, c.mode, S.rotFix)[0], d = detour || Core.SPORTS[c.sport].detour;
   const appr = c.mode === 'B' ? 2 * c.approachKm * v.distF : 0, shapeKm = Math.max(1, (c.km * 0.88 - appr * 1.2) / d) * v.sc;
   const pl = Core.place({ shape: c.shape, start: c.start, shapeKm, rot: v.rot, f: v.f, mode: c.mode, dir: v.dir, dist: c.approachKm * (v.distF || 0) });
-  const pv = L.polyline(pl.ll, { color: '#12343b', weight: 3, dashArray: '6 7', opacity: .75 }).addTo(shapeLayer);
-  if (!inView(pv.getBounds())) fitTo(pv.getBounds());
+  if (!onlyHint) { const pv = L.polyline(pl.ll, { color: '#12343b', weight: 3, dashArray: '6 7', opacity: .75 }).addTo(shapeLayer); if (!inView(pv.getBounds())) fitTo(pv.getBounds()); }
   const bb = pl.meters.reduce((a, [x, y]) => [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)], [1e9, 1e9, -1e9, -1e9]);
   const w = (bb[2] - bb[0]) / 1000, h = (bb[3] - bb[1]) / 1000;
   const complex = ['dino', 'eigene'].includes(S.shape) || (S.shape === 'text' && (S.text || '').replace(/\s/g, '').length > 2);
-  $('sizeHint').textContent = `Figur ca. ${w.toFixed(1).replace('.', ',')} × ${h.toFixed(1).replace('.', ',')} km · Ausrichtung wird automatisch gesucht.` + (complex && S.km < 30 ? ' Tipp: ab 30–40 km werden Details gut erkennbar.' : '');
+  $('sizeHint').textContent = t('sizeHint', { w: fmt(w), h: fmt(h) }) + (complex && S.km < 30 ? t('sizeTip') : '');
 }
 
 // ---------- Berechnung ----------
 const setGo = (txt, run) => { $('goTxt').textContent = txt; $('go').classList.toggle('run', !!run); };
 $('go').onclick = async () => {
-  if (running) { stop = true; setGo('Wird abgebrochen …', true); return; }
+  if (running) { stop = true; setGo(t('cancelling'), true); return; }
   const c = cfg(); if (!c) { if (mobile()) setSheet('full'); return; }
   running = true; stop = false; results = []; sel = -1; routeLayer.clearLayers(); candLayer.clearLayers(); renderRes(c);
-  setGo('Abbrechen', true); $('resSec').hidden = true;
+  setGo(t('cancel'), true); $('resSec').hidden = true;
   if (mobile()) setSheet('peek');
   const cl = Core.client(S.srv, S.pause), fixed = S.rotFix != null;
   const wp = c.method === 'wegpunkte';
@@ -1050,10 +1228,10 @@ $('go').onclick = async () => {
     const best = pool.filter(x => !x.fail).reduce((m, x) => Math.max(m, x.fid), 0);
     try {
       const dUsed = d;
-      const r = await Core.runVariant(cl, sc, vs[i], dUsed, () => { bar(0.7 * i / vs.length); say(`Suche Ausrichtung ${i + 1} von ${vs.length}` + (best ? ` · beste bisher ${best} %` : '')); });
+      const r = await Core.runVariant(cl, sc, vs[i], dUsed, () => { bar(0.7 * i / vs.length); say(t('p_search', { i: i + 1, n: vs.length }) + (best ? t('p_best', { f: best }) : '')); });
       r.dUsed = dUsed;
       // Plausibilität: viel zu kurze Routen sind ein Zeichen für einen lückenhaften Abgleich -> verwerfen
-      if (r.km < lim * 0.4) throw new Error(`Route viel zu kurz (${fmt(r.km)} km) – verworfen`);
+      if (r.km < lim * 0.4) throw new Error(t('tooShort', { km: fmt(r.km) }));
       learn(r); pool.push(r); ghost(r);
     } catch (err) { pool.push({ fail: String(err.message || err), v: vs[i] }); }
     if (!wp && (cl.traceFails || 0) >= 2 && vs.length > Math.max(S.n, 8)) vs.length = Math.max(i + 1, Math.max(S.n, 8));
@@ -1067,7 +1245,7 @@ $('go').onclick = async () => {
     for (const s of seeds) for (const dr of [15, -15]) {
       if (stop) break; k++;
       try {
-        const r = await Core.runVariant(cl, sc, { ...s.v, rot: s.v.rot + dr }, s.dUsed, () => { bar(0.7 + 0.1 * k / 4); say(`Feinsuche ${k} von ${seeds.length * 2}`); });
+        const r = await Core.runVariant(cl, sc, { ...s.v, rot: s.v.rot + dr }, s.dUsed, () => { bar(0.7 + 0.1 * k / 4); say(t('p_fine', { i: k, n: seeds.length * 2 })); });
         r.dUsed = s.dUsed; if (r.km >= lim * 0.4) { learn(r); pool.push(r); ghost(r); }
       } catch (e) { /* ignorieren */ }
     }
@@ -1076,7 +1254,7 @@ $('go').onclick = async () => {
   // Phase 2: beste Kandidaten in der Größe nachjustieren und Höhenmeter holen
   for (let i = 0; i < top.length && !stop; i++) {
     let r = top[i];
-    const step = () => { bar(0.8 + 0.2 * i / top.length); say(`Feinschliff ${i + 1} von ${top.length}`); };
+    const step = () => { bar(0.8 + 0.2 * i / top.length); say(t('p_polish', { i: i + 1, n: top.length })); };
     step();
     // Automatik: dieselbe Lage zusätzlich mit Wegpunkten rechnen, die formtreuere Route gewinnt
     if (r.coarse) {   // Vorauswahl war grob -> jetzt genau rechnen
@@ -1084,7 +1262,7 @@ $('go').onclick = async () => {
     }
     if (c.auto && r.method === 'abgleich' && i < DEPTH.cmp) {
       try {
-        say(`Vergleiche Methoden ${i + 1} von ${Math.min(DEPTH.cmp, top.length)}`);
+        say(t('p_cmp', { i: i + 1, n: Math.min(DEPTH.cmp, top.length) }));
         const alt = await Core.runVariant(cl, { ...fine, method: 'wegpunkte' }, r.v, r.dUsed, () => {});
         alt.dUsed = r.dUsed;
         if (alt.km >= lim * 0.4 && pre(alt) > pre(r)) { alt.otherFid = r.fid; r = alt; } else r.otherFid = alt.fid;
@@ -1107,9 +1285,10 @@ $('go').onclick = async () => {
   $('barI').style.width = '0';
   const okN = results.filter(r => !r.fail).length;
   const nA = results.filter(r => r.method === 'abgleich').length, mErr = pool.find(x => x.matchErr);
-  const how = okN ? (wp ? ' · Methode: Wegpunkte' : ` · Kartenabgleich ${nA}×, Wegpunkte ${okN - nA}×` + (nA === 0 && mErr ? ` (Abgleich: ${mErr.matchErr.slice(0, 80)})` : '')) : '';
-  $('prog').textContent = (stop ? `Abgebrochen – ${okN} Route(n) fertig.` : okN ? `${okN} Routen aus ${pool.length} geprüften Lagen.` : 'Keine Route berechnet – siehe Hinweis oben.') + how;
-  running = false; setGo('Neu zeichnen', false);
+  const how = okN ? (wp ? t('sum_wp') : t('sum_mix', { a: nA, w: okN - nA }) + (nA === 0 && mErr ? t('sum_merr', { e: trErr(mErr.matchErr).slice(0, 80) }) : '')) : '';
+  lastSum = { stop, okN, m: pool.length, how: [wp, nA, mErr && mErr.matchErr] };
+  $('prog').textContent = sumText();
+  running = false; setGo(t('goAgain'), false);
   if (mobile()) setSheet('half');
   const best = rankList(c).find(x => !x.fail); if (best) select(best, c, true);
   $('resSec').scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -1124,19 +1303,19 @@ function mini(r, c) {
   const pth = q => 'M' + q.map(([x, y]) => ((x - a[0]) * k + ox).toFixed(1) + ' ' + (H - ((y - a[1]) * k + oy)).toFixed(1)).join('L');
   return `<svg class="mini" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${pth(sh)}" fill="none" stroke="var(--mute)" stroke-width="1" stroke-dasharray="2.5 2.5"/><path d="${pth(pts.filter((_, i) => i % step === 0))}" fill="none" stroke="#ff6a2b" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
 }
-const fmt = n => n.toFixed(1).replace('.', ',');
 const DL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
 function renderRes(c) {
+  lastC = c;
   const list = rankList(c), firstOk = list.find(x => !x.fail && x.ok);
   let n = 0;
   $('res').innerHTML = list.map(r => r.fail
-    ? `<div class="card fail"><div><div class="t">Keine Route möglich</div><div class="s">${escapeHtml(r.fail)}</div></div></div>`
+    ? `<div class="card fail"><div><div class="t">${t('noRoute')}</div><div class="s">${escapeHtml(trErr(r.fail))}</div></div></div>`
     : `<div class="card" role="button" tabindex="0" data-i="${results.indexOf(r)}" aria-pressed="${results.indexOf(r) === sel}">${mini(r, c)}
-        <div><div class="t">Route ${++n}${r === firstOk ? '<span class="tag best">Beste Wahl</span>' : ''}${r.tooLong ? '<span class="tag bad">zu lang</span>' : ''}${r.tooHigh ? '<span class="tag bad">zu viele hm</span>' : ''}</div>
-          <div class="s num">${fmt(r.km)} km · ${r.hm == null ? '– hm' : r.hm + ' hm'}</div></div>
-        <div class="ring" style="--p:${r.fid}" title="Formtreue"><b class="num">${r.fid}%</b></div>
-        <div class="more2"><div class="facts"><span>Formtreue ${r.fid} %</span><span>Ø ${r.avgM} m neben der Figur</span>${r.p90M != null ? `<span>90 % unter ${r.p90M} m</span>` : ''}<span>Ausrichtung ${(r.rot + 540) % 360 - 180}°</span><span${r.matchErr ? ` title="${escapeHtml(r.matchErr)}"` : ''}>${r.method === 'abgleich' ? 'Kartenabgleich' + (r.traceInfo && r.traceInfo.pieces > 1 ? ` in ${r.traceInfo.pieces} Etappen` : '') + (r.traceInfo && r.traceInfo.tail ? `, Rest ${r.traceInfo.tail} % per Wegpunkte` : '') : (r.matchErr ? 'Wegpunkte (' + escapeHtml(r.matchErr.slice(0, 60)) + ')' : 'Wegpunkte')}</span>${r.otherFid != null ? `<span>andere Methode: ${r.otherFid} %</span>` : ''}${r.adjusted ? '<span>Größe angepasst</span>' : ''}${r.spurs ? `<span>${r.spurs} Umweg${r.spurs > 1 ? 'e' : ''} entfernt</span>` : ''}</div>
-          <button type="button" class="gpx" data-gpx="${results.indexOf(r)}">${DL}GPX herunterladen</button></div>
+        <div><div class="t">${t('routeN', { n: ++n })}${r === firstOk ? `<span class="tag best">${t('bestTag')}</span>` : ''}${r.tooLong ? `<span class="tag bad">${t('tooLong')}</span>` : ''}${r.tooHigh ? `<span class="tag bad">${t('tooHigh')}</span>` : ''}</div>
+          <div class="s num">${fmt(r.km)} km · ↑ ${r.hm == null ? '–' : r.hm} m</div></div>
+        <div class="ring" style="--p:${r.fid}" title="${t('fidTitle')}"><b class="num">${r.fid}%</b></div>
+        <div class="more2"><div class="facts"><span>${t('fidTitle')} ${r.fid} %</span><span>${t('f_avg', { m: r.avgM })}</span>${r.p90M != null ? `<span title="${t('f_p90title')}">${t('f_p90', { m: r.p90M })}</span>` : ''}<span>${t('f_rot', { r: (r.rot + 540) % 360 - 180 })}</span><span${r.matchErr ? ` title="${escapeHtml(trErr(r.matchErr))}"` : ''}>${r.method === 'abgleich' ? t('f_match') + (r.traceInfo && r.traceInfo.pieces > 1 ? t('f_stages', { n: r.traceInfo.pieces }) : '') + (r.traceInfo && r.traceInfo.tail ? t('f_tail', { p: r.traceInfo.tail }) : '') : (r.matchErr ? t('f_wp') + ' (' + escapeHtml(trErr(r.matchErr).slice(0, 60)) + ')' : t('f_wp'))}</span>${r.otherFid != null ? `<span>${t('f_other', { f: r.otherFid })}</span>` : ''}${r.adjusted ? `<span>${t('f_adj')}</span>` : ''}${r.spurs ? `<span>${r.spurs > 1 ? t('f_spursN', { n: r.spurs }) : t('f_spurs1')}</span>` : ''}</div>
+          <button type="button" class="gpx" data-gpx="${results.indexOf(r)}">${DL}${t('gpx')}</button></div>
       </div>`).join('');
   $('res').querySelectorAll('.card[data-i]').forEach(b => {
     const go = () => select(results[+b.dataset.i], c, true);
@@ -1147,7 +1326,7 @@ function renderRes(c) {
 }
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 function gpxDownload(r, c) {
-  const name = `${c.shape.name} – ${Core.SPORTS[c.sport].name} ${fmt(r.km)} km`;
+  const name = `${shapeLabel(c)} – ${t('sport_' + c.sport)} ${fmt(r.km)} km`;
   const blob = new Blob([Core.gpx(name, r.route)], { type: 'application/gpx+xml' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name.replace(/[^\wäöüÄÖÜß ,.-]/g, '').replace(/\s+/g, '_') + '.gpx'; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -1198,9 +1377,9 @@ function extract() {
   const m = Outline.maskFromRGBA(data, w, h, +$('cthr').value, $('cinv').checked, src.alpha ? 'alpha' : 'dark');
   const r = Outline.fromMask(m.mask, w, h, S.cdet);
   drawPrev(m.mask, w, h, r);
-  if (!r) { $('cinfo').textContent = 'Kein klarer Umriss gefunden – Schwelle verschieben oder Invertieren probieren.'; return; }
+  if (!r) { $('cinfo').textContent = t('cNone'); return; }
   S.custom = { name: src.name, pts: r.pts.map(([x, y]) => [+x.toFixed(2), +y.toFixed(2)]) };
-  $('cinfo').textContent = `Umriss erkannt: ${r.pts.length - 1} Eckpunkte` + (src.alpha ? ' (aus transparentem Hintergrund).' : '. Gefahren wird der äußere Rand der größten Fläche.');
+  $('cinfo').textContent = t('cFound', { n: r.pts.length - 1 }) + (src.alpha ? t('cAlpha') : t('cOuter'));
   save(); renderChips(); preview();
 }
 function drawPrev(mask, w, h, r) {
@@ -1215,13 +1394,13 @@ function drawPrev(mask, w, h, r) {
 function fromEmoji(e) {
   e = (e || '').trim(); if (!e) return;
   const img = loadCanvas((g, x, y, w, h) => { g.font = `${Math.round(h * 0.82)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText(e, x + w / 2, y + h / 2 + h * 0.04); }, CW, CW);
-  setSource(img, 'emoji', 'Figur ' + e);
+  setSource(img, 'emoji', e);
 }
 function fromFile(f) {
-  if (!f || !/^image\//.test(f.type)) { $('cinfo').textContent = 'Bitte eine Bilddatei wählen (PNG, JPG, SVG, WebP …).'; return; }
+  if (!f || !/^image\//.test(f.type)) { $('cinfo').textContent = t('cBadFile'); return; }
   const url = URL.createObjectURL(f), im = new Image();
-  im.onload = () => { const w = im.naturalWidth || 300, h = im.naturalHeight || 300; setSource(loadCanvas((g, x, y, W, H) => g.drawImage(im, x, y, W, H), w, h), 'bild', 'Eigene Figur'); URL.revokeObjectURL(url); };
-  im.onerror = () => { $('cinfo').textContent = 'Das Bild konnte nicht gelesen werden.'; URL.revokeObjectURL(url); };
+  im.onload = () => { const w = im.naturalWidth || 300, h = im.naturalHeight || 300; setSource(loadCanvas((g, x, y, W, H) => g.drawImage(im, x, y, W, H), w, h), 'bild', ''); URL.revokeObjectURL(url); };
+  im.onerror = () => { $('cinfo').textContent = t('cReadErr'); URL.revokeObjectURL(url); };
   im.src = url;
 }
 $('cfile').onchange = e => { fromFile(e.target.files[0]); e.target.value = ''; };
@@ -1241,9 +1420,24 @@ $('emoList').onclick = e => { const b = e.target.closest('[data-e]'); if (b) { $
 $('cthr').oninput = extract; $('cinv').onchange = extract;
 $('cdet').value = S.cdet; $('cdetV').textContent = S.cdet;
 $('cdet').oninput = e => { S.cdet = +e.target.value; $('cdetV').textContent = S.cdet; if (src) extract(); else save(); };
-if (S.custom) { $('cinfo').textContent = 'Gespeicherte Figur geladen. Neues Bild oder Emoji ersetzt sie.'; const P = S.custom.pts; let a = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of P) a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)];
+$('cinfo').textContent = t('cinfoDefault');
+if (S.custom) { $('cinfo').textContent = t('cSaved'); const P = S.custom.pts; let a = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of P) a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)];
   const w = Math.ceil(a[2]) + 4, h = Math.ceil(a[3]) + 4; drawPrev(new Uint8Array(w * h), w, h, { pts: P }); }
 
+// ---------- Sprache ----------
+function applyLang(first) {
+  applyStatic(); renderChips(); renderSports(); syncUI();
+  startMk.unbindTooltip(); startMk.bindTooltip(t('start'));
+  for (const [k, ly] of Object.entries(base)) { const old = ly.options.attribution, nw = t('osm') + (k === 'Standard' ? '' : k === 'Topo' ? ', SRTM | © OpenTopoMap' : ', CyclOSM');
+    if (old !== nw) { ly.options.attribution = nw; if (map.hasLayer(ly)) { map.attributionControl.removeAttribution(old); map.attributionControl.addAttribution(nw); } } }
+  if (!running) setGo(t(results.length ? 'goAgain' : 'go'), false);
+  if (results.length && lastC) { renderRes(lastC); if (lastSum) $('prog').textContent = sumText(); }
+  if (!first) { const c = cfg(); if (c) { const keep = results.length; if (!keep) preview(); else updateHint(); } else preview(); }
+  if (!src && !S.custom) $('cinfo').textContent = t('cinfoDefault');
+}
+$('lang').value = LANG;
+$('lang').onchange = e => { LANG = e.target.value; S.lang = LANG; save(); applyLang(false); };
+applyLang(true);
 syncUI(); setSheet('half'); preview();
 }
 </script>

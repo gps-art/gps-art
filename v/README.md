@@ -4,6 +4,7 @@ Jede Version hier bleibt unverändert, auch wenn die Hauptseite weiterentwickelt
 
 | Version | Link | Stand |
 |---|---|---|
+| 2026-12-15f | https://gps-art.github.io/gps-art/v/2026-12-15f/ | Sprachen: Deutsch, English, Français, Italiano (automatische Erkennung, Auswahl oben im Panel) |
 | 2026-12-15e | https://gps-art.github.io/gps-art/v/2026-12-15e/ | Formtreue wieder auf gewohnter Skala, Methode „Automatisch“ (beste von Kartenabgleich/Wegpunkten), Genauigkeit Glatt/Ausgewogen/Genau, Suchtiefe, deutlich weniger Server-Anfragen |
 | 2026-12-15c | https://gps-art.github.io/gps-art/v/2026-12-15c/ | Kartenabgleich in Etappen (setzt nach Lücken wie Seen neu an), Rest der Figur per Wegpunkte ergänzt, viel zu kurze Routen werden verworfen |
 | 2026-12-15b | https://gps-art.github.io/gps-art/v/2026-12-15b/ | ⚠ Fehler: bei lückenhaftem Abgleich teils nur 2–3 km lange Routen. Sonst: Neue Oberfläche (Vollbild-Karte, Panel/Bottom-Sheet, Live-Suche), Kartenabgleich repariert (Radius ≤ 95 m), Wegpunkte mit Umkreis ohne Wenden, strengere Sackgassen-Regel, Formtreue mit Ausreißern, Feinsuche ±15° |
