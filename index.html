@@ -163,6 +163,9 @@ button,input,select{font:inherit;color:inherit}
     .seg button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;padding:8px 2px 6px;border:1.5px solid var(--line);border-radius:14px;background:var(--chipbg);cursor:pointer;font-weight:700;font-size:12px}
     .seg svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     .seg button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--brandInk)}
+    .seg3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px;gap:4px;border-radius:14px;background:var(--soft)}
+    .seg3 button{min-height:40px;border:0;border-radius:10px;background:transparent;font-weight:700;font-size:13px;cursor:pointer;color:var(--mute)}
+    .seg3 button[aria-checked=true]{background:var(--chipbg);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
     </style>
     <section class="blk">
       <p class="lbl">Sportart</p>
@@ -189,6 +192,12 @@ button,input,select{font:inherit;color:inherit}
         <input type="range" id="hmR" min="0" max="3000" step="10" aria-label="Max. Höhenmeter"></div>
       <p class="hint" id="sizeHint"></p>
     </section>
+    <section class="blk">
+      <p class="lbl">Genauigkeit <span class="val" id="precTxt" style="font-size:12px;color:var(--mute);font-weight:600"></span></p>
+      <div class="seg3" id="prec" role="radiogroup" aria-label="Genauigkeit">
+        <button type="button" data-k="glatt" role="radio">Glatt</button><button type="button" data-k="ausgewogen" role="radio">Ausgewogen</button><button type="button" data-k="genau" role="radio">Genau</button>
+      </div>
+    </section>
 
     <style>
     details.more{border-top:1px solid var(--line);padding:4px 0}
@@ -212,15 +221,16 @@ button,input,select{font:inherit;color:inherit}
         <label class="opt"><input type="radio" name="mode" value="A" checked><span><b>Start liegt auf der Figur</b> – sauberste Zeichnung, Start = Ziel</span></label>
         <label class="opt"><input type="radio" name="mode" value="B"><span><b>Mit Anfahrt</b> bis <input type="number" id="appr" min="0.5" max="30" step="0.5" style="width:70px;min-height:34px;border:1px solid var(--line);border-radius:8px;padding:2px 6px;background:var(--chipbg)"> km – Figur darf versetzt liegen</span></label>
         <h3>Berechnung</h3>
-        <div class="kv"><label for="method">Methode</label><select id="method"><option value="abgleich">Kartenabgleich (glatter)</option><option value="wegpunkte">Wegpunkte (klassisch)</option></select></div>
+        <div class="kv"><label for="method">Methode</label><select id="method"><option value="auto">Automatisch – beste von beiden</option><option value="abgleich">Nur Kartenabgleich</option><option value="wegpunkte">Nur Wegpunkte</option></select></div>
         <label class="opt"><input type="checkbox" id="spurs"><span>Sackgassen &amp; Schlenker entfernen, die nichts zur Figur beitragen</span></label>
-        <div class="kv"><label for="nVar">Angezeigte Routen</label><select id="nVar"><option>3</option><option>4</option><option selected>6</option><option>8</option></select></div>
+        <div class="kv"><label for="depth">Suchtiefe</label><select id="depth"><option value="schnell">Schnell (empfohlen)</option><option value="normal">Normal</option><option value="gruendlich">Gründlich</option></select></div>
+        <div class="kv"><label for="nVar">Angezeigte Routen</label><select id="nVar"><option>3</option><option>4</option><option>6</option><option>8</option></select></div>
         <div class="kv"><label for="rotFix">Feste Ausrichtung (Grad, leer = automatisch)</label><input type="number" id="rotFix" min="-180" max="180" step="5" placeholder="auto"></div>
         <h3>Technik</h3>
         <div class="kv wide"><label for="srv">Routing-Server (Valhalla)</label><input type="url" id="srv"></div>
-        <div class="kv"><label for="chunk">Wegpunkte pro Anfrage</label><input type="number" id="chunk" min="2" max="10"></div>
+        <div class="kv"><label for="chunk">Max. Punkte pro Server-Anfrage <span style="display:block;font-size:11px;color:var(--mute)">technische Grenze, beeinflusst die Form nicht</span></label><input type="number" id="chunk" min="2" max="10"></div>
         <div class="kv"><label for="pause">Pause zwischen Anfragen (ms)</label><input type="number" id="pause" min="0" max="5000" step="100"></div>
-        <p class="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer. Version 2026-12-15c</p>
+        <p class="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer. Version 2026-12-15e</p>
       </div>
     </details>
 
@@ -392,8 +402,16 @@ const Core = (() => {
   }
 
   // Wegpunkte aus der platzierten Form
-  function waypoints(m, smooth) {
-    const total = plen(m), S = Math.max(220, Math.min(1400, total / 32));
+  // Genauigkeitsstufen: Suchradius/Glättung beim Kartenabgleich, Dichte der Wegpunkte
+  const PREC = {
+    glatt:      { radius: 95, acc: 0.5, turn: 100, div: 24, minS: 260 },
+    ausgewogen: { radius: 70, acc: 0.4, turn: 0,   div: 38, minS: 200 },
+    genau:      { radius: 50, acc: 0.35, turn: 0,  div: 55, minS: 150 },
+  };
+  const prec = k => PREC[k] || PREC.ausgewogen;
+  function waypoints(m, smooth, P) {
+    P = P || prec();
+    const total = plen(m), S = Math.max(P.minS, Math.min(1400, total / P.div));
     let w = [];
     if (smooth) w = resample(m, S);
     else {
@@ -434,9 +452,8 @@ const Core = (() => {
     const a1 = rs.map(p => polyDist(p, shapeM)), a2 = ss.map(p => polyDist(p, rr));
     const mean = a => a.reduce((s, x) => s + x, 0) / a.length, p90 = a => { const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * 0.9))]; };
     const avg = (mean(a1) + mean(a2)) / 2;
-    // Mittelwert + lokale Ausreißer: Schlenker (Route weit weg) und verzerrte Stellen (Figur nicht abgedeckt)
-    const err = 0.5 * avg + 0.25 * p90(a1) + 0.25 * p90(a2);
-    return { score: Math.max(0, Math.round(100 * (1 - err / (0.1 * diag)))), avgM: Math.round(avg), p90M: Math.round(Math.max(p90(a1), p90(a2))) };
+    // gewohnte Skala (wie bis 2026-12-13): mittlere Abweichung bezogen auf 9 % der Figurdiagonale; Ausreißer als Zusatzangabe
+    return { score: Math.max(0, Math.round(100 * (1 - avg / (0.09 * diag)))), avgM: Math.round(avg), p90M: Math.round(Math.max(p90(a1), p90(a2))) };
   }
 
   function gain(h) {
@@ -538,10 +555,11 @@ const Core = (() => {
     }
     // Kartenabgleich: Figur als dichte Spur auf das Wegenetz legen
     // Server-Grenze laut Valhalla-Doku: search_radius max. 100 m
-    async function trace(pts, cost, radius) {
+    async function trace(pts, cost, radius, P) {
+      P = P || prec();
       const [cc, o] = cost, r = Math.round(Math.max(15, Math.min(95, radius)));
       const j = await call('/trace_route', { encoded_polyline: encode(pts, 6), costing: cc, costing_options: { [cc]: o }, shape_match: 'map_snap',
-        trace_options: { search_radius: r, gps_accuracy: Math.round(Math.max(10, Math.min(95, r * 0.5))), breakage_distance: 3000, turn_penalty_factor: 100 },
+        trace_options: { search_radius: r, gps_accuracy: Math.round(Math.max(10, Math.min(95, r * P.acc))), breakage_distance: 3000, turn_penalty_factor: P.turn },
         units: 'kilometers', directions_type: 'none' });
       const legs = (j.trip && j.trip.legs) || []; if (!legs.length) throw new Error('Kartenabgleich ohne Ergebnis');
       return legs.map(l => decode(l.shape, 6)).filter(s => s.length > 1);
@@ -625,15 +643,18 @@ const Core = (() => {
     const approachKm = cfg.mode === 'B' ? 2 * cfg.approachKm * v.distF : 0;
     const shapeKm = Math.max(1, (cfg.km * 0.88 - approachKm * 1.2) / detour) * v.sc;
     const pl = place({ shape: cfg.shape, start: cfg.start, shapeKm, rot: v.rot, f: v.f, mode: cfg.mode, dir: v.dir, dist: cfg.approachKm * (v.distF || 0) });
-    const wM = waypoints(pl.meters, cfg.shape.smooth), wLL = wM.map(pl.proj.ll);
+    // grob = schnelle Vorauswahl der Ausrichtung (wenige Wegpunkte); Kartenabgleich bleibt unverändert
+    const P = cfg.coarse ? { ...prec(cfg.precision), div: 16, minS: 450 } : prec(cfg.precision);
+    const wM = waypoints(pl.meters, cfg.shape.smooth, P), wLL = wM.map(pl.proj.ll);
     const cost = costing(cfg.sport, cfg.km, cfg.hm);
     let parts = [], shapeRoute = null, method = 'wegpunkte', matchErr = null, traceInfo = null;
     // Wegpunkte (in Metern) in Abschnitten routen, mit Umkreis/Typ je Punkt; Rückfall auf klassisch je Abschnitt
     const routeWp = async wMl => {
       const wl = wMl.map(pl.proj.ll), P = chunks(wl, cfg.chunk), MP = chunks(waypointMeta(wMl), cfg.chunk); let acc = [];
       for (let i = 0; i < P.length; i++) {
-        let seg; try { seg = await cl.route(P[i], cost, cfg.plainWaypoints ? null : MP[i]); }
-        catch (e) { if (/max locations/i.test(String(e.message || e))) throw e; seg = await cl.route(P[i], cost); }
+        const useMeta = !cfg.plainWaypoints && (cl.metaFails || 0) < 2;
+        let seg; try { seg = await cl.route(P[i], cost, useMeta ? MP[i] : null); }
+        catch (e) { if (/max locations/i.test(String(e.message || e)) || !useMeta) throw e; cl.metaFails = (cl.metaFails || 0) + 1; seg = await cl.route(P[i], cost); }
         if (acc.length) seg.shift(); acc = acc.concat(seg);
       }
       return acc;
@@ -642,16 +663,16 @@ const Core = (() => {
       try {
         onStep && onStep(1, 2 + (cfg.mode === 'B' ? 2 : 0));
         const L = plen(pl.meters), denseM = resample(pl.meters, Math.max(40, L / 900)), dense = denseM.map(pl.proj.ll);
-        let radius = Math.min(95, Math.max(40, L / 150));
-        const tol = Math.max(70, radius * 1.3), n = dense.length;
+        let radius = Math.min(P.radius, Math.max(30, L / 150));
+        const tol = Math.max(130, radius * 2.2), n = dense.length;
         // Welche Formpunkte deckt ein Ergebnis ab? (Abstand <= tol)
         const traceSafe = async pts => {
-          try { return await cl.trace(pts, cost, radius); }
-          catch (e) { if (/radius|accuracy|limit|exceed/i.test(String(e.message || e))) { radius = 50; return await cl.trace(pts, cost, radius); } throw e; }
+          try { return await cl.trace(pts, cost, radius, P); }
+          catch (e) { if (/radius|accuracy|limit|exceed/i.test(String(e.message || e))) { radius = Math.min(50, radius); return await cl.trace(pts, cost, radius, P); } throw e; }
         };
         // Abgleich in Etappen: bricht der Server nach einem Stück ab, hinter der Lücke neu ansetzen
         const pieces = []; const covered = new Array(n).fill(false); let from = 0, tries = 0;
-        while (from < n - 2 && tries < 10) {
+        while (from < n - 2 && tries < 4) {
           tries++;
           let segs;
           try { segs = await traceSafe(dense.slice(from)); }
@@ -675,7 +696,7 @@ const Core = (() => {
         if (!pieces.length || share < 0.4) throw new Error(`Abgleich unvollständig (${Math.round(share * 100)} % der Figur)`);
         // Rest der Figur, den der Abgleich nicht erreicht hat, mit Wegpunkten entlang der Figur ergänzen
         let tail = 0;
-        if (from < n - 2) { const tw = waypoints(denseM.slice(Math.max(0, from - 1)), cfg.shape.smooth); if (tw.length > 1) { pieces.push([await routeWp(tw)]); tail = Math.round(100 * (n - from) / n); } }
+        if (from < n - 2) { const tw = waypoints(denseM.slice(Math.max(0, from - 1)), cfg.shape.smooth, P); if (tw.length > 1) { pieces.push([await routeWp(tw)]); tail = Math.round(100 * (n - from) / n); } }
         // Zusammensetzen: Start -> Stücke (Lücken per Routing überbrücken) -> Ende
         const first = pl.ll[0], lastLL = pl.ll[pl.ll.length - 1], gapM = (x, y) => plenLL([x, y]);
         const segsAll = pieces.flat();
@@ -687,7 +708,8 @@ const Core = (() => {
         }
         if (gapM(out[out.length - 1], lastLL) > 40) { const con = await cl.route([out[out.length - 1], lastLL], cost); out = out.concat(con.slice(1)); }
         traceInfo = { pieces: pieces.length, share: Math.round(share * 100), tail };
-        shapeRoute = out; method = 'abgleich'; cl.traceFails = 0;
+        if (pieces.length > 2 || tail > 0) cl.traceFails = (cl.traceFails || 0) + 1; else cl.traceFails = 0;
+        shapeRoute = out; method = 'abgleich';
       } catch (e) { matchErr = String(e.message || e); shapeRoute = null; cl.traceFails = (cl.traceFails || 0) + 1; }
     }
     for (let attempt = 0; !shapeRoute; attempt++) {
@@ -697,8 +719,9 @@ const Core = (() => {
         for (let i = 0; i < parts.length; i++) {
           onStep && onStep(i + 1, parts.length + (cfg.mode === 'B' ? 2 : 0) + 1);
           let seg;
-          try { seg = await cl.route(parts[i], cost, cfg.plainWaypoints ? null : metaParts[i]); }
-          catch (e) { if (/max locations/i.test(String(e.message || e))) throw e; seg = await cl.route(parts[i], cost); } // Rückfall: klassisch
+          const useMeta = !cfg.plainWaypoints && (cl.metaFails || 0) < 2;
+          try { seg = await cl.route(parts[i], cost, useMeta ? metaParts[i] : null); }
+          catch (e) { if (/max locations/i.test(String(e.message || e)) || !useMeta) throw e; cl.metaFails = (cl.metaFails || 0) + 1; seg = await cl.route(parts[i], cost); } // Rückfall: klassisch
           if (acc.length) seg.shift(); acc = acc.concat(seg);
         }
         shapeRoute = acc; break;
@@ -723,7 +746,7 @@ const Core = (() => {
     const fid = fidelity(shapeRoute.map(pl.proj.xy), pl.meters);
     let hm = null;
     if (!cfg.noHeights) { try { onStep && onStep('hm'); hm = gain(await cl.heights(full)); } catch (e) { hm = null; } }
-    return { method, matchErr, traceInfo, p90M: fid.p90M, spurs, v, rot: v.rot, route: full, shapeLL: pl.ll, km, hm, fid: fid.score, avgM: fid.avgM, shapeKm: plen(pl.meters) / 1000, routeShapeKm: plenLL(shapeRoute) / 1000 };
+    return { coarse: !!cfg.coarse && method === 'wegpunkte', method, matchErr, traceInfo, p90M: fid.p90M, spurs, v, rot: v.rot, route: full, shapeLL: pl.ll, km, hm, fid: fid.score, avgM: fid.avgM, shapeKm: plen(pl.meters) / 1000, routeShapeKm: plenLL(shapeRoute) / 1000 };
   }
 
   async function addHeights(cl, r) { try { r.hm = gain(await cl.heights(r.route)); } catch (e) { r.hm = null; } return r; }
@@ -739,7 +762,7 @@ const Core = (() => {
       pts.map(p => '<trkpt lat="' + p[0].toFixed(6) + '" lon="' + p[1].toFixed(6) + '"/>').join('\n') + '\n</trkseg></trk>\n</gpx>\n';
   }
 
-  return { waypointMeta, addHeights, removeSpurs, SHAPES, SPORTS, textShape, place, waypoints, fidelity, gain, decode, encode, costing, variants, client, runVariant, rank, gpx, plen, plenLL, proj, chunks };
+  return { PREC, waypointMeta, addHeights, removeSpurs, SHAPES, SPORTS, textShape, place, waypoints, fidelity, gain, decode, encode, costing, variants, client, runVariant, rank, gpx, plen, plenLL, proj, chunks };
 })();
 // ===== CORE END =====
 
@@ -842,11 +865,12 @@ if (typeof L !== 'undefined') {
 const $ = id => document.getElementById(id);
 const mobile = () => window.matchMedia('(max-width:760px)').matches;
 const KEY = 'gpsart.v1';
-const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, rotFix: null, custom: null, cdet: 60, spurs: true, method: 'abgleich', n: 6, srv: 'https://valhalla1.openstreetmap.de', chunk: 10, pause: 1100 };
+const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, rotFix: null, custom: null, cdet: 60, spurs: true, method: 'auto', precision: 'genau', depth: 'schnell', n: 4, srv: 'https://valhalla1.openstreetmap.de', chunk: 10, pause: 1050 };
 let S = { ...def };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 if (!(S.chunk >= 2 && S.chunk <= 10)) S.chunk = 10;
 if (!['herz', 'stern', 'kreis', 'dino', 'text', 'eigene'].includes(S.shape)) S.shape = 'herz';
+if (S.v !== 5) { S.method = 'auto'; S.precision = S.precision || 'genau'; S.depth = 'schnell'; if (S.n === 6) S.n = 4; if (!(S.pause >= 1050)) S.pause = 1050; S.v = 5; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 // ---------- Bottom-Sheet (Handy) ----------
@@ -962,9 +986,12 @@ pair('kmN', 'kmR', 'km'); pair('hmN', 'hmR', 'hm');
 $('rotFix').onchange = e => { const v = e.target.value.trim(); S.rotFix = v === '' || isNaN(+v) ? null : ((+v + 540) % 360 - 180); e.target.value = S.rotFix == null ? '' : S.rotFix; save(); preview(); };
 $('spurs').onchange = e => { S.spurs = e.target.checked; save(); };
 $('method').onchange = e => { S.method = e.target.value; save(); };
+const PRECTXT = { glatt: 'weniger Ecken, ruhige Linie', ausgewogen: 'Mittelweg', genau: 'Form zuerst, mehr Ecken' };
+$('prec').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; S.precision = b.dataset.k; syncUI(); save(); };
 document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => { S.mode = r.value; save(); preview(); });
 $('appr').onchange = e => { S.appr = Math.max(0.5, +e.target.value || 3); save(); preview(); };
 $('nVar').onchange = e => { S.n = +e.target.value; save(); };
+$('depth').onchange = e => { S.depth = e.target.value; save(); };
 $('srv').onchange = e => { S.srv = e.target.value.trim() || def.srv; save(); };
 $('chunk').onchange = e => { S.chunk = Math.max(2, Math.min(10, +e.target.value || 10)); save(); };
 $('pause').onchange = e => { S.pause = Math.max(0, +e.target.value || 0); save(); };
@@ -975,14 +1002,15 @@ function syncUI() {
   $('textrow').hidden = S.shape !== 'text'; $('customRow').hidden = S.shape !== 'eigene'; $('txt').value = S.text; $('loop').checked = S.loop;
   for (const [n, r, k] of [['kmN', 'kmR', 'km'], ['hmN', 'hmR', 'hm']]) { $(n).value = S[k]; $(r).value = S[k]; }
   document.querySelector(`input[name=mode][value=${S.mode}]`).checked = true;
-  $('rotFix').value = S.rotFix == null ? '' : S.rotFix; $('spurs').checked = S.spurs !== false; $('method').value = S.method === 'wegpunkte' ? 'wegpunkte' : 'abgleich';
-  $('appr').value = S.appr; $('nVar').value = S.n; $('srv').value = S.srv; $('chunk').value = S.chunk; $('pause').value = S.pause;
+  $('rotFix').value = S.rotFix == null ? '' : S.rotFix; $('spurs').checked = S.spurs !== false; $('method').value = ['auto', 'abgleich', 'wegpunkte'].includes(S.method) ? S.method : 'auto';
+  document.querySelectorAll('#prec [data-k]').forEach(b => b.setAttribute('aria-checked', b.dataset.k === S.precision)); $('precTxt').textContent = PRECTXT[S.precision] || '';
+  $('appr').value = S.appr; $('nVar').value = S.n; $('depth').value = ['schnell', 'normal', 'gruendlich'].includes(S.depth) ? S.depth : 'schnell'; $('srv').value = S.srv; $('chunk').value = S.chunk; $('pause').value = S.pause;
   $('startTxt').textContent = S.startName || '';
 }
 
 // ---------- Vorschau ----------
 let detour = null, running = false, stop = false, results = [], sel = -1;
-function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, spurs: S.spurs !== false, method: S.method === 'wegpunkte' ? 'wegpunkte' : 'abgleich' }; }
+function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, spurs: S.spurs !== false, precision: S.precision || 'genau', method: S.method === 'wegpunkte' ? 'wegpunkte' : 'abgleich', auto: S.method !== 'abgleich' && S.method !== 'wegpunkte' }; }
 const status = t => { $('status').hidden = !t; $('statusTxt').textContent = t || ''; };
 function preview() {
   shapeLayer.clearLayers(); const c = cfg();
@@ -1009,14 +1037,15 @@ $('go').onclick = async () => {
   if (mobile()) setSheet('peek');
   const cl = Core.client(S.srv, S.pause), fixed = S.rotFix != null;
   const wp = c.method === 'wegpunkte';
-  const M = fixed ? S.n : Math.min(wp ? 12 : 16, Math.max(S.n + 4, S.n * 2)), vs = Core.variants(M, c.shape, c.mode, S.rotFix);
+  const DEPTH = { schnell: { M: 5, fine: 0, cmp: 1 }, normal: { M: 8, fine: 1, cmp: 2 }, gruendlich: { M: 14, fine: 2, cmp: 4 } }[S.depth] || { M: 5, fine: 0, cmp: 1 };
+  const M = fixed ? S.n : Math.max(S.n, DEPTH.M), vs = Core.variants(M, c.shape, c.mode, S.rotFix);
   let d = Core.SPORTS[c.sport].detour; const ratios = [], lim = c.km, aim = lim * 0.92;
   const learn = x => { ratios.push(x.routeShapeKm / x.shapeKm); d = Math.min(2.4, Math.max(1.05, ratios.reduce((a, b) => a + b, 0) / ratios.length)); detour = d; };
   const bar = f => $('barI').style.width = (Math.min(1, f) * 100).toFixed(0) + '%';
   const say = t => { $('prog').textContent = t; status(t); };
   const ghost = r => L.polyline(r.route, { color: '#12343b', weight: 2, opacity: .28 }).addTo(candLayer);
   // Phase 1: viele Ausrichtungen grob durchrechnen (ohne Höhen)
-  const pool = [], sc = { ...c, noHeights: true };
+  const pool = [], sc = { ...c, noHeights: true, coarse: true }, fine = { ...c, noHeights: true, coarse: false };
   for (let i = 0; i < vs.length && !stop; i++) {
     const best = pool.filter(x => !x.fail).reduce((m, x) => Math.max(m, x.fid), 0);
     try {
@@ -1027,14 +1056,14 @@ $('go').onclick = async () => {
       if (r.km < lim * 0.4) throw new Error(`Route viel zu kurz (${fmt(r.km)} km) – verworfen`);
       learn(r); pool.push(r); ghost(r);
     } catch (err) { pool.push({ fail: String(err.message || err), v: vs[i] }); }
-    if (!wp && (cl.traceFails || 0) >= 2 && vs.length > Math.min(12, S.n + 4)) vs.length = Math.max(i + 1, Math.min(12, S.n + 4));
+    if (!wp && (cl.traceFails || 0) >= 2 && vs.length > Math.max(S.n, 8)) vs.length = Math.max(i + 1, Math.max(S.n, 8));
   }
   // Rangfolge: Formtreue, Abzug für deutlich falsche Länge
   const pre = x => x.fid - 60 * Math.max(0, x.km / lim - 1.05) - 30 * Math.max(0, 0.7 - x.km / lim);
   const ranked = () => pool.filter(x => !x.fail).sort((a, b) => pre(b) - pre(a));
   // Phase 1b: die zwei besten Ausrichtungen fein nachdrehen (±15°)
   if (!fixed && !c.shape.text) {
-    const seeds = ranked().slice(0, 2); let k = 0;
+    const seeds = ranked().slice(0, DEPTH.fine); let k = 0;
     for (const s of seeds) for (const dr of [15, -15]) {
       if (stop) break; k++;
       try {
@@ -1049,10 +1078,22 @@ $('go').onclick = async () => {
     let r = top[i];
     const step = () => { bar(0.8 + 0.2 * i / top.length); say(`Feinschliff ${i + 1} von ${top.length}`); };
     step();
-    if (r.km > lim * 1.03 || r.km < lim * 0.72) {
+    // Automatik: dieselbe Lage zusätzlich mit Wegpunkten rechnen, die formtreuere Route gewinnt
+    if (r.coarse) {   // Vorauswahl war grob -> jetzt genau rechnen
+      try { const g = await Core.runVariant(cl, { ...fine, method: 'wegpunkte' }, r.v, r.dUsed, step); if (g.km >= lim * 0.4) { g.dUsed = r.dUsed; r = g; } } catch (e) { /* grobe Version behalten */ }
+    }
+    if (c.auto && r.method === 'abgleich' && i < DEPTH.cmp) {
+      try {
+        say(`Vergleiche Methoden ${i + 1} von ${Math.min(DEPTH.cmp, top.length)}`);
+        const alt = await Core.runVariant(cl, { ...fine, method: 'wegpunkte' }, r.v, r.dUsed, () => {});
+        alt.dUsed = r.dUsed;
+        if (alt.km >= lim * 0.4 && pre(alt) > pre(r)) { alt.otherFid = r.fid; r = alt; } else r.otherFid = alt.fid;
+      } catch (e) { /* Abgleich behalten */ }
+    }
+    if (r.km > lim * 1.05 || r.km < lim * 0.75) {
       const f = Math.min(1.6, Math.max(0.45, aim / r.km)), v2 = { ...r.v, sc: r.v.sc * f };
       try {
-        const r2 = await Core.runVariant(cl, sc, v2, r.dUsed, step); if (r2.km < lim * 0.4) throw new Error('zu kurz'); learn(r2);
+        const r2 = await Core.runVariant(cl, { ...fine, method: r.method === 'wegpunkte' ? 'wegpunkte' : fine.method }, v2, r.dUsed, step); if (r2.km < lim * 0.4) throw new Error('zu kurz'); learn(r2);
         const fits = x => x.km <= lim * 1.05;
         if ((fits(r2) && !fits(r)) || (fits(r2) === fits(r) && Math.abs(r2.km - aim) < Math.abs(r.km - aim))) { r2.adjusted = true; r = r2; }
       } catch (e) { /* erste Version behalten */ }
@@ -1066,7 +1107,7 @@ $('go').onclick = async () => {
   $('barI').style.width = '0';
   const okN = results.filter(r => !r.fail).length;
   const nA = results.filter(r => r.method === 'abgleich').length, mErr = pool.find(x => x.matchErr);
-  const how = okN ? (wp ? ' · Methode: Wegpunkte' : nA === okN ? ' · alle per Kartenabgleich' : ` · Kartenabgleich bei ${nA} von ${okN}` + (nA === 0 && mErr ? ` (Server: ${mErr.matchErr.slice(0, 80)})` : '')) : '';
+  const how = okN ? (wp ? ' · Methode: Wegpunkte' : ` · Kartenabgleich ${nA}×, Wegpunkte ${okN - nA}×` + (nA === 0 && mErr ? ` (Abgleich: ${mErr.matchErr.slice(0, 80)})` : '')) : '';
   $('prog').textContent = (stop ? `Abgebrochen – ${okN} Route(n) fertig.` : okN ? `${okN} Routen aus ${pool.length} geprüften Lagen.` : 'Keine Route berechnet – siehe Hinweis oben.') + how;
   running = false; setGo('Neu zeichnen', false);
   if (mobile()) setSheet('half');
@@ -1094,7 +1135,7 @@ function renderRes(c) {
         <div><div class="t">Route ${++n}${r === firstOk ? '<span class="tag best">Beste Wahl</span>' : ''}${r.tooLong ? '<span class="tag bad">zu lang</span>' : ''}${r.tooHigh ? '<span class="tag bad">zu viele hm</span>' : ''}</div>
           <div class="s num">${fmt(r.km)} km · ${r.hm == null ? '– hm' : r.hm + ' hm'}</div></div>
         <div class="ring" style="--p:${r.fid}" title="Formtreue"><b class="num">${r.fid}%</b></div>
-        <div class="more2"><div class="facts"><span>Formtreue ${r.fid} %</span><span>Ø ${r.avgM} m neben der Figur</span>${r.p90M != null ? `<span>90 % unter ${r.p90M} m</span>` : ''}<span>Ausrichtung ${(r.rot + 540) % 360 - 180}°</span><span${r.matchErr ? ` title="${escapeHtml(r.matchErr)}"` : ''}>${r.method === 'abgleich' ? 'Kartenabgleich' + (r.traceInfo && r.traceInfo.pieces > 1 ? ` in ${r.traceInfo.pieces} Etappen` : '') + (r.traceInfo && r.traceInfo.tail ? `, Rest ${r.traceInfo.tail} % per Wegpunkte` : '') : (r.matchErr ? 'Wegpunkte (' + escapeHtml(r.matchErr.slice(0, 60)) + ')' : 'Wegpunkte')}</span>${r.adjusted ? '<span>Größe angepasst</span>' : ''}${r.spurs ? `<span>${r.spurs} Umweg${r.spurs > 1 ? 'e' : ''} entfernt</span>` : ''}</div>
+        <div class="more2"><div class="facts"><span>Formtreue ${r.fid} %</span><span>Ø ${r.avgM} m neben der Figur</span>${r.p90M != null ? `<span>90 % unter ${r.p90M} m</span>` : ''}<span>Ausrichtung ${(r.rot + 540) % 360 - 180}°</span><span${r.matchErr ? ` title="${escapeHtml(r.matchErr)}"` : ''}>${r.method === 'abgleich' ? 'Kartenabgleich' + (r.traceInfo && r.traceInfo.pieces > 1 ? ` in ${r.traceInfo.pieces} Etappen` : '') + (r.traceInfo && r.traceInfo.tail ? `, Rest ${r.traceInfo.tail} % per Wegpunkte` : '') : (r.matchErr ? 'Wegpunkte (' + escapeHtml(r.matchErr.slice(0, 60)) + ')' : 'Wegpunkte')}</span>${r.otherFid != null ? `<span>andere Methode: ${r.otherFid} %</span>` : ''}${r.adjusted ? '<span>Größe angepasst</span>' : ''}${r.spurs ? `<span>${r.spurs} Umweg${r.spurs > 1 ? 'e' : ''} entfernt</span>` : ''}</div>
           <button type="button" class="gpx" data-gpx="${results.indexOf(r)}">${DL}GPX herunterladen</button></div>
       </div>`).join('');
   $('res').querySelectorAll('.card[data-i]').forEach(b => {
