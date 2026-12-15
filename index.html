@@ -311,16 +311,35 @@ const Core = (() => {
     return out;
   }
 
+  // Typ und Suchradius je Wegpunkt. Wenden nur dort erlauben, wo die Figur selbst umkehrt.
+  function waypointMeta(w) {
+    const total = plen(w), S = w.length > 1 ? total / (w.length - 1) : 300;
+    const base = Math.max(25, Math.min(80, S * 0.3));
+    return w.map((p, i) => {
+      if (i === 0 || i === w.length - 1) return { type: 'break', radius: 20 };
+      const a = w[i - 1], b = w[i + 1];
+      const v1 = [p[0] - a[0], p[1] - a[1]], v2 = [b[0] - p[0], b[1] - p[1]];
+      const l1 = Math.hypot(...v1), l2 = Math.hypot(...v2);
+      const cos = l1 && l2 ? (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2) : 1;
+      const ang = Math.acos(Math.max(-1, Math.min(1, cos))) * 180 / Math.PI; // 0 = geradeaus, 180 = Kehrtwende
+      if (ang > 135) return { type: 'via', radius: 20 };       // Figur kehrt um (z. B. Buchstaben-Strich)
+      if (ang > 50) return { type: 'through', radius: 30 };    // Ecke: eng an der Ecke bleiben
+      return { type: 'through', radius: base };                // gerade Strecke: großzügiger Umkreis
+    });
+  }
+
   // Formtreue: mittlerer Abstand Route<->Form, bezogen auf die Formgröße
   function fidelity(routeM, shapeM) {
     const bb = bbox(shapeM), diag = Math.hypot(bb[2] - bb[0], bb[3] - bb[1]);
     const rl = plen(routeM), sl = plen(shapeM);
     const rs = resample(routeM, Math.max(30, rl / 900)), ss = resample(shapeM, Math.max(30, sl / 600));
     const rr = resample(routeM, Math.max(15, rl / 2500));
-    let d1 = 0; for (const p of rs) d1 += polyDist(p, shapeM); d1 /= rs.length;
-    let d2 = 0; for (const p of ss) d2 += polyDist(p, rr); d2 /= ss.length;
-    const avg = (d1 + d2) / 2;
-    return { score: Math.max(0, Math.round(100 * (1 - avg / (0.09 * diag)))), avgM: Math.round(avg) };
+    const a1 = rs.map(p => polyDist(p, shapeM)), a2 = ss.map(p => polyDist(p, rr));
+    const mean = a => a.reduce((s, x) => s + x, 0) / a.length, p90 = a => { const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * 0.9))]; };
+    const avg = (mean(a1) + mean(a2)) / 2;
+    // Mittelwert + lokale Ausreißer: Schlenker (Route weit weg) und verzerrte Stellen (Figur nicht abgedeckt)
+    const err = 0.5 * avg + 0.25 * p90(a1) + 0.25 * p90(a2);
+    return { score: Math.max(0, Math.round(100 * (1 - err / (0.1 * diag)))), avgM: Math.round(avg), p90M: Math.round(Math.max(p90(a1), p90(a2))) };
   }
 
   function gain(h) {
@@ -402,9 +421,16 @@ const Core = (() => {
       if (!r.ok || j.error) throw new Error(j.error || ('HTTP ' + r.status));
       return j;
     }
-    async function route(locs, cost) {
-      const [c, o] = cost;
-      const j = await call('/route', { locations: locs.map(p => ({ lat: +p[0].toFixed(6), lon: +p[1].toFixed(6), type: 'break' })), costing: c, costing_options: { [c]: o }, units: 'kilometers', directions_type: 'none' });
+    // meta (optional): [{type, radius}] je Punkt; erster und letzter Punkt sind immer 'break'
+    async function route(locs, cost, meta) {
+      const [c, o] = cost, n = locs.length;
+      const L = locs.map((p, i) => {
+        const q = { lat: +p[0].toFixed(6), lon: +p[1].toFixed(6), type: 'break' }, m = meta && meta[i];
+        if (m && i > 0 && i < n - 1 && m.type) q.type = m.type;
+        if (m && m.radius) q.radius = Math.round(m.radius);
+        return q;
+      });
+      const j = await call('/route', { locations: L, costing: c, costing_options: { [c]: o }, units: 'kilometers', directions_type: 'none' });
       let pts = []; for (const leg of j.trip.legs) { const d = decode(leg.shape, 6); if (pts.length) d.shift(); pts = pts.concat(d); }
       return pts;
     }
@@ -414,10 +440,11 @@ const Core = (() => {
       return j.height || [];
     }
     // Kartenabgleich: Figur als dichte Spur auf das Wegenetz legen
+    // Server-Grenze laut Valhalla-Doku: search_radius max. 100 m
     async function trace(pts, cost, radius) {
-      const [cc, o] = cost;
+      const [cc, o] = cost, r = Math.round(Math.max(15, Math.min(95, radius)));
       const j = await call('/trace_route', { encoded_polyline: encode(pts, 6), costing: cc, costing_options: { [cc]: o }, shape_match: 'map_snap',
-        trace_options: { search_radius: Math.round(radius), gps_accuracy: Math.round(Math.min(100, radius * 0.6)), breakage_distance: 3000 },
+        trace_options: { search_radius: r, gps_accuracy: Math.round(Math.max(10, Math.min(95, r * 0.5))), breakage_distance: 3000, turn_penalty_factor: 100 },
         units: 'kilometers', directions_type: 'none' });
       const legs = (j.trip && j.trip.legs) || []; if (!legs.length) throw new Error('Kartenabgleich ohne Ergebnis');
       return legs.map(l => decode(l.shape, 6)).filter(s => s.length > 1);
@@ -430,8 +457,8 @@ const Core = (() => {
   // r: Route in Metern, s: Form in Metern. Gibt Liste der zu behaltenden Indizes + Anzahl entfernter Stiche zurück.
   function removeSpurs(r, s, o = {}) {
     const tol = o.tol || 18, maxSpur = o.maxSpur || 4000, minTip = o.minTip || 35;
-    const shapeS = resample(s, Math.max(20, plen(s) / 700));
-    let idx = r.map((_, i) => i), removed = 0;
+    const stS = Math.max(20, plen(s) / 700), shapeS = resample(s, stS);
+    let idx = r.map((_, i) => i), removed = 0; const keptKeys = new Set();
     for (let iter = 0; iter < 60; iter++) {
       const p = idx.map(i => r[i]), n = p.length; if (n < 5) break;
       const cum = new Float64Array(n); for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + hyp(p[i - 1], p[i]);
@@ -469,15 +496,21 @@ const Core = (() => {
         const out = p.slice(i, m + 1), back = p.slice(m, j2 + 1);
         const smp = resample(out, 15); let near = 0; for (const q of smp) if (polyDist(q, back) < tol + 7) near++;
         if (near / smp.length < 0.9 && cum[j2] - cum[i] > (o.maxLoop || 1500)) { j = Math.max(j, j2); continue; }
-        // Qualitätsprüfung: verschlechtert sich die Abdeckung der Form ohne den Stich?
+        const kk = idx[i] + '-' + idx[j2]; if (keptKeys.has(kk)) { j = Math.max(j, j2); continue; }
+        // Qualitätsprüfung: zeichnet das Stück wirklich einen Teil der Figur nach?
+        // Behalten nur, wenn es auf nennenswerter Länge ENTLANG der Figur läuft (Buchstabenstrich, Sternspitze).
+        // Ein Stichweg, der nur Richtung Figur ragt, verbessert höchstens einen Punkt -> wird entfernt.
         const rest = p.slice(0, i + 1).concat(p.slice(j2));
         const spur = p.slice(i, j2 + 1);
-        let worse = 0, cnt = 0;
+        let worse = 0, covered = 0;
         for (const q of shapeS) {
           const dSpur = polyDist(q, spur); if (dSpur > 250) continue;
-          const dRest = polyDist(q, rest); if (dSpur + 1 < dRest) { cnt++; worse = Math.max(worse, dRest - dSpur); }
+          const dRest = polyDist(q, rest);
+          if (dSpur + 1 < dRest) worse = Math.max(worse, dRest - dSpur);
+          if (dSpur < 90 && dSpur < 0.6 * dRest && dRest - dSpur > 30) covered += stS;
         }
-        if (worse > (o.maxWorse || 40)) { j = Math.max(j, j2); continue; } // Stich zeichnet einen Teil der Figur -> behalten
+        const isOutBack = near / smp.length >= 0.9, len = cum[j2] - cum[i], need = (isOutBack ? len / 2 : len) * (o.needCover || 0.5);
+        if (worse > (o.maxWorse || 40) && covered >= need) { keptKeys.add(kk); j = Math.max(j, j2); continue; } // zeichnet Figur -> behalten
         found = [i, j2];
       }
       if (!found) break;
@@ -501,9 +534,11 @@ const Core = (() => {
     if (cfg.method !== 'wegpunkte' && (cl.traceFails || 0) < 2) {
       try {
         onStep && onStep(1, 2 + (cfg.mode === 'B' ? 2 : 0));
-        const L = plen(pl.meters), dense = resample(pl.meters, Math.max(35, L / 1500)).map(pl.proj.ll);
-        const radius = Math.min(150, Math.max(50, L / 120));
-        const segs = await cl.trace(dense, cost, radius);
+        const L = plen(pl.meters), dense = resample(pl.meters, Math.max(40, L / 900)).map(pl.proj.ll);
+        const radius = Math.min(95, Math.max(40, L / 150));
+        let segs;
+        try { segs = await cl.trace(dense, cost, radius); }
+        catch (e) { if (/radius|accuracy|limit|exceed/i.test(String(e.message || e))) segs = await cl.trace(dense, cost, 50); else throw e; }
         const first = pl.ll[0], last = pl.ll[pl.ll.length - 1], gapM = (a, b) => plenLL([a, b]);
         let out = [];
         if (gapM(first, segs[0][0]) > 40) out = await cl.route([first, segs[0][0]], cost);
@@ -517,10 +552,14 @@ const Core = (() => {
     }
     for (let attempt = 0; !shapeRoute; attempt++) {
       parts = chunks(wLL, cfg.chunk); let acc = [];
+      const metaAll = waypointMeta(wM), metaParts = chunks(metaAll, cfg.chunk);
       try {
         for (let i = 0; i < parts.length; i++) {
           onStep && onStep(i + 1, parts.length + (cfg.mode === 'B' ? 2 : 0) + 1);
-          const seg = await cl.route(parts[i], cost); if (acc.length) seg.shift(); acc = acc.concat(seg);
+          let seg;
+          try { seg = await cl.route(parts[i], cost, cfg.plainWaypoints ? null : metaParts[i]); }
+          catch (e) { if (/max locations/i.test(String(e.message || e))) throw e; seg = await cl.route(parts[i], cost); } // Rückfall: klassisch
+          if (acc.length) seg.shift(); acc = acc.concat(seg);
         }
         shapeRoute = acc; break;
       } catch (e) {
@@ -544,7 +583,7 @@ const Core = (() => {
     const fid = fidelity(shapeRoute.map(pl.proj.xy), pl.meters);
     let hm = null;
     if (!cfg.noHeights) { try { onStep && onStep('hm'); hm = gain(await cl.heights(full)); } catch (e) { hm = null; } }
-    return { method, matchErr, spurs, v, rot: v.rot, route: full, shapeLL: pl.ll, km, hm, fid: fid.score, avgM: fid.avgM, shapeKm: plen(pl.meters) / 1000, routeShapeKm: plenLL(shapeRoute) / 1000 };
+    return { method, matchErr, p90M: fid.p90M, spurs, v, rot: v.rot, route: full, shapeLL: pl.ll, km, hm, fid: fid.score, avgM: fid.avgM, shapeKm: plen(pl.meters) / 1000, routeShapeKm: plenLL(shapeRoute) / 1000 };
   }
 
   async function addHeights(cl, r) { try { r.hm = gain(await cl.heights(r.route)); } catch (e) { r.hm = null; } return r; }
@@ -560,7 +599,7 @@ const Core = (() => {
       pts.map(p => '<trkpt lat="' + p[0].toFixed(6) + '" lon="' + p[1].toFixed(6) + '"/>').join('\n') + '\n</trkseg></trk>\n</gpx>\n';
   }
 
-  return { addHeights, removeSpurs, SHAPES, SPORTS, textShape, place, waypoints, fidelity, gain, decode, encode, costing, variants, client, runVariant, rank, gpx, plen, plenLL, proj, chunks };
+  return { waypointMeta, addHeights, removeSpurs, SHAPES, SPORTS, textShape, place, waypoints, fidelity, gain, decode, encode, costing, variants, client, runVariant, rank, gpx, plen, plenLL, proj, chunks };
 })();
 // ===== CORE END =====
 
@@ -666,7 +705,7 @@ const aside = document.querySelector('aside');
 aside.insertAdjacentHTML('beforeend', `
   <section class="sec" id="resSec" hidden><h2>Varianten <span>beste zuerst</span></h2><div id="res" style="padding:0"></div><div id="dl"></div></section>
   <details><summary>Einstellungen &amp; Hinweise</summary>
-    <p>Version 2026-12-13c</p>
+    <p>Version 2026-12-15a</p>
     <label>Feste Ausrichtung in Grad (leer = automatisch suchen)<input type="number" id="rotFix" min="-180" max="180" step="5" placeholder="automatisch"></label>
     <label>Routing-Server (Valhalla)<input type="url" id="srv"></label>
     <label>Wegpunkte pro Anfrage<input type="number" id="chunk" min="2" max="10"></label>
@@ -808,7 +847,8 @@ $('go').onclick = async () => {
   running = true; stop = false; results = []; sel = -1; routeLayer.clearLayers(); renderRes(c);
   $('go').textContent = 'Abbrechen'; $('resSec').hidden = false;
   const cl = Core.client(S.srv, S.pause), fixed = S.rotFix != null;
-  const M = fixed ? S.n : Math.min(16, Math.max(S.n + 4, S.n * 2)), vs = Core.variants(M, c.shape, c.mode, S.rotFix);
+  const wp = c.method === 'wegpunkte';
+  const M = fixed ? S.n : Math.min(wp ? 12 : 16, Math.max(S.n + 4, S.n * 2)), vs = Core.variants(M, c.shape, c.mode, S.rotFix);
   let d = Core.SPORTS[c.sport].detour; const ratios = [], lim = c.km, aim = lim * 0.92;
   const learn = x => { ratios.push(x.routeShapeKm / x.shapeKm); d = Math.min(2.4, Math.max(1.05, ratios.reduce((a, b) => a + b, 0) / ratios.length)); detour = d; };
   const bar = f => $('barI').style.width = (Math.min(1, f) * 100).toFixed(0) + '%';
@@ -821,14 +861,28 @@ $('go').onclick = async () => {
       const r = await Core.runVariant(cl, sc, vs[i], dUsed, () => { bar(0.7 * i / vs.length); $('prog').textContent = `Suche Ausrichtung ${i + 1} von ${vs.length}` + (best ? ` · beste bisher ${best} %` : ''); });
       r.dUsed = dUsed; learn(r); pool.push(r);
     } catch (err) { pool.push({ fail: String(err.message || err), v: vs[i] }); }
+    // Abgleich nicht verfügbar -> Wegpunkt-Methode ist langsamer, Suche etwas kürzer halten
+    if (!wp && (cl.traceFails || 0) >= 2 && vs.length > Math.min(12, S.n + 4)) vs.length = Math.max(i + 1, Math.min(12, S.n + 4));
   }
   // Rangfolge: Formtreue, Abzug für deutlich falsche Länge
   const pre = x => x.fid - 60 * Math.max(0, x.km / lim - 1.05) - 30 * Math.max(0, 0.7 - x.km / lim);
-  const top = pool.filter(x => !x.fail).sort((a, b) => pre(b) - pre(a)).slice(0, S.n);
+  const ranked = () => pool.filter(x => !x.fail).sort((a, b) => pre(b) - pre(a));
+  // Phase 1b: die zwei besten Ausrichtungen fein nachdrehen (±15°)
+  if (!fixed && !c.shape.text) {
+    const seeds = ranked().slice(0, 2); let k = 0;
+    for (const s of seeds) for (const dr of [15, -15]) {
+      if (stop) break; k++;
+      try {
+        const r = await Core.runVariant(cl, sc, { ...s.v, rot: s.v.rot + dr }, s.dUsed, () => { bar(0.7 + 0.1 * k / 4); $('prog').textContent = `Feinsuche Ausrichtung ${k} von ${seeds.length * 2}`; });
+        r.dUsed = s.dUsed; learn(r); pool.push(r);
+      } catch (e) { /* ignorieren */ }
+    }
+  }
+  const top = ranked().slice(0, S.n);
   // Phase 2: beste Kandidaten in der Größe nachjustieren und Höhenmeter holen
   for (let i = 0; i < top.length && !stop; i++) {
     let r = top[i];
-    const step = () => { bar(0.7 + 0.3 * i / top.length); $('prog').textContent = `Feinschliff ${i + 1} von ${top.length}`; };
+    const step = () => { bar(0.8 + 0.2 * i / top.length); $('prog').textContent = `Feinschliff ${i + 1} von ${top.length}`; };
     step();
     if (r.km > lim * 1.03 || r.km < lim * 0.72) {
       const f = Math.min(1.6, Math.max(0.45, aim / r.km)), v2 = { ...r.v, sc: r.v.sc * f };
@@ -845,7 +899,9 @@ $('go').onclick = async () => {
   if (!results.length) results.push(...pool.filter(x => x.fail).slice(0, 1));
   $('barI').style.width = '100%';
   const okN = results.filter(r => !r.fail).length;
-  $('prog').textContent = stop ? `Abgebrochen – ${okN} Variante(n) fertig.` : okN ? `Fertig: ${okN} von ${results.length} Varianten berechnet.` : 'Keine Variante berechnet – siehe Fehlermeldung unten.';
+  const nA = results.filter(r => r.method === 'abgleich').length, mErr = pool.find(x => x.matchErr);
+  const how = okN ? (wp ? ' · Methode: Wegpunkte' : nA === okN ? ' · alle per Kartenabgleich' : ` · Kartenabgleich bei ${nA} von ${okN}` + (nA === 0 && mErr ? ` (Server: ${mErr.matchErr.slice(0, 80)})` : '')) : '';
+  $('prog').textContent = (stop ? `Abgebrochen – ${okN} Variante(n) fertig.` : okN ? `Fertig: ${okN} Varianten aus ${pool.length} geprüften Lagen.` : 'Keine Variante berechnet – siehe Fehlermeldung unten.') + how;
   running = false; $('go').textContent = 'Strecken berechnen';
   const best = rankList(c).find(x => !x.fail); if (best) select(best, c, true);
 };
@@ -866,7 +922,7 @@ function renderRes(c) {
     ? `<div class="card fail"><svg viewBox="0 0 110 84"></svg><div><div class="t"><b>Variante fehlgeschlagen</b></div><div class="stats">${escapeHtml(r.fail)}</div></div></div>`
     : `<button type="button" class="card" data-i="${results.indexOf(r)}" aria-pressed="${results.indexOf(r) === sel}">${mini(r, c)}<div>
         <div class="t"><b>Ausrichtung ${(r.rot + 540) % 360 - 180}°</b><span class="fid">${r.fid} %</span></div>
-        <div class="stats"><span>${fmt(r.km)} km</span><span>${r.hm == null ? '– hm' : r.hm + ' hm'}</span><span>Ø ${r.avgM} m Abweichung</span><span>${r.method === 'abgleich' ? 'Kartenabgleich' : (r.matchErr ? 'Wegpunkte (Abgleich nicht möglich)' : 'Wegpunkte')}</span>${r.adjusted ? '<span>Größe angepasst</span>' : ''}${r.spurs ? `<span>${r.spurs} Umweg${r.spurs > 1 ? 'e' : ''} entfernt</span>` : ''}</div>
+        <div class="stats"><span>${fmt(r.km)} km</span><span>${r.hm == null ? '– hm' : r.hm + ' hm'}</span><span>Ø ${r.avgM} m Abweichung</span>${r.p90M != null ? `<span title="90 % der Strecke liegen näher an der Figur">90 % unter ${r.p90M} m</span>` : ''}<span${r.matchErr ? ` title="${escapeHtml(r.matchErr)}"` : ''}>${r.method === 'abgleich' ? 'Kartenabgleich' : (r.matchErr ? 'Wegpunkte (Abgleich nicht möglich)' : 'Wegpunkte')}</span>${r.adjusted ? '<span>Größe angepasst</span>' : ''}${r.spurs ? `<span>${r.spurs} Umweg${r.spurs > 1 ? 'e' : ''} entfernt</span>` : ''}</div>
         ${r === firstOk ? '<span class="tag best">Beste Wahl</span>' : ''}${r.tooLong ? '<span class="tag bad">zu lang</span>' : ''}${r.tooHigh ? '<span class="tag bad">zu viele hm</span>' : ''}
       </div></button>`).join('');
   $('res').querySelectorAll('.card[data-i]').forEach(b => b.onclick = () => select(results[+b.dataset.i], c, true));
