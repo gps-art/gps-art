@@ -220,7 +220,7 @@ button,input,select{font:inherit;color:inherit}
         <div class="kv wide"><label for="srv">Routing-Server (Valhalla)</label><input type="url" id="srv"></div>
         <div class="kv"><label for="chunk">Wegpunkte pro Anfrage</label><input type="number" id="chunk" min="2" max="10"></div>
         <div class="kv"><label for="pause">Pause zwischen Anfragen (ms)</label><input type="number" id="pause" min="0" max="5000" step="100"></div>
-        <p class="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer. Version 2026-12-15b</p>
+        <p class="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer. Version 2026-12-15c</p>
       </div>
     </details>
 
@@ -627,23 +627,66 @@ const Core = (() => {
     const pl = place({ shape: cfg.shape, start: cfg.start, shapeKm, rot: v.rot, f: v.f, mode: cfg.mode, dir: v.dir, dist: cfg.approachKm * (v.distF || 0) });
     const wM = waypoints(pl.meters, cfg.shape.smooth), wLL = wM.map(pl.proj.ll);
     const cost = costing(cfg.sport, cfg.km, cfg.hm);
-    let parts = [], shapeRoute = null, method = 'wegpunkte', matchErr = null;
+    let parts = [], shapeRoute = null, method = 'wegpunkte', matchErr = null, traceInfo = null;
+    // Wegpunkte (in Metern) in Abschnitten routen, mit Umkreis/Typ je Punkt; Rückfall auf klassisch je Abschnitt
+    const routeWp = async wMl => {
+      const wl = wMl.map(pl.proj.ll), P = chunks(wl, cfg.chunk), MP = chunks(waypointMeta(wMl), cfg.chunk); let acc = [];
+      for (let i = 0; i < P.length; i++) {
+        let seg; try { seg = await cl.route(P[i], cost, cfg.plainWaypoints ? null : MP[i]); }
+        catch (e) { if (/max locations/i.test(String(e.message || e))) throw e; seg = await cl.route(P[i], cost); }
+        if (acc.length) seg.shift(); acc = acc.concat(seg);
+      }
+      return acc;
+    };
     if (cfg.method !== 'wegpunkte' && (cl.traceFails || 0) < 2) {
       try {
         onStep && onStep(1, 2 + (cfg.mode === 'B' ? 2 : 0));
-        const L = plen(pl.meters), dense = resample(pl.meters, Math.max(40, L / 900)).map(pl.proj.ll);
-        const radius = Math.min(95, Math.max(40, L / 150));
-        let segs;
-        try { segs = await cl.trace(dense, cost, radius); }
-        catch (e) { if (/radius|accuracy|limit|exceed/i.test(String(e.message || e))) segs = await cl.trace(dense, cost, 50); else throw e; }
-        const first = pl.ll[0], last = pl.ll[pl.ll.length - 1], gapM = (a, b) => plenLL([a, b]);
+        const L = plen(pl.meters), denseM = resample(pl.meters, Math.max(40, L / 900)), dense = denseM.map(pl.proj.ll);
+        let radius = Math.min(95, Math.max(40, L / 150));
+        const tol = Math.max(70, radius * 1.3), n = dense.length;
+        // Welche Formpunkte deckt ein Ergebnis ab? (Abstand <= tol)
+        const traceSafe = async pts => {
+          try { return await cl.trace(pts, cost, radius); }
+          catch (e) { if (/radius|accuracy|limit|exceed/i.test(String(e.message || e))) { radius = 50; return await cl.trace(pts, cost, radius); } throw e; }
+        };
+        // Abgleich in Etappen: bricht der Server nach einem Stück ab, hinter der Lücke neu ansetzen
+        const pieces = []; const covered = new Array(n).fill(false); let from = 0, tries = 0;
+        while (from < n - 2 && tries < 10) {
+          tries++;
+          let segs;
+          try { segs = await traceSafe(dense.slice(from)); }
+          catch (e) { if (!pieces.length && from === 0) throw e; from += 10; continue; }
+          // Fortschritt entlang der Figur in Reihenfolge messen (wichtig bei Hin-und-zurück-Strichen, z. B. Text)
+          const flat = []; segs.forEach((s, si) => s.forEach((p, pi) => flat.push([si, pi, pl.proj.xy(p)])));
+          let cur = from, lastCov = -1, cutK = -1;
+          for (let k = 0; k < flat.length; k++) {
+            const q = flat[k][2]; let best = -1, bc = Infinity;
+            for (let i = cur; i < Math.min(n, cur + 60); i++) { const dd = hyp(q, denseM[i]); if (dd <= tol) { const cost = dd + 2 * (i - cur); if (cost < bc) { bc = cost; best = i; } } }
+            if (best >= 0) { cur = best; if (best >= lastCov) { lastCov = best; cutK = k; } }
+          }
+          if (lastCov < 0 || lastCov < from + 1) { from += 10; continue; }   // hier nichts abgleichbar -> weiter hinten probieren
+          for (let i = from; i <= lastCov; i++) covered[i] = true;
+          if (lastCov >= n - 3) { pieces.push(segs); from = n; break; }
+          // Etappe am erreichten Punkt kürzen (keine Überschneidung mit der nächsten)
+          { const [bsi, bpi] = flat[cutK]; pieces.push(segs.slice(0, bsi).concat([segs[bsi].slice(0, bpi + 1)]).filter(s => s.length > 1)); }
+          from = lastCov + 2;                              // nach der Lücke neu ansetzen
+        }
+        const share = covered.filter(Boolean).length / n;
+        if (!pieces.length || share < 0.4) throw new Error(`Abgleich unvollständig (${Math.round(share * 100)} % der Figur)`);
+        // Rest der Figur, den der Abgleich nicht erreicht hat, mit Wegpunkten entlang der Figur ergänzen
+        let tail = 0;
+        if (from < n - 2) { const tw = waypoints(denseM.slice(Math.max(0, from - 1)), cfg.shape.smooth); if (tw.length > 1) { pieces.push([await routeWp(tw)]); tail = Math.round(100 * (n - from) / n); } }
+        // Zusammensetzen: Start -> Stücke (Lücken per Routing überbrücken) -> Ende
+        const first = pl.ll[0], lastLL = pl.ll[pl.ll.length - 1], gapM = (x, y) => plenLL([x, y]);
+        const segsAll = pieces.flat();
         let out = [];
-        if (gapM(first, segs[0][0]) > 40) out = await cl.route([first, segs[0][0]], cost);
-        for (const s of segs) {
+        if (gapM(first, segsAll[0][0]) > 40) out = await cl.route([first, segsAll[0][0]], cost);
+        for (const s of segsAll) {
           if (out.length && gapM(out[out.length - 1], s[0]) > 30) { const con = await cl.route([out[out.length - 1], s[0]], cost); out = out.concat(con.slice(1)); }
           out = out.concat(out.length ? s.slice(1) : s);
         }
-        if (gapM(out[out.length - 1], last) > 40) { const con = await cl.route([out[out.length - 1], last], cost); out = out.concat(con.slice(1)); }
+        if (gapM(out[out.length - 1], lastLL) > 40) { const con = await cl.route([out[out.length - 1], lastLL], cost); out = out.concat(con.slice(1)); }
+        traceInfo = { pieces: pieces.length, share: Math.round(share * 100), tail };
         shapeRoute = out; method = 'abgleich'; cl.traceFails = 0;
       } catch (e) { matchErr = String(e.message || e); shapeRoute = null; cl.traceFails = (cl.traceFails || 0) + 1; }
     }
@@ -680,7 +723,7 @@ const Core = (() => {
     const fid = fidelity(shapeRoute.map(pl.proj.xy), pl.meters);
     let hm = null;
     if (!cfg.noHeights) { try { onStep && onStep('hm'); hm = gain(await cl.heights(full)); } catch (e) { hm = null; } }
-    return { method, matchErr, p90M: fid.p90M, spurs, v, rot: v.rot, route: full, shapeLL: pl.ll, km, hm, fid: fid.score, avgM: fid.avgM, shapeKm: plen(pl.meters) / 1000, routeShapeKm: plenLL(shapeRoute) / 1000 };
+    return { method, matchErr, traceInfo, p90M: fid.p90M, spurs, v, rot: v.rot, route: full, shapeLL: pl.ll, km, hm, fid: fid.score, avgM: fid.avgM, shapeKm: plen(pl.meters) / 1000, routeShapeKm: plenLL(shapeRoute) / 1000 };
   }
 
   async function addHeights(cl, r) { try { r.hm = gain(await cl.heights(r.route)); } catch (e) { r.hm = null; } return r; }
@@ -979,7 +1022,10 @@ $('go').onclick = async () => {
     try {
       const dUsed = d;
       const r = await Core.runVariant(cl, sc, vs[i], dUsed, () => { bar(0.7 * i / vs.length); say(`Suche Ausrichtung ${i + 1} von ${vs.length}` + (best ? ` · beste bisher ${best} %` : '')); });
-      r.dUsed = dUsed; learn(r); pool.push(r); ghost(r);
+      r.dUsed = dUsed;
+      // Plausibilität: viel zu kurze Routen sind ein Zeichen für einen lückenhaften Abgleich -> verwerfen
+      if (r.km < lim * 0.4) throw new Error(`Route viel zu kurz (${fmt(r.km)} km) – verworfen`);
+      learn(r); pool.push(r); ghost(r);
     } catch (err) { pool.push({ fail: String(err.message || err), v: vs[i] }); }
     if (!wp && (cl.traceFails || 0) >= 2 && vs.length > Math.min(12, S.n + 4)) vs.length = Math.max(i + 1, Math.min(12, S.n + 4));
   }
@@ -993,7 +1039,7 @@ $('go').onclick = async () => {
       if (stop) break; k++;
       try {
         const r = await Core.runVariant(cl, sc, { ...s.v, rot: s.v.rot + dr }, s.dUsed, () => { bar(0.7 + 0.1 * k / 4); say(`Feinsuche ${k} von ${seeds.length * 2}`); });
-        r.dUsed = s.dUsed; learn(r); pool.push(r); ghost(r);
+        r.dUsed = s.dUsed; if (r.km >= lim * 0.4) { learn(r); pool.push(r); ghost(r); }
       } catch (e) { /* ignorieren */ }
     }
   }
@@ -1006,7 +1052,7 @@ $('go').onclick = async () => {
     if (r.km > lim * 1.03 || r.km < lim * 0.72) {
       const f = Math.min(1.6, Math.max(0.45, aim / r.km)), v2 = { ...r.v, sc: r.v.sc * f };
       try {
-        const r2 = await Core.runVariant(cl, sc, v2, r.dUsed, step); learn(r2);
+        const r2 = await Core.runVariant(cl, sc, v2, r.dUsed, step); if (r2.km < lim * 0.4) throw new Error('zu kurz'); learn(r2);
         const fits = x => x.km <= lim * 1.05;
         if ((fits(r2) && !fits(r)) || (fits(r2) === fits(r) && Math.abs(r2.km - aim) < Math.abs(r.km - aim))) { r2.adjusted = true; r = r2; }
       } catch (e) { /* erste Version behalten */ }
@@ -1048,7 +1094,7 @@ function renderRes(c) {
         <div><div class="t">Route ${++n}${r === firstOk ? '<span class="tag best">Beste Wahl</span>' : ''}${r.tooLong ? '<span class="tag bad">zu lang</span>' : ''}${r.tooHigh ? '<span class="tag bad">zu viele hm</span>' : ''}</div>
           <div class="s num">${fmt(r.km)} km · ${r.hm == null ? '– hm' : r.hm + ' hm'}</div></div>
         <div class="ring" style="--p:${r.fid}" title="Formtreue"><b class="num">${r.fid}%</b></div>
-        <div class="more2"><div class="facts"><span>Formtreue ${r.fid} %</span><span>Ø ${r.avgM} m neben der Figur</span>${r.p90M != null ? `<span>90 % unter ${r.p90M} m</span>` : ''}<span>Ausrichtung ${(r.rot + 540) % 360 - 180}°</span><span${r.matchErr ? ` title="${escapeHtml(r.matchErr)}"` : ''}>${r.method === 'abgleich' ? 'Kartenabgleich' : (r.matchErr ? 'Wegpunkte (Abgleich nicht möglich)' : 'Wegpunkte')}</span>${r.adjusted ? '<span>Größe angepasst</span>' : ''}${r.spurs ? `<span>${r.spurs} Umweg${r.spurs > 1 ? 'e' : ''} entfernt</span>` : ''}</div>
+        <div class="more2"><div class="facts"><span>Formtreue ${r.fid} %</span><span>Ø ${r.avgM} m neben der Figur</span>${r.p90M != null ? `<span>90 % unter ${r.p90M} m</span>` : ''}<span>Ausrichtung ${(r.rot + 540) % 360 - 180}°</span><span${r.matchErr ? ` title="${escapeHtml(r.matchErr)}"` : ''}>${r.method === 'abgleich' ? 'Kartenabgleich' + (r.traceInfo && r.traceInfo.pieces > 1 ? ` in ${r.traceInfo.pieces} Etappen` : '') + (r.traceInfo && r.traceInfo.tail ? `, Rest ${r.traceInfo.tail} % per Wegpunkte` : '') : (r.matchErr ? 'Wegpunkte (' + escapeHtml(r.matchErr.slice(0, 60)) + ')' : 'Wegpunkte')}</span>${r.adjusted ? '<span>Größe angepasst</span>' : ''}${r.spurs ? `<span>${r.spurs} Umweg${r.spurs > 1 ? 'e' : ''} entfernt</span>` : ''}</div>
           <button type="button" class="gpx" data-gpx="${results.indexOf(r)}">${DL}GPX herunterladen</button></div>
       </div>`).join('');
   $('res').querySelectorAll('.card[data-i]').forEach(b => {
