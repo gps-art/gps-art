@@ -2,175 +2,272 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12343b">
 <title>GPS-Art Planer</title>
 <script>
-window.__errs=[];window.addEventListener('error',function(e){if(e.target&&e.target.tagName==='IMG')return;var m=(e.message||(e.target&&(e.target.src||e.target.href))||'Fehler');window.__errs.push(m);var b=document.getElementById('errbar');if(b){b.hidden=false;b.textContent='Fehler: '+window.__errs.slice(-3).join(' | ');}},true);
+window.__errs=[];window.addEventListener('error',function(e){if(e.target&&(e.target.tagName==='IMG'||e.target.tagName==='LINK'))return;var m=(e.message||(e.target&&(e.target.src||e.target.href))||'Fehler');window.__errs.push(m);var b=document.getElementById('errbar');if(b){b.hidden=false;b.textContent='Fehler: '+window.__errs.slice(-3).join(' | ');}},true);
 </script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
 <style>
-/* VOICE: sachlich-sportlich, wie ein Tourenplaner im Outdoor-Laden
-   IDEA: Kartenwerkstatt – links das Werkzeugbrett, rechts die Karte als Zeichenfläche
-   PICTURE: die Karte selbst mit gestrichelter Figur und orangener Route
-   COLOUR: weiß + Tinte, Signalorange als Linie/Akzent, tiefes Petrol als Ruhefarbe
-   TYPE/LAYOUT: Barlow Condensed für Titel und Zahlen, Barlow für Text; Seitenleiste 400px, Karte füllt den Rest */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121619);--panel:light-dark(#f4f5f3,#1a1f23);--ink:light-dark(#15191d,#e9ecee);--mute:light-dark(#5d666e,#9aa4ab);--line:light-dark(#dde1e3,#2c343a);--acc:#ff6a2b;--deep:light-dark(#12343b,#7fc3cc);--ok:light-dark(#1d7a4c,#5fd39a);--warn:light-dark(#b3261e,#ff8a80)}
+/* VOICE: ruhige, moderne Karten-App – die Karte ist die Bühne, Bedienung schwebt darüber
+   IDEA: wie eine Navigations-App: Suche oben, Werkzeugkarte am Rand (Handy: Blatt von unten)
+   PICTURE: Vollbild-Karte, gestrichelte Wunschfigur, orange Route, getestete Lagen erscheinen live
+   COLOUR: Petrol als Marke, Signalorange nur für Route und Hauptknopf, helle Glasflächen
+   TYPE/LAYOUT: Manrope, große Zahlen tabellarisch; Desktop: Panel 400 px links, Handy: Bottom-Sheet */
+:root{color-scheme:light dark;
+  --ink:light-dark(#14181b,#eef2f3);--mute:light-dark(#5f6b72,#9aa7ad);--line:light-dark(#e3e7e8,#2a3439);
+  --surf:light-dark(rgba(255,255,255,.94),rgba(21,27,31,.94));--soft:light-dark(#f2f4f4,#1f282d);--chipbg:light-dark(#ffffff,#1a2226);
+  --brand:light-dark(#12343b,#7fc3cc);--brandInk:light-dark(#ffffff,#0d1a1d);--acc:#ff6a2b;--accSoft:light-dark(#fff1ea,#3a2318);
+  --warn:light-dark(#b3261e,#ff8a80);--ok:light-dark(#1d7a4c,#5fd39a);
+  --shadow:0 10px 40px rgba(10,25,30,.18),0 2px 8px rgba(10,25,30,.08);--r:18px}
 *{box-sizing:border-box;min-width:0}
-html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;display:grid;grid-template-columns:400px minmax(0,1fr);height:100vh;overflow:hidden}
-h1,h2,.num{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700}
+html,body{height:100%;margin:0}
+body{font:15px/1.5 Manrope,system-ui,sans-serif;color:var(--ink);background:#dfe5e6;overflow:hidden;-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-@media(max-width:820px){body{display:block;height:auto;overflow:auto}#map{height:56vh!important;position:sticky;top:0;z-index:1}}
+#map{position:fixed;inset:0;z-index:0}
 </style>
 </head>
 <body>
+<div id="map"></div>
+
 <style>
-aside{overflow-y:auto;border-right:1px solid var(--line);background:var(--bg);order:0}
-.hd{padding:20px 22px 14px;border-bottom:1px solid var(--line)}
-.hd h1{margin:0;font-size:34px;line-height:1.05;letter-spacing:.2px}
-.hd h1 b{color:var(--acc)}
-.hd p{margin:6px 0 0;color:var(--mute);font-size:15px}
-.sec{padding:16px 22px;border-bottom:1px solid var(--line)}
-.sec h2{margin:0 0 10px;font-size:20px;display:flex;gap:10px;align-items:baseline}
-.sec h2 span{font:500 14px Barlow,sans-serif;color:var(--mute)}
-.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-input[type=text],input[type=number],input[type=url],select{min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 12px;font-size:16px}
-input[type=text]{flex:1}
-.btn{min-height:44px;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 14px;cursor:pointer;font-weight:600}
-.btn:hover{border-color:var(--mute)}
-.go{width:100%;background:var(--acc);border-color:var(--acc);color:#1a0d05;font-size:18px;min-height:52px}
-.go:disabled{opacity:.55;cursor:progress}
-.hint{color:var(--mute);font-size:14px;margin:8px 0 0}
-#hits{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}
-#hits button{width:100%;text-align:left;min-height:44px;border:0;background:var(--panel);border-radius:8px;padding:8px 12px;cursor:pointer;font-size:15px}
-.chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.chip{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer;font-weight:600;font-size:15px}
-.chip svg{width:46px;height:34px}
-.chip svg path{fill:none;stroke:var(--deep);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
-.chip[aria-pressed=true]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,var(--bg))}
-.chip[aria-pressed=true] svg path{stroke:var(--acc)}
-.seg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.seg button{min-height:44px;border:0;background:var(--bg);cursor:pointer;font-weight:600;font-size:14px;border-left:1px solid var(--line)}
-.seg button:first-child{border-left:0}
-.seg button[aria-pressed=true]{background:var(--deep);color:var(--bg)}
-.lim{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:6px 10px;align-items:center}
-.lim label{font-weight:600}
-.lim input[type=range]{grid-column:1/-1;accent-color:var(--acc);height:28px}
-.lim input[type=number]{width:92px;text-align:right}
-.opt{display:flex;gap:10px;align-items:flex-start;padding:6px 0;cursor:pointer}
-.opt input{width:20px;height:20px;margin-top:2px;accent-color:var(--acc)}
-#textrow{margin-top:10px}
-#prog{margin-top:10px;font-size:15px;color:var(--mute);min-height:22px}
-.bar{height:6px;background:var(--panel);border-radius:3px;overflow:hidden;margin-top:6px}
-.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+/* ---------- Suche (schwebend) ---------- */
+.top{position:fixed;z-index:20;left:16px;top:16px;width:388px}
+.search{display:flex;align-items:center;gap:4px;height:52px;padding:0 6px 0 16px;border-radius:26px;background:var(--surf);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow);border:1px solid var(--line)}
+.search svg{flex:none;width:20px;height:20px;stroke:var(--mute);fill:none;stroke-width:2;stroke-linecap:round}
+.search input{flex:1;border:0;background:transparent;height:48px;padding:0 6px;font-size:16px;outline:none}
+.ibtn{display:grid;place-items:center;width:44px;height:44px;border-radius:22px;border:0;background:transparent;cursor:pointer;flex:none}
+.ibtn:hover{background:var(--soft)}
+.ibtn svg{stroke:var(--brand)}
+#hits{list-style:none;margin:8px 0 0;padding:6px;border-radius:16px;background:var(--surf);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow);display:grid;gap:2px}
+#hits:empty{display:none}
+#hits button{width:100%;text-align:left;min-height:44px;border:0;background:transparent;border-radius:10px;padding:8px 12px;cursor:pointer;font-size:14px}
+#hits button:hover{background:var(--soft)}
+#hits .hint{padding:8px 12px;color:var(--mute);font-size:14px}
+@media(max-width:760px){.top{left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));width:auto}}
 </style>
-<aside>
-  <div class="hd">
-    <h1>GPS-Art <b>Planer</b></h1>
-    <p>Figur wählen, Startpunkt setzen – die App legt sie auf echte Wege und bewertet mehrere Varianten.</p>
+<div class="top">
+  <form class="search" id="searchForm" role="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input type="search" id="q" placeholder="Startpunkt suchen" aria-label="Startpunkt suchen" autocomplete="off" enterkeyhint="search">
+    <button class="ibtn" type="button" id="locBtn" aria-label="Mein Standort" title="Mein Standort"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  </form>
+  <ul id="hits"></ul>
+</div>
+
+<style>
+/* ---------- Status während der Suche ---------- */
+#status{position:fixed;z-index:15;left:calc(50% + 202px);top:16px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 16px 10px 12px;border-radius:24px;background:var(--surf);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow);font-weight:600;font-size:14px;max-width:min(520px,calc(100vw - 460px))}
+#status i{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--acc);animation:spin 1s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+.legend{position:fixed;z-index:5;right:14px;bottom:28px;display:flex;gap:14px;padding:8px 14px;border-radius:14px;background:var(--surf);box-shadow:var(--shadow);font-size:13px;font-weight:600;color:var(--mute)}
+.legend span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+.legend b{display:inline-block;width:22px;height:0;border-top:3px solid var(--acc)}
+.legend b.d{border-top:2.5px dashed var(--brand)}
+@media(max-width:760px){#status{left:50%;top:calc(72px + env(safe-area-inset-top));max-width:calc(100vw - 24px)}.legend{display:none}}
+</style>
+<div id="status" hidden role="status"><i></i><span id="statusTxt"></span></div>
+<div class="legend" aria-hidden="true"><span><b class="d"></b>Wunschfigur</span><span><b></b>Route</span></div>
+
+<style>
+/* ---------- Panel (Desktop: links schwebend, Handy: Bottom-Sheet) ---------- */
+#panel{position:fixed;z-index:10;left:16px;top:80px;bottom:16px;width:388px;display:flex;flex-direction:column;border-radius:24px;background:var(--surf);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:var(--shadow);border:1px solid var(--line);overflow:hidden}
+#scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px 20px 8px}
+.grab{display:none}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:4px 0 14px}
+.brand h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.3px}
+.brand h1 b{color:var(--acc)}
+.startchip{display:flex;align-items:center;gap:6px;max-width:60%;border:0;background:var(--soft);border-radius:14px;padding:6px 10px;font-size:13px;font-weight:600;cursor:pointer;color:var(--mute)}
+.startchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.startchip svg{flex:none;width:14px;height:14px;fill:var(--acc)}
+.blk{padding:14px 0;border-top:1px solid var(--line)}
+.blk:first-of-type{border-top:0}
+.lbl{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0 0 10px;font-size:13px;font-weight:700;text-transform:none;color:var(--mute)}
+.lbl .val{font-size:15px;color:var(--ink)}
+@media(max-width:760px){
+  #panel{left:0;right:0;top:auto;bottom:0;width:auto;height:var(--sheetH,52vh);border-radius:24px 24px 0 0;border-bottom:0;transition:height .28s cubic-bezier(.2,.8,.2,1)}
+  #panel.drag{transition:none}
+  #scroll{padding:0 16px 8px}
+  .grab{display:grid;place-items:center;height:28px;border:0;background:transparent;width:100%;cursor:grab;flex:none;touch-action:none}
+  .grab::before{content:"";width:44px;height:5px;border-radius:3px;background:var(--line)}
+  .leaflet-control-zoom{display:none}
+  .leaflet-top.leaflet-right{top:calc(66px + env(safe-area-inset-top))}
+}
+</style>
+<aside id="panel" aria-label="Einstellungen">
+  <button class="grab" id="grab" type="button" aria-label="Bereich vergrößern oder verkleinern"></button>
+  <div id="scroll">
+    <div class="brand">
+      <h1>GPS-Art <b>Planer</b></h1>
+      <button class="startchip" type="button" id="startChip" title="Startpunkt ändern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span id="startTxt"></span></button>
+    </div>
+
+    <style>
+    .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+    .chip{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 4px 8px;min-height:44px;border:1.5px solid var(--line);border-radius:14px;background:var(--chipbg);cursor:pointer;font-weight:700;font-size:13px;transition:border-color .15s,background .15s,transform .1s}
+    .chip:active{transform:scale(.97)}
+    .chip svg{width:44px;height:32px}
+    .chip svg path{fill:none;stroke:var(--brand);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+    .chip[aria-pressed=true]{border-color:var(--acc);background:var(--accSoft)}
+    .chip[aria-pressed=true] svg path{stroke:var(--acc)}
+    .sub{margin-top:12px;padding:12px;border-radius:14px;background:var(--soft)}
+    .field{width:100%;min-height:44px;border:1px solid var(--line);background:var(--chipbg);border-radius:12px;padding:8px 12px;font-size:16px}
+    .opt{display:flex;gap:10px;align-items:flex-start;padding:6px 0;cursor:pointer;font-size:14px}
+    .opt input{width:20px;height:20px;margin-top:1px;accent-color:var(--acc);flex:none}
+    .hint{color:var(--mute);font-size:13px;margin:8px 0 0}
+    #drop{display:grid;place-items:center;text-align:center;gap:2px;min-height:86px;padding:12px;border:2px dashed var(--line);border-radius:12px;cursor:pointer;color:var(--mute);font-size:13px;background:var(--chipbg)}
+    #drop.over{border-color:var(--acc);background:var(--accSoft);color:var(--ink)}
+    #drop b{color:var(--ink);font-size:14px}
+    .emo{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+    .emo button{min-width:40px;min-height:40px;font-size:20px;border:1px solid var(--line);background:var(--chipbg);border-radius:10px;cursor:pointer}
+    .row{display:flex;gap:8px;align-items:center}
+    .btn{min-height:44px;border:1px solid var(--line);background:var(--chipbg);border-radius:12px;padding:8px 14px;cursor:pointer;font-weight:700;white-space:nowrap}
+    #cprev{display:block;width:100%;aspect-ratio:4/3;margin-top:10px;background:var(--chipbg);border-radius:12px}
+    .slim{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;margin-top:8px;font-size:13px;font-weight:600}
+    .slim input[type=range]{grid-column:1/-1}
+    </style>
+    <section class="blk">
+      <p class="lbl">Figur</p>
+      <div class="chips" id="chips"></div>
+      <div class="sub" id="textrow" hidden>
+        <input type="text" class="field" id="txt" maxlength="12" placeholder="Text, z. B. HI oder 2027" aria-label="Text für die Strecke">
+        <label class="opt"><input type="checkbox" id="loop" checked><span>Als Runde: unten als Strich zurück zum Start</span></label>
+        <p class="hint" style="margin:0">2–5 Zeichen wirken am besten. Auch ♥ geht.</p>
+      </div>
+      <div class="sub" id="customRow" hidden>
+        <label id="drop" for="cfile" tabindex="0"><b>Bild hierher ziehen</b><span>oder tippen · Einfügen mit Strg+V</span></label>
+        <input type="file" id="cfile" accept="image/*" hidden>
+        <div class="row" style="margin-top:10px"><input type="text" class="field" id="cemo" maxlength="8" placeholder="oder Emoji, z. B. 🦖" aria-label="Emoji oder Zeichen"><button class="btn" type="button" id="cemoGo">OK</button></div>
+        <div class="emo" id="emoList"></div>
+        <canvas id="cprev" width="340" height="255" aria-label="Erkannter Umriss"></canvas>
+        <p class="hint" id="cinfo">Gefahren wird der äußere Umriss der größten Fläche.</p>
+        <div class="slim">
+          <label for="cthr">Schwelle hell/dunkel</label><span></span>
+          <input type="range" id="cthr" min="10" max="245" step="1" aria-label="Schwelle hell/dunkel">
+          <label for="cdet">Detailgrad</label><span id="cdetV" class="num"></span>
+          <input type="range" id="cdet" min="16" max="120" step="2" aria-label="Detailgrad">
+        </div>
+        <label class="opt"><input type="checkbox" id="cinv"><span>Invertieren (helle Figur auf dunklem Grund)</span></label>
+      </div>
+    </section>
+
+    <style>
+    .seg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+    .seg button{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:58px;padding:8px 2px 6px;border:1.5px solid var(--line);border-radius:14px;background:var(--chipbg);cursor:pointer;font-weight:700;font-size:12px}
+    .seg svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    .seg button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--brandInk)}
+    </style>
+    <section class="blk">
+      <p class="lbl">Sportart</p>
+      <div class="seg" id="sports"></div>
+    </section>
+
+    <style>
+    .big{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+    .big .lbl{margin:0}
+    .bignum{display:flex;align-items:baseline;gap:4px}
+    .bignum input{width:3.2ch;border:0;background:transparent;font-size:34px;font-weight:800;text-align:right;letter-spacing:-.5px;padding:0;-moz-appearance:textfield}
+    .bignum input::-webkit-inner-spin-button{display:none}
+    .bignum span{font-size:16px;font-weight:700;color:var(--mute)}
+    input[type=range]{width:100%;accent-color:var(--acc);height:30px;margin:2px 0}
+    .minor{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 10px;margin-top:6px;font-size:13px;font-weight:700;color:var(--mute)}
+    .minor input[type=number]{width:72px;min-height:36px;border:1px solid var(--line);border-radius:10px;background:var(--chipbg);text-align:right;padding:4px 8px;font-size:15px;font-weight:700;color:var(--ink)}
+    .minor input[type=range]{grid-column:1/-1}
+    #sizeHint{margin-top:4px}
+    </style>
+    <section class="blk">
+      <div class="big"><label class="lbl" for="kmN">Maximale Länge</label><span class="bignum"><input type="number" id="kmN" min="3" max="300" step="1" class="num"><span>km</span></span></div>
+      <input type="range" id="kmR" min="3" max="200" step="1" aria-label="Maximale Länge">
+      <div class="minor"><label for="hmN">Max. Höhenmeter</label><input type="number" id="hmN" min="0" max="5000" step="10" class="num">
+        <input type="range" id="hmR" min="0" max="3000" step="10" aria-label="Max. Höhenmeter"></div>
+      <p class="hint" id="sizeHint"></p>
+    </section>
+
+    <style>
+    details.more{border-top:1px solid var(--line);padding:4px 0}
+    details.more summary{list-style:none;display:flex;align-items:center;justify-content:space-between;min-height:48px;cursor:pointer;font-weight:700;font-size:14px}
+    details.more summary::-webkit-details-marker{display:none}
+    details.more summary::after{content:"";width:9px;height:9px;border-right:2px solid var(--mute);border-bottom:2px solid var(--mute);transform:rotate(45deg);margin:-4px 6px 0 0;transition:transform .2s}
+    details.more[open] summary::after{transform:rotate(-135deg);margin-top:4px}
+    .grp{padding:4px 0 12px}
+    .grp h3{margin:10px 0 4px;font-size:12px;font-weight:800;color:var(--mute);letter-spacing:.2px}
+    .kv{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 0;font-size:14px}
+    .kv select,.kv input{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--chipbg);padding:4px 10px;font-size:15px}
+    .kv input[type=number]{width:96px;text-align:right}
+    .kv.wide{grid-template-columns:1fr}
+    .kv.wide input{width:100%}
+    .fine{color:var(--mute);font-size:12px;margin:6px 0 0}
+    </style>
+    <details class="more" id="more">
+      <summary>Weitere Optionen</summary>
+      <div class="grp">
+        <h3>Lage der Figur</h3>
+        <label class="opt"><input type="radio" name="mode" value="A" checked><span><b>Start liegt auf der Figur</b> – sauberste Zeichnung, Start = Ziel</span></label>
+        <label class="opt"><input type="radio" name="mode" value="B"><span><b>Mit Anfahrt</b> bis <input type="number" id="appr" min="0.5" max="30" step="0.5" style="width:70px;min-height:34px;border:1px solid var(--line);border-radius:8px;padding:2px 6px;background:var(--chipbg)"> km – Figur darf versetzt liegen</span></label>
+        <h3>Berechnung</h3>
+        <div class="kv"><label for="method">Methode</label><select id="method"><option value="abgleich">Kartenabgleich (glatter)</option><option value="wegpunkte">Wegpunkte (klassisch)</option></select></div>
+        <label class="opt"><input type="checkbox" id="spurs"><span>Sackgassen &amp; Schlenker entfernen, die nichts zur Figur beitragen</span></label>
+        <div class="kv"><label for="nVar">Angezeigte Routen</label><select id="nVar"><option>3</option><option>4</option><option selected>6</option><option>8</option></select></div>
+        <div class="kv"><label for="rotFix">Feste Ausrichtung (Grad, leer = automatisch)</label><input type="number" id="rotFix" min="-180" max="180" step="5" placeholder="auto"></div>
+        <h3>Technik</h3>
+        <div class="kv wide"><label for="srv">Routing-Server (Valhalla)</label><input type="url" id="srv"></div>
+        <div class="kv"><label for="chunk">Wegpunkte pro Anfrage</label><input type="number" id="chunk" min="2" max="10"></div>
+        <div class="kv"><label for="pause">Pause zwischen Anfragen (ms)</label><input type="number" id="pause" min="0" max="5000" step="100"></div>
+        <p class="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer. Version 2026-12-15b</p>
+      </div>
+    </details>
+
+    <style>
+    #resSec h2{margin:6px 0 8px;font-size:17px;font-weight:800;display:flex;justify-content:space-between;align-items:baseline}
+    #resSec h2 span{font-size:12px;font-weight:700;color:var(--mute)}
+    .card{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:4px 12px;align-items:center;width:100%;text-align:left;padding:10px 12px 10px 10px;margin-top:8px;border:1.5px solid var(--line);border-radius:16px;background:var(--chipbg);cursor:pointer;transition:border-color .15s,box-shadow .15s}
+    .card:hover{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+    .card[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
+    .card svg.mini{width:64px;height:50px;border-radius:10px;background:var(--soft)}
+    .card .t{font-weight:800;font-size:15px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+    .card .s{font-size:13px;color:var(--mute);font-weight:600}
+    .ring{--p:0;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--acc) calc(var(--p)*1%),var(--line) 0)}
+    .ring b{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--chipbg);font-size:14px;font-weight:800}
+    .tag{font-size:11px;font-weight:800;padding:2px 8px;border-radius:99px;white-space:nowrap}
+    .tag.best{background:var(--acc);color:#1a0d05}.tag.bad{background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn)}
+    .more2{grid-column:1/-1;display:none;margin-top:6px;padding-top:8px;border-top:1px solid var(--line)}
+    .card[aria-pressed=true] .more2{display:block}
+    .facts{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute);font-weight:600}
+    .gpx{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;margin-top:10px;border:0;border-radius:12px;background:var(--brand);color:var(--brandInk);font-weight:800;font-size:15px;cursor:pointer}
+    .gpx svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+    .card.fail{grid-template-columns:1fr;cursor:default}
+    </style>
+    <section class="blk" id="resSec" hidden>
+      <h2>Deine Routen <span>beste zuerst</span></h2>
+      <div id="res"></div>
+      <p class="hint">Import: Strava (Web: Routen → GPX importieren), Komoot oder Garmin Connect.</p>
+    </section>
   </div>
 
-  <section class="sec">
-    <h2>1 · Startpunkt <span id="startTxt"></span></h2>
-    <form class="row" id="searchForm"><input type="text" id="q" placeholder="Ort oder Adresse, z. B. Bärensee Stuttgart" aria-label="Ort suchen"><button class="btn" type="submit">Suchen</button></form>
-    <ul id="hits"></ul>
-    <div class="row" style="margin-top:8px"><button class="btn" id="locBtn" type="button">Mein Standort</button><span class="hint" style="margin:0">oder auf die Karte tippen</span></div>
-  </section>
-
-  <section class="sec">
-    <h2>2 · Figur</h2>
-    <div class="chips" id="chips"></div>
-    <p class="hint" style="margin-top:10px">Die Ausrichtung sucht die App automatisch: Sie probiert viele Drehungen und Richtungen ab deinem Start und nimmt die, die am besten auf die Wege passen.</p>
-    <div id="textrow" hidden>
-      <input type="text" id="txt" maxlength="12" placeholder="Text, z. B. HI oder 2027" aria-label="Text für die Strecke" style="width:100%">
-      <label class="opt"><input type="checkbox" id="loop" checked><span>Als Runde: unten als Unterstrich zurück zum Start</span></label>
-      <p class="hint">Buchstaben werden durchgehend gefahren, Verbindungen liegen auf der Grundlinie. 2–5 Zeichen wirken am besten. Auch ♥ geht.</p>
-    </div>
-    <div id="customRow" hidden>
-      <style>
-      #drop{display:grid;place-items:center;text-align:center;gap:4px;min-height:96px;margin-top:12px;padding:14px;border:2px dashed var(--line);border-radius:12px;cursor:pointer;color:var(--mute);font-size:15px}
-      #drop.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,var(--bg));color:var(--ink)}
-      #drop b{color:var(--ink)}
-      .emo{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-      .emo button{min-width:44px;min-height:44px;font-size:22px;border:1px solid var(--line);background:var(--bg);border-radius:8px;cursor:pointer}
-      #cprev{display:block;width:100%;max-width:340px;aspect-ratio:4/3;margin-top:10px;background:var(--panel);border-radius:10px}
-      </style>
-      <label id="drop" for="cfile" tabindex="0"><b>Bild hierher ziehen</b><span>oder tippen zum Auswählen · Einfügen mit Strg+V</span></label>
-      <input type="file" id="cfile" accept="image/*" hidden>
-      <div class="row" style="margin-top:10px"><input type="text" id="cemo" maxlength="8" placeholder="Emoji oder Zeichen, z. B. 🦖" aria-label="Emoji oder Zeichen"><button class="btn" type="button" id="cemoGo">Übernehmen</button></div>
-      <div class="emo" id="emoList"></div>
-      <canvas id="cprev" width="340" height="255" aria-label="Erkannter Umriss"></canvas>
-      <p class="hint" id="cinfo">Noch keine eigene Figur. Es wird immer der äußere Umriss der größten Fläche gefahren.</p>
-      <div class="lim" id="cctl">
-        <label for="cthr">Schwelle hell/dunkel</label><span></span>
-        <input type="range" id="cthr" min="10" max="245" step="1" aria-label="Schwelle hell/dunkel">
-        <label for="cdet">Detailgrad (Punkte)</label><span id="cdetV" class="num" style="text-align:right"></span>
-        <input type="range" id="cdet" min="16" max="120" step="2" aria-label="Detailgrad">
-      </div>
-      <label class="opt"><input type="checkbox" id="cinv"><span>Invertieren (helle Figur auf dunklem Grund)</span></label>
-    </div>
-  </section>
-
-  <section class="sec">
-    <h2>3 · Sportart</h2>
-    <div class="seg" id="sports"></div>
-  </section>
-
-  <section class="sec">
-    <h2>4 · Limits</h2>
-    <div class="lim">
-      <label for="kmN">Max. Distanz (km)</label><input type="number" id="kmN" min="3" max="300" step="1">
-      <input type="range" id="kmR" min="3" max="200" step="1" aria-label="Max. Distanz">
-      <label for="hmN">Max. Höhenmeter</label><input type="number" id="hmN" min="0" max="5000" step="10">
-      <input type="range" id="hmR" min="0" max="3000" step="10" aria-label="Max. Höhenmeter">
-    </div>
-    <p class="hint" id="sizeHint"></p>
-  </section>
-
-  <section class="sec">
-    <h2>5 · Lage der Figur</h2>
-    <label class="opt"><input type="radio" name="mode" value="A" checked><span><b>Start liegt auf der Figur</b><br><span class="hint" style="margin:0">Sauberste Zeichnung, Start = Ziel</span></span></label>
-    <label class="opt"><input type="radio" name="mode" value="B"><span><b>Mit Anfahrt</b> bis <input type="number" id="appr" min="0.5" max="30" step="0.5" style="width:84px;min-height:36px;padding:4px 8px"> km<br><span class="hint" style="margin:0">Figur darf versetzt liegen, An-/Abfahrt sieht man in Strava</span></span></label>
-    <div class="row" style="margin:6px 0 4px"><label for="method"><b>Methode</b></label><select id="method"><option value="abgleich">Kartenabgleich – glatter (empfohlen)</option><option value="wegpunkte">Wegpunkte – klassisch</option></select></div>
-    <label class="opt"><input type="checkbox" id="spurs"><span><b>Sackgassen &amp; Schlenker entfernen</b><br><span class="hint" style="margin:0">Streicht Stichwege und kleine Schleifen, die nichts zur Figur beitragen</span></span></label>
-    <div class="row" style="margin-top:8px"><label for="nVar"><b>Varianten</b></label><select id="nVar"><option>3</option><option>4</option><option selected>6</option><option>8</option></select></div>
-  </section>
-
-  <section class="sec">
-    <button class="btn go" id="go" type="button">Strecken berechnen</button>
-    <div id="prog"></div><div class="bar"><i id="barI"></i></div>
-  </section>
+  <style>
+  .cta{flex:none;padding:12px 20px calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--surf)}
+  #go{position:relative;overflow:hidden;width:100%;min-height:54px;border:0;border-radius:16px;background:var(--acc);color:#1a0d05;font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 6px 18px rgba(255,106,43,.35)}
+  #go.run{background:var(--soft);color:var(--ink);box-shadow:none}
+  #go .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:color-mix(in srgb,var(--acc) 28%,transparent);transition:width .3s}
+  #go span{position:relative}
+  #prog{margin:8px 2px 0;font-size:12.5px;color:var(--mute);font-weight:600;min-height:18px}
+  #prog:empty{display:none}
+  @media(max-width:760px){.cta{padding:10px 16px calc(10px + env(safe-area-inset-bottom))}}
+  </style>
+  <div class="cta">
+    <button type="button" id="go"><i class="fill" id="barI"></i><span id="goTxt">Route zeichnen</span></button>
+    <p id="prog"></p>
+  </div>
 </aside>
 
-<style>
-#res{padding:6px 22px 18px}
-#res:empty{display:none}
-.card{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;padding:12px;border:1.5px solid var(--line);border-radius:12px;margin-top:10px;cursor:pointer;background:var(--bg);text-align:left;width:100%}
-.card[aria-pressed=true]{border-color:var(--acc)}
-.card svg{width:110px;height:84px;background:var(--panel);border-radius:8px}
-.card .t{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.card .t b{font:700 20px "Barlow Condensed",sans-serif}
-.card .fid{font:700 26px "Barlow Condensed",sans-serif;color:var(--deep)}
-.stats{display:flex;gap:14px;flex-wrap:wrap;font-size:15px;color:var(--mute)}
-.stats span{white-space:nowrap}
-.tag{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;margin:4px 4px 0 0}
-.tag.best{background:var(--acc);color:#1a0d05}.tag.bad{background:color-mix(in srgb,var(--warn) 15%,transparent);color:var(--warn)}
-.card.fail{cursor:default;opacity:.7}
-#dl{margin-top:12px;display:grid;gap:8px}
-details{padding:12px 22px 28px;color:var(--mute);font-size:15px}
-details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;color:var(--ink)}
-details label{display:grid;gap:4px;margin-top:10px}
-</style>
-<aside style="display:contents">
-</aside>
-<script>/* Ergebnisse werden in die linke Spalte eingehängt */</script>
-
-<div id="map" style="height:100vh"></div>
-<div id="errbar" hidden style="position:fixed;left:8px;right:8px;bottom:8px;z-index:9999;background:#b3261e;color:#fff;padding:10px 12px;border-radius:8px;font:14px/1.4 system-ui,sans-serif"></div>
+<div id="errbar" hidden style="position:fixed;left:8px;right:8px;top:8px;z-index:9999;background:#b3261e;color:#fff;padding:10px 12px;border-radius:10px;font:14px/1.4 system-ui,sans-serif"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script>
@@ -696,25 +793,11 @@ const Outline = (() => {
 </script>
 <script>
 if (typeof L === 'undefined') {
-  document.getElementById('map').innerHTML = '<div style="padding:24px;font:16px/1.5 Barlow,sans-serif;max-width:520px">Die Karte konnte nicht geladen werden. Meist wird die Datei dann nur in einer Vorschau geöffnet (Dateien-App, Mail, Messenger). Öffne sie über einen Link im Browser (Safari/Chrome) oder am Computer.</div>';
+  document.getElementById('map').innerHTML = '<div style="padding:24px;font:16px/1.5 Manrope,sans-serif;max-width:520px;margin-left:auto">Die Karte konnte nicht geladen werden. Meist wird die Datei dann nur in einer Vorschau geöffnet (Dateien-App, Mail, Messenger). Öffne sie über einen Link im Browser (Safari/Chrome) oder am Computer.</div>';
 }
 if (typeof L !== 'undefined') {
 const $ = id => document.getElementById(id);
-const aside = document.querySelector('aside');
-// Ergebnisbereich + Einstellungen unten in die Seitenleiste
-aside.insertAdjacentHTML('beforeend', `
-  <section class="sec" id="resSec" hidden><h2>Varianten <span>beste zuerst</span></h2><div id="res" style="padding:0"></div><div id="dl"></div></section>
-  <details><summary>Einstellungen &amp; Hinweise</summary>
-    <p>Version 2026-12-15a</p>
-    <label>Feste Ausrichtung in Grad (leer = automatisch suchen)<input type="number" id="rotFix" min="-180" max="180" step="5" placeholder="automatisch"></label>
-    <label>Routing-Server (Valhalla)<input type="url" id="srv"></label>
-    <label>Wegpunkte pro Anfrage<input type="number" id="chunk" min="2" max="10"></label>
-    <label>Pause zwischen Anfragen (ms)<input type="number" id="pause" min="0" max="5000" step="100"></label>
-    <p>Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap). Ortssuche: Nominatim. Bitte fair nutzen – die Pause schont die kostenlosen Server. Kartendaten © OpenStreetMap-Mitwirkende.</p>
-    <p>Prüfe jede Route vor der Fahrt: Sperrungen, Privatwege und Naturschutzregeln kennt die Karte nicht immer.</p>
-  </details>`);
-
-const ICON = { herz: 'herz', stern: 'stern', kreis: 'kreis', pferd: 'pferd', dino: 'dino' };
+const mobile = () => window.matchMedia('(max-width:760px)').matches;
 const KEY = 'gpsart.v1';
 const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, rotFix: null, custom: null, cdet: 60, spurs: true, method: 'abgleich', n: 6, srv: 'https://valhalla1.openstreetmap.de', chunk: 10, pause: 1100 };
 let S = { ...def };
@@ -723,27 +806,50 @@ if (!(S.chunk >= 2 && S.chunk <= 10)) S.chunk = 10;
 if (!['herz', 'stern', 'kreis', 'dino', 'text', 'eigene'].includes(S.shape)) S.shape = 'herz';
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
+// ---------- Bottom-Sheet (Handy) ----------
+const panel = $('panel');
+const sheetHeights = () => { const H = window.innerHeight; return { peek: 168, half: Math.round(H * 0.52), full: Math.round(H * 0.9) }; };
+let sheet = 'half';
+function setSheet(s) { sheet = s; if (mobile()) panel.style.setProperty('--sheetH', sheetHeights()[s] + 'px'); setTimeout(fix, 320); }
+{ let y0 = null, h0 = 0, moved = false;
+  const g = $('grab');
+  g.addEventListener('pointerdown', e => { if (!mobile()) return; y0 = e.clientY; h0 = panel.getBoundingClientRect().height; moved = false; panel.classList.add('drag'); g.setPointerCapture(e.pointerId); });
+  g.addEventListener('pointermove', e => { if (y0 == null) return; const dy = y0 - e.clientY; if (Math.abs(dy) > 4) moved = true; panel.style.setProperty('--sheetH', Math.max(120, Math.min(window.innerHeight * 0.94, h0 + dy)) + 'px'); });
+  const end = e => { if (y0 == null) return; panel.classList.remove('drag'); const h = panel.getBoundingClientRect().height, hs = sheetHeights();
+    if (!moved) setSheet(sheet === 'full' ? 'half' : sheet === 'half' ? 'full' : 'half');
+    else setSheet(Object.entries(hs).sort((a, b) => Math.abs(a[1] - h) - Math.abs(b[1] - h))[0][0]);
+    y0 = null; };
+  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end); }
+window.addEventListener('resize', () => setSheet(sheet));
+
 // ---------- Karte ----------
-const map = L.map('map', { zoomControl: true }).setView(S.start, 13);
+const map = L.map('map', { zoomControl: false }).setView(S.start, 13);
+L.control.zoom({ position: 'topright' }).addTo(map);
 const base = {
   'Standard': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap-Mitwirkende' }),
   'Rad (CyclOSM)': L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', { maxZoom: 20, attribution: '© OpenStreetMap-Mitwirkende, CyclOSM' }),
   'Topo': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: '© OpenStreetMap-Mitwirkende, SRTM | © OpenTopoMap' }),
 };
-base['Standard'].addTo(map); L.control.layers(base).addTo(map);
+base['Standard'].addTo(map); L.control.layers(base, null, { position: 'topright' }).addTo(map);
 { let ok = 0, bad = 0, switched = false;
   base['Standard'].on('tileload', () => ok++);
   base['Standard'].on('tileerror', () => { bad++; if (!ok && bad >= 3 && !switched) { switched = true; map.removeLayer(base['Standard']); base['Topo'].addTo(map); } }); }
 const fix = () => map.invalidateSize();
 setTimeout(fix, 300); setTimeout(fix, 1500); window.addEventListener('resize', fix); window.addEventListener('orientationchange', () => setTimeout(fix, 400));
-const shapeLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map);
+const candLayer = L.layerGroup().addTo(map), shapeLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map);
 const startMk = L.circleMarker(S.start, { radius: 9, color: '#fff', weight: 3, fillColor: '#ff6a2b', fillOpacity: 1 }).addTo(map).bindTooltip('Start');
-map.on('click', e => setStart([e.latlng.lat, e.latlng.lng], null));
+map.on('click', e => { setStart([e.latlng.lat, e.latlng.lng], null); });
+// Platz für Panel/Sheet beim Zoomen auf eine Route
+const pad = () => mobile() ? { paddingTopLeft: [24, 90], paddingBottomRight: [24, sheetHeights()[sheet] + 24] } : { paddingTopLeft: [panel.getBoundingClientRect().width + 48, 60], paddingBottomRight: [60, 70] };
+const fitTo = b => map.fitBounds(b, pad());
+const inView = b => { const p = pad(), sz = map.getSize(), tl = map.latLngToContainerPoint(b.getNorthWest()), br = map.latLngToContainerPoint(b.getSouthEast());
+  return tl.x >= p.paddingTopLeft[0] && tl.y >= p.paddingTopLeft[1] && br.x <= sz.x - p.paddingBottomRight[0] && br.y <= sz.y - p.paddingBottomRight[1]; };
 
 function setStart(ll, name) {
   S.start = [+ll[0].toFixed(6), +ll[1].toFixed(6)]; S.startName = name || (S.start[0].toFixed(4) + ', ' + S.start[1].toFixed(4));
   startMk.setLatLng(S.start); $('startTxt').textContent = S.startName; save(); preview();
 }
+$('startChip').onclick = () => { $('q').focus(); };
 
 // ---------- Ortssuche ----------
 $('searchForm').addEventListener('submit', async e => {
@@ -765,29 +871,30 @@ $('searchForm').addEventListener('submit', async e => {
   if (!hits.length) { ul.innerHTML = '<li class="hint">Nichts gefunden.</li>'; return; }
   for (const h of hits) {
     const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = h.name;
-    b.onclick = () => { setStart(h.ll, h.short || h.name); map.setView(S.start, 13); ul.innerHTML = ''; };
+    b.onclick = () => { setStart(h.ll, h.short || h.name); map.setView(S.start, 13); ul.innerHTML = ''; $('q').value = ''; $('q').blur(); };
     li.append(b); ul.append(li);
   }
 });
+$('q').addEventListener('input', () => { if (!$('q').value) $('hits').innerHTML = ''; });
 $('locBtn').onclick = () => {
   if (!navigator.geolocation) return;
   navigator.geolocation.getCurrentPosition(p => { setStart([p.coords.latitude, p.coords.longitude], 'Mein Standort'); map.setView(S.start, 13); },
-    () => { $('startTxt').textContent = 'Standort nicht freigegeben'; });
+    () => { $('hits').innerHTML = '<li class="hint">Standort nicht freigegeben – suche einen Ort oder tippe auf die Karte.</li>'; });
 };
 
 // ---------- Figur ----------
-function miniPath(pts) {
+function miniPath(pts, W = 44, H = 32) {
   let a = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of pts) a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)];
-  const k = Math.min(42 / (a[2] - a[0] || 1), 30 / (a[3] - a[1] || 1)), ox = (46 - (a[2] - a[0]) * k) / 2, oy = (34 - (a[3] - a[1]) * k) / 2;
-  return 'M' + pts.map(([x, y]) => ((x - a[0]) * k + ox).toFixed(1) + ' ' + (34 - ((y - a[1]) * k + oy)).toFixed(1)).join('L');
+  const k = Math.min((W - 4) / (a[2] - a[0] || 1), (H - 4) / (a[3] - a[1] || 1)), ox = (W - (a[2] - a[0]) * k) / 2, oy = (H - (a[3] - a[1]) * k) / 2;
+  return 'M' + pts.map(([x, y]) => ((x - a[0]) * k + ox).toFixed(1) + ' ' + (H - ((y - a[1]) * k + oy)).toFixed(1)).join('L');
 }
 const PLUS = [[0, 1], [2, 1], [1, 1], [1, 2], [1, 0]];
 function renderChips() {
   const defs = [...Object.entries(Core.SHAPES).map(([k, s]) => [k, s.name, s.pts]), ['text', 'Text', Core.textShape('Ab', false).pts], ['eigene', 'Eigene', S.custom ? S.custom.pts : PLUS]];
-  $('chips').innerHTML = defs.map(([k, n, p]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${k === S.shape}"><svg viewBox="0 0 46 34" aria-hidden="true"><path d="${miniPath(p)}"/></svg>${n}</button>`).join('');
+  $('chips').innerHTML = defs.map(([k, n, p]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${k === S.shape}"><svg viewBox="0 0 44 32" aria-hidden="true"><path d="${miniPath(p)}"/></svg>${n}</button>`).join('');
 }
 renderChips();
-$('chips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; S.shape = b.dataset.k; syncUI(); save(); preview(); };
+$('chips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; S.shape = b.dataset.k; syncUI(); save(); preview(); if (mobile() && (S.shape === 'eigene' || S.shape === 'text') && sheet !== 'full') setSheet('full'); };
 $('txt').oninput = () => { S.text = $('txt').value; save(); preview(); };
 $('loop').onchange = () => { S.loop = $('loop').checked; save(); preview(); };
 function getShape() {
@@ -797,7 +904,15 @@ function getShape() {
 }
 
 // ---------- Sport & Limits ----------
-$('sports').innerHTML = Object.entries(Core.SPORTS).map(([k, s]) => `<button type="button" data-k="${k}" aria-pressed="false">${s.name}</button>`).join('');
+const BIKE = '<circle cx="6" cy="15" r="4"/><circle cx="18" cy="15" r="4"/><path d="M6 15l4-7h6l2 7M10 8L9 6H7M16 8l-3 7h-1"/>';
+const SICON = {
+  gravel: BIKE + '<path d="M2 22h2M7 22h2M12 22h2M17 22h2" />',
+  mtb: BIKE + '<path d="M2 22l4-3 3 2 4-3 4 2 5-3"/>',
+  rennrad: '<circle cx="6" cy="15" r="4"/><circle cx="18" cy="15" r="4"/><path d="M6 15l5-7h5l2 7M11 8l-1-2M16 8c1.5 0 2-1 2-2M2 22h20"/>',
+  laufen: '<circle cx="15" cy="4" r="2"/><path d="M8 21l3-5 3 2 1-6-4-1-3 3M15 12l2 3h3M11 11l2-3"/>',
+  wandern: '<circle cx="11" cy="4" r="2"/><path d="M11 7l-1 6 3 3v5M10 13l-3 8M10 9l-3 3M14 8l3 3M18 9v12"/>',
+};
+$('sports').innerHTML = Object.entries(Core.SPORTS).map(([k, s]) => `<button type="button" data-k="${k}" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true">${SICON[k] || ''}</svg>${s.name}</button>`).join('');
 $('sports').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.sport = b.dataset.k; syncUI(); save(); preview(); };
 const pair = (n, r, key) => { const f = v => { S[key] = Math.max(0, +v || 0); $(n).value = S[key]; $(r).value = S[key]; save(); preview(); }; $(n).onchange = e => f(e.target.value); $(r).oninput = e => f(e.target.value); };
 pair('kmN', 'kmR', 'km'); pair('hmN', 'hmR', 'hm');
@@ -825,43 +940,47 @@ function syncUI() {
 // ---------- Vorschau ----------
 let detour = null, running = false, stop = false, results = [], sel = -1;
 function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, spurs: S.spurs !== false, method: S.method === 'wegpunkte' ? 'wegpunkte' : 'abgleich' }; }
+const status = t => { $('status').hidden = !t; $('statusTxt').textContent = t || ''; };
 function preview() {
   shapeLayer.clearLayers(); const c = cfg();
-  if (!running && results.length) { results = []; sel = -1; routeLayer.clearLayers(); $('resSec').hidden = true; $('dl').innerHTML = ''; $('prog').textContent = 'Einstellungen geändert – neu berechnen.'; $('barI').style.width = '0'; }
-  if (!c) { $('sizeHint').textContent = S.shape === 'eigene' ? 'Bitte zuerst ein Bild oder Emoji wählen.' : 'Bitte mindestens einen Buchstaben eingeben.'; return; }
+  if (!running && results.length) { results = []; sel = -1; routeLayer.clearLayers(); $('resSec').hidden = true; $('prog').textContent = 'Einstellungen geändert – neu zeichnen.'; $('barI').style.width = '0'; }
+  if (!c) { $('sizeHint').textContent = S.shape === 'eigene' ? 'Wähle oben ein Bild oder Emoji.' : 'Gib mindestens einen Buchstaben ein.'; return; }
   const v = Core.variants(1, c.shape, c.mode, S.rotFix)[0], d = detour || Core.SPORTS[c.sport].detour;
   const appr = c.mode === 'B' ? 2 * c.approachKm * v.distF : 0, shapeKm = Math.max(1, (c.km * 0.88 - appr * 1.2) / d) * v.sc;
   const pl = Core.place({ shape: c.shape, start: c.start, shapeKm, rot: v.rot, f: v.f, mode: c.mode, dir: v.dir, dist: c.approachKm * (v.distF || 0) });
   const pv = L.polyline(pl.ll, { color: '#12343b', weight: 3, dashArray: '6 7', opacity: .75 }).addTo(shapeLayer);
-  if (!map.getBounds().contains(pv.getBounds())) map.fitBounds(pv.getBounds(), { padding: [30, 30] });
+  if (!inView(pv.getBounds())) fitTo(pv.getBounds());
   const bb = pl.meters.reduce((a, [x, y]) => [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)], [1e9, 1e9, -1e9, -1e9]);
   const w = (bb[2] - bb[0]) / 1000, h = (bb[3] - bb[1]) / 1000;
   const complex = ['dino', 'eigene'].includes(S.shape) || (S.shape === 'text' && (S.text || '').replace(/\s/g, '').length > 2);
-  $('sizeHint').textContent = `Figur ca. ${w.toFixed(1).replace('.', ',')} × ${h.toFixed(1).replace('.', ',')} km.` + (complex && S.km < 30 ? ' Tipp: Für diese Figur werden ab etwa 30–40 km die Details erkennbar.' : '');
+  $('sizeHint').textContent = `Figur ca. ${w.toFixed(1).replace('.', ',')} × ${h.toFixed(1).replace('.', ',')} km · Ausrichtung wird automatisch gesucht.` + (complex && S.km < 30 ? ' Tipp: ab 30–40 km werden Details gut erkennbar.' : '');
 }
 
 // ---------- Berechnung ----------
+const setGo = (txt, run) => { $('goTxt').textContent = txt; $('go').classList.toggle('run', !!run); };
 $('go').onclick = async () => {
-  if (running) { stop = true; $('go').textContent = 'Wird abgebrochen …'; return; }
-  const c = cfg(); if (!c) return;
-  running = true; stop = false; results = []; sel = -1; routeLayer.clearLayers(); renderRes(c);
-  $('go').textContent = 'Abbrechen'; $('resSec').hidden = false;
+  if (running) { stop = true; setGo('Wird abgebrochen …', true); return; }
+  const c = cfg(); if (!c) { if (mobile()) setSheet('full'); return; }
+  running = true; stop = false; results = []; sel = -1; routeLayer.clearLayers(); candLayer.clearLayers(); renderRes(c);
+  setGo('Abbrechen', true); $('resSec').hidden = true;
+  if (mobile()) setSheet('peek');
   const cl = Core.client(S.srv, S.pause), fixed = S.rotFix != null;
   const wp = c.method === 'wegpunkte';
   const M = fixed ? S.n : Math.min(wp ? 12 : 16, Math.max(S.n + 4, S.n * 2)), vs = Core.variants(M, c.shape, c.mode, S.rotFix);
   let d = Core.SPORTS[c.sport].detour; const ratios = [], lim = c.km, aim = lim * 0.92;
   const learn = x => { ratios.push(x.routeShapeKm / x.shapeKm); d = Math.min(2.4, Math.max(1.05, ratios.reduce((a, b) => a + b, 0) / ratios.length)); detour = d; };
   const bar = f => $('barI').style.width = (Math.min(1, f) * 100).toFixed(0) + '%';
+  const say = t => { $('prog').textContent = t; status(t); };
+  const ghost = r => L.polyline(r.route, { color: '#12343b', weight: 2, opacity: .28 }).addTo(candLayer);
   // Phase 1: viele Ausrichtungen grob durchrechnen (ohne Höhen)
   const pool = [], sc = { ...c, noHeights: true };
   for (let i = 0; i < vs.length && !stop; i++) {
     const best = pool.filter(x => !x.fail).reduce((m, x) => Math.max(m, x.fid), 0);
     try {
       const dUsed = d;
-      const r = await Core.runVariant(cl, sc, vs[i], dUsed, () => { bar(0.7 * i / vs.length); $('prog').textContent = `Suche Ausrichtung ${i + 1} von ${vs.length}` + (best ? ` · beste bisher ${best} %` : ''); });
-      r.dUsed = dUsed; learn(r); pool.push(r);
+      const r = await Core.runVariant(cl, sc, vs[i], dUsed, () => { bar(0.7 * i / vs.length); say(`Suche Ausrichtung ${i + 1} von ${vs.length}` + (best ? ` · beste bisher ${best} %` : '')); });
+      r.dUsed = dUsed; learn(r); pool.push(r); ghost(r);
     } catch (err) { pool.push({ fail: String(err.message || err), v: vs[i] }); }
-    // Abgleich nicht verfügbar -> Wegpunkt-Methode ist langsamer, Suche etwas kürzer halten
     if (!wp && (cl.traceFails || 0) >= 2 && vs.length > Math.min(12, S.n + 4)) vs.length = Math.max(i + 1, Math.min(12, S.n + 4));
   }
   // Rangfolge: Formtreue, Abzug für deutlich falsche Länge
@@ -873,8 +992,8 @@ $('go').onclick = async () => {
     for (const s of seeds) for (const dr of [15, -15]) {
       if (stop) break; k++;
       try {
-        const r = await Core.runVariant(cl, sc, { ...s.v, rot: s.v.rot + dr }, s.dUsed, () => { bar(0.7 + 0.1 * k / 4); $('prog').textContent = `Feinsuche Ausrichtung ${k} von ${seeds.length * 2}`; });
-        r.dUsed = s.dUsed; learn(r); pool.push(r);
+        const r = await Core.runVariant(cl, sc, { ...s.v, rot: s.v.rot + dr }, s.dUsed, () => { bar(0.7 + 0.1 * k / 4); say(`Feinsuche ${k} von ${seeds.length * 2}`); });
+        r.dUsed = s.dUsed; learn(r); pool.push(r); ghost(r);
       } catch (e) { /* ignorieren */ }
     }
   }
@@ -882,7 +1001,7 @@ $('go').onclick = async () => {
   // Phase 2: beste Kandidaten in der Größe nachjustieren und Höhenmeter holen
   for (let i = 0; i < top.length && !stop; i++) {
     let r = top[i];
-    const step = () => { bar(0.8 + 0.2 * i / top.length); $('prog').textContent = `Feinschliff ${i + 1} von ${top.length}`; };
+    const step = () => { bar(0.8 + 0.2 * i / top.length); say(`Feinschliff ${i + 1} von ${top.length}`); };
     step();
     if (r.km > lim * 1.03 || r.km < lim * 0.72) {
       const f = Math.min(1.6, Math.max(0.45, aim / r.km)), v2 = { ...r.v, sc: r.v.sc * f };
@@ -893,62 +1012,73 @@ $('go').onclick = async () => {
       } catch (e) { /* erste Version behalten */ }
     }
     await Core.addHeights(cl, r);
-    results.push(r); renderRes(c);
+    results.push(r); $('resSec').hidden = false; renderRes(c);
     if (sel < 0) select(r, c, false);
   }
-  if (!results.length) results.push(...pool.filter(x => x.fail).slice(0, 1));
-  $('barI').style.width = '100%';
+  if (!results.length) { results.push(...pool.filter(x => x.fail).slice(0, 1)); $('resSec').hidden = false; renderRes(c); }
+  candLayer.clearLayers(); status('');
+  $('barI').style.width = '0';
   const okN = results.filter(r => !r.fail).length;
   const nA = results.filter(r => r.method === 'abgleich').length, mErr = pool.find(x => x.matchErr);
   const how = okN ? (wp ? ' · Methode: Wegpunkte' : nA === okN ? ' · alle per Kartenabgleich' : ` · Kartenabgleich bei ${nA} von ${okN}` + (nA === 0 && mErr ? ` (Server: ${mErr.matchErr.slice(0, 80)})` : '')) : '';
-  $('prog').textContent = (stop ? `Abgebrochen – ${okN} Variante(n) fertig.` : okN ? `Fertig: ${okN} Varianten aus ${pool.length} geprüften Lagen.` : 'Keine Variante berechnet – siehe Fehlermeldung unten.') + how;
-  running = false; $('go').textContent = 'Strecken berechnen';
+  $('prog').textContent = (stop ? `Abgebrochen – ${okN} Route(n) fertig.` : okN ? `${okN} Routen aus ${pool.length} geprüften Lagen.` : 'Keine Route berechnet – siehe Hinweis oben.') + how;
+  running = false; setGo('Neu zeichnen', false);
+  if (mobile()) setSheet('half');
   const best = rankList(c).find(x => !x.fail); if (best) select(best, c, true);
+  $('resSec').scrollIntoView({ block: 'start', behavior: 'smooth' });
 };
 function rankList(c) { return [...Core.rank(results.filter(r => !r.fail), c), ...results.filter(r => r.fail)]; }
 
 function mini(r, c) {
   const P = Core.proj(c.start), pts = r.route.map(P.xy), sh = r.shapeLL.map(P.xy);
   let a = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of pts.concat(sh)) a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)];
-  const k = Math.min(100 / (a[2] - a[0] || 1), 74 / (a[3] - a[1] || 1)), ox = (110 - (a[2] - a[0]) * k) / 2, oy = (84 - (a[3] - a[1]) * k) / 2;
-  const step = Math.max(1, Math.floor(pts.length / 400));
-  const pth = q => 'M' + q.map(([x, y]) => ((x - a[0]) * k + ox).toFixed(1) + ' ' + (84 - ((y - a[1]) * k + oy)).toFixed(1)).join('L');
-  return `<svg viewBox="0 0 110 84" aria-hidden="true"><path d="${pth(sh)}" fill="none" stroke="var(--mute)" stroke-width="1.2" stroke-dasharray="3 3"/><path d="${pth(pts.filter((_, i) => i % step === 0))}" fill="none" stroke="#ff6a2b" stroke-width="2" stroke-linejoin="round"/></svg>`;
+  const W = 64, H = 50, k = Math.min((W - 8) / (a[2] - a[0] || 1), (H - 8) / (a[3] - a[1] || 1)), ox = (W - (a[2] - a[0]) * k) / 2, oy = (H - (a[3] - a[1]) * k) / 2;
+  const step = Math.max(1, Math.floor(pts.length / 300));
+  const pth = q => 'M' + q.map(([x, y]) => ((x - a[0]) * k + ox).toFixed(1) + ' ' + (H - ((y - a[1]) * k + oy)).toFixed(1)).join('L');
+  return `<svg class="mini" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${pth(sh)}" fill="none" stroke="var(--mute)" stroke-width="1" stroke-dasharray="2.5 2.5"/><path d="${pth(pts.filter((_, i) => i % step === 0))}" fill="none" stroke="#ff6a2b" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
 }
 const fmt = n => n.toFixed(1).replace('.', ',');
+const DL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
 function renderRes(c) {
   const list = rankList(c), firstOk = list.find(x => !x.fail && x.ok);
-  $('res').innerHTML = list.map((r, i) => r.fail
-    ? `<div class="card fail"><svg viewBox="0 0 110 84"></svg><div><div class="t"><b>Variante fehlgeschlagen</b></div><div class="stats">${escapeHtml(r.fail)}</div></div></div>`
-    : `<button type="button" class="card" data-i="${results.indexOf(r)}" aria-pressed="${results.indexOf(r) === sel}">${mini(r, c)}<div>
-        <div class="t"><b>Ausrichtung ${(r.rot + 540) % 360 - 180}°</b><span class="fid">${r.fid} %</span></div>
-        <div class="stats"><span>${fmt(r.km)} km</span><span>${r.hm == null ? '– hm' : r.hm + ' hm'}</span><span>Ø ${r.avgM} m Abweichung</span>${r.p90M != null ? `<span title="90 % der Strecke liegen näher an der Figur">90 % unter ${r.p90M} m</span>` : ''}<span${r.matchErr ? ` title="${escapeHtml(r.matchErr)}"` : ''}>${r.method === 'abgleich' ? 'Kartenabgleich' : (r.matchErr ? 'Wegpunkte (Abgleich nicht möglich)' : 'Wegpunkte')}</span>${r.adjusted ? '<span>Größe angepasst</span>' : ''}${r.spurs ? `<span>${r.spurs} Umweg${r.spurs > 1 ? 'e' : ''} entfernt</span>` : ''}</div>
-        ${r === firstOk ? '<span class="tag best">Beste Wahl</span>' : ''}${r.tooLong ? '<span class="tag bad">zu lang</span>' : ''}${r.tooHigh ? '<span class="tag bad">zu viele hm</span>' : ''}
-      </div></button>`).join('');
-  $('res').querySelectorAll('.card[data-i]').forEach(b => b.onclick = () => select(results[+b.dataset.i], c, true));
+  let n = 0;
+  $('res').innerHTML = list.map(r => r.fail
+    ? `<div class="card fail"><div><div class="t">Keine Route möglich</div><div class="s">${escapeHtml(r.fail)}</div></div></div>`
+    : `<div class="card" role="button" tabindex="0" data-i="${results.indexOf(r)}" aria-pressed="${results.indexOf(r) === sel}">${mini(r, c)}
+        <div><div class="t">Route ${++n}${r === firstOk ? '<span class="tag best">Beste Wahl</span>' : ''}${r.tooLong ? '<span class="tag bad">zu lang</span>' : ''}${r.tooHigh ? '<span class="tag bad">zu viele hm</span>' : ''}</div>
+          <div class="s num">${fmt(r.km)} km · ${r.hm == null ? '– hm' : r.hm + ' hm'}</div></div>
+        <div class="ring" style="--p:${r.fid}" title="Formtreue"><b class="num">${r.fid}%</b></div>
+        <div class="more2"><div class="facts"><span>Formtreue ${r.fid} %</span><span>Ø ${r.avgM} m neben der Figur</span>${r.p90M != null ? `<span>90 % unter ${r.p90M} m</span>` : ''}<span>Ausrichtung ${(r.rot + 540) % 360 - 180}°</span><span${r.matchErr ? ` title="${escapeHtml(r.matchErr)}"` : ''}>${r.method === 'abgleich' ? 'Kartenabgleich' : (r.matchErr ? 'Wegpunkte (Abgleich nicht möglich)' : 'Wegpunkte')}</span>${r.adjusted ? '<span>Größe angepasst</span>' : ''}${r.spurs ? `<span>${r.spurs} Umweg${r.spurs > 1 ? 'e' : ''} entfernt</span>` : ''}</div>
+          <button type="button" class="gpx" data-gpx="${results.indexOf(r)}">${DL}GPX herunterladen</button></div>
+      </div>`).join('');
+  $('res').querySelectorAll('.card[data-i]').forEach(b => {
+    const go = () => select(results[+b.dataset.i], c, true);
+    b.onclick = e => { if (e.target.closest('[data-gpx]')) return; go(); };
+    b.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === b) { e.preventDefault(); go(); } };
+  });
+  $('res').querySelectorAll('[data-gpx]').forEach(b => b.onclick = () => gpxDownload(results[+b.dataset.gpx], c));
 }
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
-
+function gpxDownload(r, c) {
+  const name = `${c.shape.name} – ${Core.SPORTS[c.sport].name} ${fmt(r.km)} km`;
+  const blob = new Blob([Core.gpx(name, r.route)], { type: 'application/gpx+xml' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name.replace(/[^\wäöüÄÖÜß ,.-]/g, '').replace(/\s+/g, '_') + '.gpx'; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 function select(r, c, fit) {
   sel = results.indexOf(r); routeLayer.clearLayers();
-  L.polyline(r.shapeLL, { color: '#12343b', weight: 2, dashArray: '5 6', opacity: .5 }).addTo(routeLayer);
-  const line = L.polyline(r.route, { color: '#ff6a2b', weight: 5, opacity: .95 }).addTo(routeLayer);
+  L.polyline(r.shapeLL, { color: '#12343b', weight: 2.5, dashArray: '6 7', opacity: .55 }).addTo(routeLayer);
+  L.polyline(r.route, { color: '#fff', weight: 8, opacity: .9 }).addTo(routeLayer);
+  const line = L.polyline(r.route, { color: '#ff6a2b', weight: 4.5, opacity: 1 }).addTo(routeLayer);
   shapeLayer.clearLayers();
-  if (fit) map.fitBounds(line.getBounds(), { padding: [30, 30] });
+  if (fit) fitTo(line.getBounds());
   renderRes(c);
-  const name = `${c.shape.name} – ${Core.SPORTS[c.sport].name} ${fmt(r.km)} km`;
-  $('dl').innerHTML = `<button type="button" class="btn go" id="gpxBtn">GPX herunterladen</button><p class="hint" style="margin:0">Import z. B. in Strava (Web: Routen → GPX importieren), Komoot oder Garmin Connect. Gestrichelt = Wunschform, orange = fahrbare Route.</p>`;
-  $('gpxBtn').onclick = () => {
-    const blob = new Blob([Core.gpx(name, r.route)], { type: 'application/gpx+xml' }), a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = name.replace(/[^\wäöüÄÖÜß ,.-]/g, '').replace(/\s+/g, '_') + '.gpx'; document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  };
 }
 
 // ---------- Eigene Figur ----------
 const EMOJIS = ['🐶', '🐱', '🦖', '🐟', '🦄', '🐘', '🦋', '🐌', '🚲', '🍕', '🍄', '⭐', '🌵', '🎸', '⚓', '🚀'];
 $('emoList').innerHTML = EMOJIS.map(e => `<button type="button" data-e="${e}" aria-label="${e}">${e}</button>`).join('');
-let src = null; // {img: ImageData, kind, name}
+let src = null;
 const CW = 240;
 function loadCanvas(drawFn, w, h) {
   const k = Math.min(CW / w, CW / h, 1e9), W = Math.max(8, Math.round(w * k)) + 8, H = Math.max(8, Math.round(h * k)) + 8;
@@ -1027,7 +1157,7 @@ $('cdet').oninput = e => { S.cdet = +e.target.value; $('cdetV').textContent = S.
 if (S.custom) { $('cinfo').textContent = 'Gespeicherte Figur geladen. Neues Bild oder Emoji ersetzt sie.'; const P = S.custom.pts; let a = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of P) a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)];
   const w = Math.ceil(a[2]) + 4, h = Math.ceil(a[3]) + 4; drawPrev(new Uint8Array(w * h), w, h, { pts: P }); }
 
-syncUI(); preview();
+syncUI(); setSheet('half'); preview();
 }
 </script>
 </body>
