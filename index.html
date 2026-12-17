@@ -240,7 +240,7 @@ button,input,select{font:inherit;color:inherit}
         <div class="kv wide"><label for="srv" data-i18n="srv">Routing-Server (Valhalla)</label><input type="url" id="srv"></div>
         <div class="kv"><label for="chunk"><span data-i18n="chunk">Max. Punkte pro Server-Anfrage</span> <span style="display:block;font-size:11px;color:var(--mute)" data-i18n="chunkHint">technische Grenze, beeinflusst die Form nicht</span></label><input type="number" id="chunk" min="2" max="10"></div>
         <div class="kv"><label for="pause" data-i18n="pause">Pause zwischen Anfragen (ms)</label><input type="number" id="pause" min="0" max="5000" step="100"></div>
-        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17g</p>
+        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17h</p>
       </div>
     </details>
 
@@ -1443,8 +1443,8 @@ $('go').onclick = async () => {
     } catch (err) { pool.push({ fail: String(err.message || err), v: vs[i] }); }
     if (!wp && (cl.traceFails || 0) >= 2 && vs.length > Math.max(S.n, 8)) vs.length = Math.max(i + 1, Math.max(S.n, 8));
   }
-  // Rangfolge: Formtreue, Abzug für deutlich falsche Länge
-  const pre = x => x.fid - 60 * Math.max(0, KM(x) / lim - 1.05) - 30 * Math.max(0, 0.7 - KM(x) / lim);
+  // Rangfolge: Formtreue zuerst; Abzug nur, wenn die Route die Maximallänge überschreitet (kürzer ist in Ordnung)
+  const pre = x => x.fid - 60 * Math.max(0, KM(x) / lim - 1.05);
   const ranked = () => pool.filter(x => !x.fail).sort((a, b) => pre(b) - pre(a));
   // Phase 1b: die zwei besten Ausrichtungen fein nachdrehen (±15°)
   if (!fixed && !c.shape.text) {
@@ -1490,7 +1490,9 @@ $('go').onclick = async () => {
       try {
         const r2 = await Core.runVariant(cl, { ...fine, method: r.method === 'wegpunkte' ? 'wegpunkte' : fine.method, plainWaypoints: r.wpStyle !== 'meta' }, v2, r.dUsed, step); if (r2.km < lim * 0.4) throw new Error('zu kurz'); learn(r2);
         const fits = x => KM(x) <= lim * 1.05;
-        if ((fits(r2) && !fits(r)) || (fits(r2) === fits(r) && Math.abs(KM(r2) - aim) < Math.abs(KM(r) - aim))) { r2.adjusted = true; r = r2; }
+        // zu lang: die kürzere Version nehmen; passt schon (nur kurz): größere Version nur, wenn sie formtreuer ist
+        const take = !fits(r) ? (fits(r2) || pre(r2) > pre(r)) : (fits(r2) && r2.fid > r.fid);
+        if (take) { r2.adjusted = true; r = r2; }
       } catch (e) { /* erste Version behalten */ }
     }
     await Core.addHeights(cl, r);
