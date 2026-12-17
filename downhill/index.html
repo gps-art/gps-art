@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="de"><head><meta charset="utf-8">
-<title>Downhill Kritzler</title>
-<meta name="claude:search" content="Ein 3D-Downhillspiel im Buntstift-Look mit Blick von hinten auf den Fahrer. Man lenkt durch eine kurze Anfahrt, springt über einen großen Kicker und whippt das Mountainbike in der Luft, per Handy-Neigung, Wischen oder Pfeiltasten. Mit Whip-Winkel, Sprungweite und Punkten.">
+<title>Whip Kritzler</title>
+<meta name="claude:search" content="Ein 3D-Mountainbikespiel im Buntstift-Look mit Blick von hinten auf den Fahrer. Man lenkt durch eine kurze Anfahrt, holt auf Wellen Schwung, springt über einen großen Kicker und whippt das Rad in der Luft, per Handy-Neigung, Finger oder Pfeiltasten. Federung, Körpergewicht und Schwung werden simuliert. Downhill-, Whip- und Sprungspiel mit Punkten.">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@700&family=Patrick+Hand&display=swap">
 <style>
@@ -30,18 +30,21 @@ h1{position:fixed;left:18px;top:12px;margin:0;font:700 34px/1.05 "Cabin Sketch",
 #card p{margin:0;max-width:46ch}
 #card dl{display:flex;gap:22px;margin:4px 0 0;flex-wrap:wrap}#card dt{font-size:15px}#card dd{margin:0;font-size:26px;line-height:1.1}
 #go{background:var(--ink);color:#fff;border:0;border-radius:13px 10px 15px 9px;font-size:24px;min-height:58px;padding:6px 32px}#go:hover{background:#000}
+#sC{background:var(--paper);border:2.5px solid var(--ink);border-radius:12px 9px 13px 8px;min-height:50px;padding:4px 18px;font-size:19px}
 #set{flex-basis:100%;text-align:center;font-size:17px}#set summary{cursor:pointer;min-height:32px;text-decoration:underline;text-underline-offset:3px}
+#cb{display:flex;gap:10px;margin-top:10px}#cb button{flex:1 1 auto;min-width:max-content;white-space:nowrap;min-height:54px;font-size:20px;border:2.5px solid var(--ink);border-radius:13px 10px 15px 9px;background:var(--paper);padding:4px 18px}#cb{flex-wrap:wrap}#cb button.m{background:var(--ink);color:#fff}
 #set div{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:center;align-items:center;padding-top:6px}#set button{background:var(--paper);border:2px solid var(--ink);border-radius:12px 9px 13px 8px;min-height:44px;padding:4px 12px}
 #set label{display:flex;gap:10px;align-items:center;min-height:44px}#sE{accent-color:var(--ink);width:130px;height:32px;touch-action:none}
 #mode{font-size:16px;margin-top:6px!important}
+@media(max-height:480px){#card{padding-block:8px;gap:6px 22px}#card h2{font-size:23px}#card p{font-size:16px}#go{min-height:46px;font-size:20px}#sC{min-height:44px;font-size:17px}#cb button{min-height:44px!important;font-size:17px!important}#big{font-size:40px;top:8%}#gauge{bottom:12px}#set{flex-basis:auto!important}}
 @media(max-width:560px){h1{font-size:27px}#big{font-size:46px}#card{flex-direction:column;align-items:stretch;gap:12px}}
 </style>
 <canvas id="c" aria-label="3D-Ansicht der Strecke"></canvas>
-<h1>Downhill Kritzler</h1>
+<h1>Whip Kritzler</h1>
 <p id="spd"><span id="v">0</span><small>km/h</small></p>
 <p id="big" role="status"></p>
 <div id="gauge" class="off" aria-hidden="true"><i></i><b id="pin"></b></div>
-<section id="card"><div id="txt"><h2>Ein Kicker, ein Whip</h2><p>Bleib in der Anfahrt auf dem Trail. Am Kicker zurücklehnen gibt mehr Höhe. In der Luft zur Seite kippen, vor der Landung gerade stellen und die Nase nach vorn drücken.</p><p id="mode">Handy kippen, Finger ziehen oder Pfeiltasten. Am Handy am besten die automatische Bildschirmdrehung ausschalten.</p></div><button id="go" disabled>Lädt …</button><details id="set"><summary>Steuerung einstellen</summary><div><button id="sS"></button><button id="sW"></button><button id="sF"></button><label for="sE">Empfindlichkeit <input id="sE" type="range" min="0.5" max="1.8" step="0.1" value="1"></label></div></details></section>
+<section id="card"><div id="txt"><h2>Ein Kicker, ein Whip</h2><p>Auf den Wellen bergab nach vorn lehnen, bergauf zurück. Am Kicker zurück für mehr Höhe. Whippen, gerade stellen, Nase runter.</p><p id="mode">Handy kippen, Finger ziehen oder Pfeiltasten. Am Handy am besten die automatische Bildschirmdrehung ausschalten.</p></div><button id="go" disabled>Lädt …</button><button id="sC">Steuerung anlernen</button><details id="set"><summary>Steuerung einstellen</summary><div><button id="sW"></button><label for="sE">Empfindlichkeit <input id="sE" type="range" min="0.5" max="1.8" step="0.1" value="1"></label></div><small>Version 7</small></details></section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
@@ -54,11 +57,15 @@ const V=(x,y,z)=>new THREE.Vector3(x,y,z),INK='#2b2c30',PAPER='#fbf8ee',calm=mat
 // ---------- Streckenprofil: Steigungen, aufsummiert
 const LIP=112,LAND=128,HW=2.3;
 const table=(keys,y0)=>{const a=keys[0][0],o=[y0];let i=0;for(let d=a;d<keys[keys.length-1][0];d+=.25){while(d>=keys[i+1][0])i++;o.push(o[o.length-1]+.25*mix(keys[i][1],keys[i+1][1],ss(keys[i][0],keys[i+1][0],d)))}return d=>{const f=cl((d-a)*4,0,o.length-1.001),k=f|0;return mix(o[k],o[k+1],f-k)}};
-const A=table([[-40,-.04],[0,-.1],[10,-.27],[70,-.29],[90,-.2],[100,0],[112,.5],[113,.5]],0);
+const A0=table([[-40,-.04],[0,-.1],[10,-.27],[70,-.29],[90,-.2],[100,0],[112,.5],[113,.5]],0);
+const A=d=>A0(d)+.2*sin((d-24)*PI/7)*ss(24,31,d)*(1-ss(62,70,d));
+const SM=d=>(A0(d+4)-A0(d-4))/8;
 const C=table([[LAND,-.06],[133,-.3],[140,-.54],[153,-.5],[170,-.14],[215,-.06],[360,-.04]],A(LIP)-2);
 const T=d=>d<=LIP?A(d):d>=LAND?C(d):null;
 const B=d=>d<96?A(d):d>172?C(d):min(mix(A(96),C(172),(d-96)/76)-1.2*sin((d-96)/76*PI),T(d)??1e9);
 const cx=d=>3.3*sin(d/13)*ss(8,26,d)*(1-ss(70,92,d));
+// Wurzeln und Steinchen, nur für das Fahrwerk
+const rough=d=>(.014*sin(d*4.3)+.011*sin(d*7.9+1)+.008*sin(d*13.1+2))*(1-ss(92,102,d)*(1-ss(140,160,d)*.7));
 const bump=(x,d)=>sin(x*.31+d*.17)*.5+sin(x*.13-d*.23+2)*.6+sin(x*.7+d*.5)*.18;
 const ter=(x,d)=>{const o=abs(x-cx(d));return B(d)-.14+max(0,o-4)*.13+bump(x,d)*ss(3.2,12,o)*1.1};
 // ---------- Buntstift-Texturen
@@ -129,13 +136,16 @@ const wheel=(g,y,z)=>{const w=new THREE.Group();w.position.set(0,y,z);const t=ol
  const l=[];for(let i=0;i<14;i++){const a=i/14*PI*2;l.push(V(i%2?.03:-.03,0,0),V(0,cos(a)*.3,sin(a)*.3))}w.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(l),new THREE.LineBasicMaterial({color:INK})));
  const h=ol(new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.13,10),M('#d8322a')));h.rotation.z=PI/2;w.add(h);const dk=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.012,16),M('#b9bcc4'));dk.rotation.z=PI/2;dk.position.x=-.07;w.add(dk);g.add(w);return w};
 const YE='#ffc928',GY='#50535b';
-const wR=wheel(bike,.38,.6),wF=wheel(fork,-.6,-.24),bb=V(0,.36,.04),hd=V(0,.9,-.4),hd2=V(0,.76,-.45),st=V(0,.72,.2);
+const swing=new THREE.Group(),lower=new THREE.Group();swing.position.set(0,.4,.08);bike.add(swing);fork.add(lower);const wR=wheel(swing,-.02,.52),wF=wheel(lower,-.6,-.24),bb=V(0,.36,.04),hd=V(0,.9,-.4),hd2=V(0,.76,-.45),st=V(0,.72,.2);
 tube(bike,bb,hd2,.052,YE);tube(bike,st,hd,.04,YE);tube(bike,bb,st,.036,YE);tube(bike,hd,hd2,.05,YE);
-for(const s of[-1,1]){tube(bike,V(s*.075,.38,.6),V(s*.05,.4,.08),.022,GY);tube(bike,V(s*.075,.38,.6),V(s*.035,.68,.2),.02,GY);tube(fork,V(s*.085,-.6,-.24),V(s*.085,.0,-.02),.034,'#d8322a');}
+for(const s of[-1,1]){tube(swing,V(s*.075,-.02,.52),V(s*.05,0,0),.022,GY);tube(swing,V(s*.075,-.02,.52),V(s*.035,.24,.12),.02,GY);tube(lower,V(s*.085,-.6,-.24),V(s*.085,-.2,-.093),.036,'#d8322a');tube(fork,V(s*.085,-.36,-.152),V(s*.085,.02,-.013),.025,'#e6c36a');}
 tube(bike,V(0,.56,-.06),V(0,.6,.18),.045,'#d8322a');tube(bike,st,V(0,.84,.24),.022,GY);{const s=ol(new THREE.Mesh(new THREE.BoxGeometry(.13,.05,.27),M(INK)));s.position.set(0,.87,.26);bike.add(s)}
 tube(fork,V(-.11,0,-.02),V(.11,0,-.02),.026,GY);for(const s of[-1,1]){tube(fork,V(0,.06,-.02),V(s*.2,.1,.0),.02,GY);tube(fork,V(s*.2,.1,0),V(s*.39,.1,.05),.02,GY);tube(fork,V(s*.28,.1,.02),V(s*.4,.1,.055),.028,INK)}
-const ped=[V(-.15,.36,-.13),V(.15,.36,.21)];ped.forEach(p=>{tube(bike,V(p.x*.5,.36,.04),V(p.x*.5,.36,p.z),.018,GY);const k=ol(new THREE.Mesh(new THREE.BoxGeometry(.11,.025,.1),M(GY)));k.position.copy(p);bike.add(k)});
-const fend=ol(new THREE.Mesh(new THREE.BoxGeometry(.1,.015,.3),M(INK)));fend.position.set(0,-.2,-.2);fork.add(fend);
+const crank=new THREE.Group();crank.position.copy(bb);bike.add(crank);let ca=0;const pads=[];
+[[-.15,-.17],[.15,.17]].forEach(([px,pz])=>{tube(crank,V(px*.5,0,0),V(px*.5,0,pz),.018,GY);tube(crank,V(0,0,0),V(px*.5,0,0),.02,GY);const k=ol(new THREE.Mesh(new THREE.BoxGeometry(.11,.025,.1),M(GY)));k.position.set(px,0,pz);crank.add(k);pads.push(k)});
+{const k=ol(new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,.012,18),M('#b9bcc4')));k.rotation.z=PI/2;k.position.x=.05;crank.add(k)}
+const ped=i=>{const[px,pz]=i?[.15,.17]:[-.15,-.17];return V(px,bb.y-pz*sin(ca),bb.z+pz*cos(ca))};
+const fend=ol(new THREE.Mesh(new THREE.BoxGeometry(.1,.015,.3),M(INK)));fend.position.set(0,-.2,-.2);lower.add(fend);
 // Oberkörper
 const SKIN='#f0cdae',PL=M('#fff',tPlaid),PA=M('#5d6672');
 const tor=ol(new THREE.Mesh(new THREE.CylinderGeometry(.2,.16,.52,12),PL));tor.scale.z=.66;body.add(tor);
@@ -152,13 +162,15 @@ const fEdge=new THREE.LineLoop(new THREE.BufferGeometry().setAttribute('position
 const ik=(a,b,l1,l2,pole)=>{const d=b.clone().sub(a),L=min(d.length(),l1+l2-.002);d.normalize();const x=(l1*l1-l2*l2+L*L)/(2*L),h=Math.sqrt(max(0,l1*l1-x*x)),p=pole.clone().addScaledVector(d,-pole.dot(d)).normalize();return a.clone().addScaledVector(d,x).addScaledVector(p,h)};
 let crouch=0,wind=0;
 const pose=(t,whip,sp)=>{
- piv.rotation.set(0,whip,roll);fork.rotation.y=-whip*.45-steer*.12*(1-min(1,abs(whip)*3));bike.updateMatrix();fork.updateMatrix();piv.updateMatrix();
+ swing.rotation.x=-(WH[0].c-SAG)/.52;{const c=WH[1].c-SAG;lower.position.set(0,c*.93,c*.36)}
+ crank.rotation.x=ca;for(const k of pads)k.rotation.x=-ca;const fly=!!bits,fa=fly?min(1,bits.v/4):0;
+ if(!fly)piv.rotation.set(0,whip,roll);fork.rotation.y=-whip*.45-steer*.12*(1-min(1,abs(whip)*3));bike.updateMatrix();fork.updateMatrix();piv.updateMatrix();
  const toR=(v,f)=>{v=v.clone();if(f)v.applyMatrix4(fork.matrix);return v.applyMatrix4(bike.matrix).applyMatrix4(piv.matrix)};
- const tuck=min(1,abs(whip)/1.2),B1=max(0,lb),F1=max(0,-lb),hip=V(bw*.15-lean*.12,.99-crouch*.17+tuck*.06-B1*.07,.4-tuck*.1+lb*.17),chest=V(bw*.06-lean*.2,1.36-crouch*.14+tuck*.03-B1*.05-F1*.1,-.02+lb*.1),dir=chest.clone().sub(hip);
+ const tuck=min(1,abs(whip)/1.2),B1=max(0,lb),F1=max(0,-lb),hip=V(bw*.13+hx,.99-crouch*.17+tuck*.06-B1*.07,.4-tuck*.1+lb*.17),chest=V(bw*.05+hx*1.5+lean*.08,1.36-crouch*.14+tuck*.03-B1*.05-F1*.1,-.02+lb*.1);if(fly){hip.set(0,.92,.14);chest.set(0,1.4,.02)}const dir=chest.clone().sub(hip);
  tor.position.copy(hip).lerp(chest,.56);tor.quaternion.setFromUnitVectors(UP,dir.clone().normalize());tor.scale.y=dir.length()/.5;hipM.position.copy(hip);hipM.rotation.y=whip*.3;
- head.position.copy(chest).add(V(whip*-.02,.235,-.12));head.rotation.set(.05-lb*.12,-bw*.25+lean*.5,-lean*.6);
- for(const a of arms){const sh=chest.clone().add(V(a.s*.2,.02,-.01)),hn=toR(V(a.s*.34,.1,.035),1),el=ik(sh,hn,.31,.3,V(a.s*1,.35,.25));a.u(sh,el);a.l(el,hn);a.e.position.copy(el);a.h.position.copy(hn)}
- for(const l of legs){const hp=hip.clone().add(V(l.s*.1,-.05,0)),ft=toR(ped[l.i].clone().add(V(0,.09,.02))),kn=ik(hp,ft,.43,.42,V(l.s*.55,.1,-1));l.u(hp,kn);l.l(kn,ft);l.k.position.copy(kn);l.f.position.copy(ft).add(V(0,-.015,-.03));l.f.rotation.set(0,whip*.8,whip*.55)}
+ head.position.copy(chest).add(V(whip*-.02,.235,-.12));head.rotation.set(.05-lb*.06-(fly?0:pit*.75),-bw*.25+lean*.5,-lean*.6);
+ for(const a of arms){const sh=chest.clone().add(V(a.s*.2,.02,-.01)),hn=fly?sh.clone().add(V(a.s*.4,.16+sin(t*9+a.s)*.14*fa,-.26+cos(t*8+a.s*2)*.1*fa)):toR(V(a.s*.34,.1,.035),1),el=ik(sh,hn,.31,.3,V(a.s*1,.35,.25));a.u(sh,el);a.l(el,hn);a.e.position.copy(el);a.h.position.copy(hn)}
+ for(const l of legs){const hp=hip.clone().add(V(l.s*.1,-.05,0)),ft=fly?hip.clone().add(V(l.s*.22,-.66+sin(t*8+l.s)*.1*fa,.1*l.s+cos(t*9+l.s)*.12*fa)):toR(ped(l.i).add(V(0,.09,.02))),kn=ik(hp,ft,.43,.42,V(l.s*.55,.1,-1));l.u(hp,kn);l.l(kn,ft);l.k.position.copy(kn);l.f.position.copy(ft).add(V(0,-.015,-.03));l.f.rotation.set(0,fly?0:whip*.8,fly?0:whip*.55)}
  // Hemd: oben fest an den Schultern, unten im Wind
  const P=flap.geometry.attributes.position,W=ss(2,15,sp),n=dir.clone().normalize();const at=(i,j)=>{const u=i/CX*2-1,v=j/CY,w=.21+v*.11,base=chest.clone().addScaledVector(n,-v*.12),bk=.145*Math.sqrt(1-u*u*.8);
   return V(base.x+u*w+sin(t*13+v*4+u)*.05*v*W,base.y+bk*.75-v*mix(.5,.06,W)+sin(t*19-v*5+u*1.6)*.1*v*W,base.z+bk*.7+v*mix(.28,.66,W))};
@@ -169,79 +181,127 @@ const DN=50,dp=new Float32Array(DN*3).fill(-999),dv=Array.from({length:DN},()=>(
 const dust=new THREE.Points(dg,new THREE.PointsMaterial({size:.5,transparent:true,depthWrite:false,opacity:.75,map:tex(64,64,g=>{g.strokeStyle='#a87c4a';g.lineWidth=5;g.beginPath();for(let a=0;a<14;a+=.3)g.lineTo(32+cos(a)*a*1.8,32+sin(a)*a*1.8);g.stroke()})}));dust.frustumCulled=false;sc.add(dust);let di=0;
 const puff=(x,y,z,n)=>{if(!calm)for(let i=0;i<n;i++){const k=di++%DN;dp.set([x+(rnd()-.5)*.6,y+.1,z+(rnd()-.5)*.5],k*3);dv[k].l=.8;dv[k].v.set((rnd()-.5)*3,1+rnd()*2,(rnd()-.5)*2-2)}};
 // ---------- Eingabe
-let asked=false,steer=0,raw=0,keys=0,drag=null,gy=null,gf=null,zf=null,fdir=1,lb=0,lbv=0,keysF=0,zero=null,gyOn=false;
-const tiltOf=e=>{const r=PI/180,b=e.beta*r,g=e.gamma*r,th=((screen.orientation?.angle??window.orientation??0))*r,ux=-cos(b)*sin(g),uy=sin(b),ur=ux*cos(th)-uy*sin(th),uu=ux*sin(th)+uy*cos(th);return mix(Math.asin(cl(-ur,-1,1)),atan2(-ur,uu),ss(.3,.6,hypot(ur,uu)))/r};
-addEventListener('deviceorientation',e=>{if(e.beta===null||e.gamma===null)return;gy=tiltOf(e);gf=Math.asin(cl(cos(e.beta*PI/180)*cos(e.gamma*PI/180),-1,1))*180/PI;if(!gyOn){gyOn=true;note()}});
-const note=()=>{const m=$('mode');if(m)m.textContent=!gyOn&&!asked&&window.top===window&&window.DeviceOrientationEvent?.requestPermission?'Beim Losfahren bitte den Zugriff auf Bewegung erlauben, dann lenkst du durch Kippen. Automatische Bildschirmdrehung vorher ausschalten.':gyOn?'Neigungssensor aktiv: Zur Seite kippen lenkt und whippt, Oberkante zu dir ist zurücklehnen, von dir weg nach vorn. Die Haltung beim Start gilt als gerade. Automatische Bildschirmdrehung ausschalten.':'Hier ohne Neigungssensor: Finger ziehen: seitlich lenken und whippen, runter zurücklehnen, hoch nach vorn. Am Rechner die Pfeiltasten.'};
+let asked=false,steer=0,raw=0,keys=0,drag=null,gy=null,gf=0,lb=0,lbv=0,keysF=0,zero=null,gyOn=false;
+// Voller Gyro: gemessen wird die Drehung gegen die Haltung beim Start, in allen drei Achsen (rechts, oben, aus dem Bild).
+// Welche Drehung "rechts" und welche "zurück" heißt, kann das Spiel lernen; sonst gilt: zur Seite neigen und Oberkante zu dir.
+let Q=null,Q0=null,ax=[0,1],settle=0,Qm=null,learn=null,nR=[0,.7,-.7],nB=[1,0,0],gR=1,gB=1;const q4=new THREE.Quaternion(),m4=new THREE.Matrix4();
+const vec=()=>{q4.copy(Q0).invert().multiply(Q);const f=q4.w<0?-1:1,l=hypot(q4.x,q4.y,q4.z),a=l<1e-6?0:2*atan2(l,q4.w*f)/l*f*180/PI,X=q4.x*a,Y=q4.y*a;return[X*ax[1]-Y*ax[0],X*ax[0]+Y*ax[1],q4.z*a]};
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit=a=>{const l=hypot(...a)||1;return a.map(q=>q/l)};
+const read=()=>{const w=vec(),c=dot(nR,nB),a=dot(w,nR),b=dot(w,nB),k=1-c*c;gy=(a-c*b)/k*gR;gf=(b-c*a)/k*gB};
+const center=(q=Q)=>{if(!q)return;Q0=q.clone();const o=V(0,0,1).applyQuaternion(Q0.clone().invert()),m=hypot(o.x,o.y);if(m>.2)ax=[o.x/m,o.y/m];else{const th=(screen.orientation?.angle??window.orientation??0)*PI/180;ax=[sin(th),cos(th)]}
+ if(learn){nR=learn.r;nB=learn.b;gR=learn.gr;gB=learn.gb}else{nR=unit([0,max(0,o.z),-max(.15,m)]);nB=[1,0,0];gR=gB=1}zero=0;read()};
+addEventListener('deviceorientation',e=>{if(e.beta===null||e.gamma===null)return;const r=PI/180,a=(e.alpha||0)*r,b=e.beta*r,g=e.gamma*r,A=cos(a),D=sin(a),E=cos(b),F=sin(b),G=cos(g),H=sin(g);
+ m4.set(A*G-D*F*H,-D*E,A*H+D*F*G,0,D*G+A*F*H,A*E,D*H-A*F*G,0,-E*H,F,E*G,0,0,0,0,1);Q=(Q||new THREE.Quaternion()).setFromRotationMatrix(m4);if(Q0)read();if(!gyOn){gyOn=true;note()}});
+const note=()=>{const m=$('mode');if(m)m.textContent=!gyOn&&!asked&&DOE&&window.top===window&&window.DeviceOrientationEvent?.requestPermission?'Beim Losfahren bitte den Zugriff auf Bewegung erlauben, dann steuerst du durch Kippen. Automatische Bildschirmdrehung vorher ausschalten.':gyOn?'Handy schräg vor dir halten. Seitlich kippen lenkt und whippt, Oberkante zu dir lehnt zurück, von dir weg nach vorn. Automatische Bildschirmdrehung ausschalten.':'Hier ohne Neigungssensor: Finger ziehen. Seitlich lenkt und whippt, runter lehnt zurück, hoch nach vorn. Am Rechner die Pfeiltasten.'};
 addEventListener('pointerdown',e=>{if(e.target.closest('#card'))return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,v:0,f:0}});
 addEventListener('pointermove',e=>{if(drag&&drag.id===e.pointerId){drag.v=cl((e.clientX-drag.x)/min(170,innerWidth*.3),-1.25,1.25);drag.f=cl((e.clientY-drag.y)/min(150,innerHeight*.2),-1,1)}});
 for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(drag&&drag.id===e.pointerId)drag=null});
 const K={};addEventListener('keydown',e=>{K[e.key]=1;if(/^Arrow/.test(e.key))e.preventDefault();if((e.key===' '||e.key==='Enter')&&!e.repeat&&!e.target.closest?.('#card')&&(mode==='menu'||mode==='done')){e.preventDefault();begin()}});addEventListener('keyup',e=>{delete K[e.key]});addEventListener('blur',()=>{for(const k in K)delete K[k]});
-const input=dt=>{const k=(K.ArrowRight||K.d||K.D?1:0)-(K.ArrowLeft||K.a||K.A?1:0);keys+=(k-keys)*min(1,dt*(mode==='air'?3.2:k?5:9));raw=bot!==null?bot:drag?drag.v:abs(keys)>.02?keys:gyOn&&gy!==null&&zero!==null?cl((gy-zero)/32*sens,-1.35,1.35):0;raw*=sdir;
- const a=bot!==null?bot*.9:drag?drag.v*1.1:abs(keys)>.02?keys*1.05:gyOn&&gy!==null&&zero!==null?(gy-zero)*PI/180:0;aim+=(a-aim)*min(1,dt*18);
+const input=dt=>{const rt=dt/ts,k=(K.ArrowRight||K.d||K.D?1:0)-(K.ArrowLeft||K.a||K.A?1:0);keys+=(k-keys)*min(1,rt*(mode==='air'?2.6:k?5:9));
+ // Nach dem Start kurz die ruhige Haltung mitteln, der Tipp auf den Knopf verwackelt sie
+ if(settle>0&&Q){settle-=rt;Qm?Qm.slerp(Q,min(1,rt*9)):Qm=Q.clone();if(settle<=0)center(Qm)}
+ const on=gyOn&&Q0&&settle<=0,deg=on?gy:0;
+ raw=(bot!==null?bot:drag?drag.v:abs(keys)>.02?keys:cl(deg/32*sens,-1.35,1.35));
+ aim+=((bot!==null?bot*.9:drag?drag.v*1.1:abs(keys)>.02?keys*1.05:deg*PI/180)-aim)*min(1,rt*20);
  // Gewicht: -1 vorn, +1 hinten; als Masse mit Trägheit statt als Schalter
- const kf=(K.ArrowDown||K.s||K.S?1:0)-(K.ArrowUp||K.w||K.W?1:0);keysF+=(kf-keysF)*min(1,dt*5);
- const q=bot!==null?0:drag?drag.f:abs(keysF)>.02?keysF:gyOn&&gf!==null&&zf!==null?cl((zf-gf)/26*sens,-1,1):0,w=fdir*Math.sign(q)*abs(q)**1.25;lbv+=((w-lb)*62-lbv*13)*dt;lb+=lbv*dt};
+ const kf=(K.ArrowDown||K.s||K.S?1:0)-(K.ArrowUp||K.w||K.W?1:0);keysF+=(kf-keysF)*min(1,rt*6);
+ const q=bot!==null?0:drag?drag.f:abs(keysF)>.02?keysF:on?cl(gf/24*sens,-1,1):0,w=Math.sign(q)*abs(q)**1.2;lbv+=((w-lb)*125-lbv*19)*dt;lb+=lbv*dt};
 // Steuerung: wdir -1 = Rad dreht in der Luft mit dem Handy
-let aim=0,sens=1,sdir=1,wdir=-1,roll=0,lnv=0,crv=0,pv=0,bw=0,ts=1,smooth=0;
+let aim=0,sens=1,wdir=-1,roll=0,lnv=0,crv=0,pv=0,bw=0,bwv=0,rv=0,hx=0,hxv=0,ts=1,smooth=0;
+const GR=9.81,KS=260,SAG=GR/KS,WB=.62,WH=[{s:-1,y:0,v:0,h:0,c:SAG},{s:1,y:0,v:0,h:0,c:SAG}];
+const seat=()=>{for(const w of WH){w.y=y+w.s*WB*sin(pit);w.v=vy+w.s*WB*pv;w.h=(T(d+w.s*WB)??T(d)??y)+rough(d+w.s*WB)}};
 let bot=null;
 // ---------- Fahrt
 let mode='menu',d=0,x=0,y=0,vx=0,v=0,vy=0,whip=0,wv=0,top=0,dist=0,rollA=0,pit=0,tm=0,shake=0,lean=0,end=0,offT=0,best=0,bits=null,hit=0,lipV=0;
-try{best=+localStorage.getItem('downhill-kritzler-best')||0}catch{}
-const reset=()=>{d=0;x=0;vx=0;v=0;vy=0;whip=wv=top=dist=roll=0;lb=lbv=lnv=crv=pv=bw=0;ts=1;shake=lean=0;crouch=0;offT=0;bits=null;y=T(0);pit=atan2(T(.5)-T(-.5),1);root.visible=true;piv.position.set(0,1,-.42);body.position.set(0,0,0);body.rotation.set(0,0,0)};
+try{best=+localStorage.getItem('whip-kritzler-best')||0}catch{}
+const reset=()=>{d=0;x=0;vx=0;v=0;vy=0;whip=wv=top=dist=roll=0;lb=lbv=lnv=crv=pv=bw=bwv=rv=hx=hxv=0;ts=1;shake=lean=0;crouch=0;offT=0;bits=null;root.add(piv);piv.rotation.set(0,0,0);piv.scale.set(1,1,1);ca=0;y=T(0);pit=atan2(T(.5)-T(-.5),1);vy=5*sin(pit);seat();for(const w of WH)w.c=SAG;root.visible=true;piv.position.set(0,1,-.42);body.position.set(0,0,0);body.rotation.set(0,0,0)};
 const big=(a,b='')=>{const e=$('big');e.textContent=a;if(b){const s=document.createElement('small');s.textContent=b;e.append(s)}};
-const begin=async()=>{try{if(window.DeviceOrientationEvent?.requestPermission&&!gyOn)await DeviceOrientationEvent.requestPermission()}catch{}asked=true;
- reset();zero=gy;zf=gf;mode='run';v=5;$('card').classList.add('off');$('gauge').classList.remove('off');big('Los!');setTimeout(()=>{if(mode==='run')big('')},900);go.blur();setTimeout(()=>{if(gyOn&&zero===null){zero=gy;zf=gf}},400)};
+let calOk=false,cs='',hold=0,old=null,calT=0,tmp=null;const DOE='ontouchstart'in window&&window.DeviceOrientationEvent;
+// Ablauf: hold (Haltung) -> R (rechts vormachen) -> R0 (zur Mitte) -> B (zurück vormachen) -> B0 -> W (Whip ansehen)
+const STEP={hold:['So steuerst du','Halte das Handy so, wie du fahren willst, und tippe dann auf Weiter.'],R:['Mach rechts vor','Beweg das Handy so, wie du nach rechts steuern willst, und halt kurz still.'],R0:['Rechts ist gemerkt','Jetzt wieder zurück in die Mitte.'],B:['Mach Zurücklehnen vor','Beweg das Handy so, als würdest du das Vorderrad hochziehen, und halt kurz still.'],B0:['Zurücklehnen ist gemerkt','Jetzt wieder zurück in die Mitte.'],W:['Probier den Whip','']};
+const say2=(t,p)=>{$('txt').children[0].textContent=t;$('txt').children[1].textContent=p};
+const btn=l=>{const b=$('cb');b.textContent='';l.forEach(([t,f,m])=>{const e=document.createElement('button');e.textContent=t;e.onclick=f;if(m)e.className='m';b.append(e)})};
+const calib=n=>{cs=n;hold=0;old=null;calT=0;if(mode!=='cal'){reset();mode='cal';v=0;center();settle=.3;Qm=null;$('txt').innerHTML='<h2></h2><p></p><div id="cb"></div>';for(const i of['go','sC','set'])$(i).classList.add('off');$('gauge').classList.add('off');$('card').classList.remove('off');big('')}
+ const weg=()=>{learn=null;center();calib('W')};
+ if(n==='W'){say2('Probier den Whip',gyOn?'Beweg das Handy wie beim Lenken und Lehnen. Dreht das Rad so herum, wie du es willst?':'Zieh den Finger zur Seite oder drück eine Pfeiltaste. Dreht das Rad so herum, wie du es willst?');btn([['Whip andersrum',()=>{wdir*=-1;sv()}],...(gyOn?[['Neu vormachen',()=>calib('hold')]]:[]),['Passt, losfahren',()=>{calOk=true;sv();for(const i of['go','sC','set'])$(i).classList.remove('off');ride()},1]]);return}
+ say2(...STEP[n]);btn(n==='hold'?[['Standard nehmen',weg],['Weiter',()=>{learn=null;center();settle=.25;Qm=null;tmp={};calib('R')},1]]:[['Standard nehmen',weg]])};
+const teach=rt=>{if(!gyOn||!Q0||settle>0||cs==='hold'||cs==='W')return;const w=vec(),l=hypot(...w);if(cs==='R0'||cs==='B0'){if(l<9){calT+=rt;if(calT>.25)calib(cs==='R0'?'B':'W')}else calT=0;return}
+ const sp=old?hypot(w[0]-old[0],w[1]-old[1],w[2]-old[2])/rt:99;old=w;if(l>14&&sp<30){hold+=rt;if(hold>.4){const u=unit(w),g=cl(28/l,.7,1.8);
+  if(cs==='R'){tmp={r:u,gr:g};nR=u;gR=g;const e=[1,0,0],c=dot(u,e);nB=abs(c)>.8?unit([0,1,-1]):unit(e.map((q,i)=>q-c*u[i]));gB=1;read();try{navigator.vibrate?.(25)}catch{}calib('R0')}
+  else if(abs(dot(u,tmp.r))>.8){say2('Das war fast dasselbe wie rechts','Geh in die Mitte und mach für Zurücklehnen eine andere Bewegung vor.');hold=-1.2}
+  else{learn={...tmp,b:u,gb:g};nB=u;gB=g;read();try{navigator.vibrate?.(25)}catch{}calib('B0')}}}else if(hold>0)hold=0;else if(hold<0)hold=min(0,hold+rt)};
+const calStep=dt=>{teach(dt/ts);const A=cs==='W',L=cs==='R'||cs==='R0',Z=cs==='B0'||A;steer+=(cl(raw,-1,1)-steer)*min(1,dt*9);const t=A?wdir*1.95*Math.tanh(aim*1.9*sens/1.95):0;
+ lnv+=(((cs==='R0'?-steer*.42:0)-lean)*95-lnv*16)*dt;lean+=lnv*dt;vx=-lean*9;x+=(-lean*3.6-x)*min(1,dt*4);
+ wv+=((t-whip)*30-wv*8)*dt;whip+=wv*dt;roll+=(whip*.85-roll)*min(1,dt*9);bw+=(whip-bw)*min(1,dt*5);hx+=(lean*.16-hx)*min(1,dt*6);
+ pit+=(atan2(T(.5)-T(-.5),1)+(Z?lb*.6:0)-pit)*min(1,dt*7);y+=(T(0)+(A?1:cs==='B0'?.5:0)-y)*min(1,dt*4)};
+const perm=async()=>{try{if(window.DeviceOrientationEvent?.requestPermission&&!gyOn)await DeviceOrientationEvent.requestPermission()}catch{}asked=true;if(DOE&&!gyOn)await new Promise(q=>setTimeout(q,400))};
+const begin=async()=>{await perm();gyOn&&!calOk?calib('hold'):ride()};
+const ride=()=>{reset();center();settle=.5;Qm=null;mode='run';v=5;$('card').classList.add('off');$('gauge').classList.remove('off');big('Los!',gyOn?'':DOE?'Finger ziehen zum Lenken':'');setTimeout(()=>{if(mode==='run')big('')},gyOn?900:1800);go.blur()};
 go.onclick=begin;
-const SK2='downhill-kritzler-steuerung',ui2=()=>{$('sS').textContent='Lenkung: '+(sdir>0?'normal':'umgekehrt');$('sW').textContent='Whip: '+(wdir<0?'mit dem Handy':'gegen das Handy');$('sF').textContent='Vor und zurück: '+(fdir>0?'normal':'umgekehrt');$('sE').value=sens};
-try{const o=JSON.parse(localStorage.getItem(SK2));if(o){sdir=o.s===-1?-1:1;wdir=o.w===1?1:-1;fdir=o.f===-1?-1:1;sens=cl(+o.e||1,.5,1.8)}}catch{}
-const sv=()=>{ui2();try{localStorage.setItem(SK2,JSON.stringify({s:sdir,w:wdir,f:fdir,e:sens}))}catch{}};ui2();
-$('sS').onclick=()=>{sdir*=-1;sv()};$('sW').onclick=()=>{wdir*=-1;sv()};$('sF').onclick=()=>{fdir*=-1;sv()};$('sE').oninput=e=>{sens=+e.target.value;sv()};
-const result=(title,ok,sub)=>{mode='done';const deg=Math.round(top*180/PI),pts=ok?Math.round((deg*10+dist*20)*ok):0,neu=pts>best;if(neu){best=pts;try{localStorage.setItem('downhill-kritzler-best',best)}catch{}}
+const SK2='whip-kritzler-steuerung',ui2=()=>{$('sW').textContent='Whip: '+(wdir<0?'normal':'andersrum');$('sE').value=sens};
+try{const o=JSON.parse(localStorage.getItem(SK2));if(o){wdir=o.w===1?1:-1;calOk=o.c===true;const L=o.l,ok=q=>Array.isArray(q)&&q.length===3&&q.every(Number.isFinite);if(L&&ok(L.r)&&ok(L.b)&&L.gr>0&&L.gb>0)learn=L;sens=cl(+o.e||1,.5,1.8)}}catch{}
+const sv=()=>{ui2();try{localStorage.setItem(SK2,JSON.stringify({w:wdir,e:sens,c:calOk,l:learn}))}catch{}};ui2();
+$('sW').onclick=()=>{wdir*=-1;sv()};$('sC').onclick=async()=>{await perm();calib(gyOn?'hold':'W')};$('sE').oninput=e=>{sens=+e.target.value;sv()};
+const result=(title,ok,sub)=>{mode='done';const deg=Math.round(top*180/PI),pts=ok?Math.round((deg*10+dist*20)*ok):0,neu=pts>best;if(neu){best=pts;try{localStorage.setItem('whip-kritzler-best',best)}catch{}}
  $('txt').innerHTML=`<h2></h2><p></p><dl><div><dt>Whip</dt><dd>${deg}°</dd></div><div><dt>Weite</dt><dd>${dist.toFixed(1).replace('.',',')} m</dd></div><div><dt>Punkte</dt><dd>${pts}</dd></div><div><dt>Rekord</dt><dd>${best}</dd></div></dl>`;$('txt').children[0].textContent=title;$('txt').children[1].textContent=sub+(neu?' Neuer Rekord!':'');
  go.textContent='Nochmal';$('card').classList.remove('off');$('gauge').classList.add('off');big('')};
 let last={};
-const crash=(t,s)=>{mode='crash';end=1.9;last={t,s};big('Autsch!');shake=.5;puff(x,y,-d,16);bits={v:max(3,v*.55),a:(whip>=0?1:-1)*(3+rnd()*3),h:0,hv:3.4}};
+const floor=(x,d)=>d>=LIP&&d<LAND||abs(x-cx(d))>HW+.05?ter(x,d):T(d);
+const crash=(t,s,way='side')=>{const u=max(3,v);mode='crash';end=2.3;last={t,s};big('Autsch!');shake=.5;puff(x,y,-d,16);const q=whip>=0?1:-1;root.updateMatrixWorld(true);sc.attach(piv);
+ bits={v:u*.6,q,h:0,hv:way==='front'?4.2:2.6,r0:pit,tx:way==='front'?-1.5:way==='back'?1.42:-.25,tz:way==='side'?-q*1.42:q*.25,ry:q*(.5+rnd()*.6),bv:V(vx*.5+q*(1+rnd()*1.6),way==='front'?3.4:2.4,-u*(way==='back'?.95:.72)),sx:way==='front'?-5:way==='back'?4:(rnd()-.5)*4,sy:q*(2+rnd()*3),dn:0}};
 let okF=1,okT='';
 const tuckA=()=>min(1,abs(whip))*.35;
 const step=dt=>{
  input(dt);tm+=dt;
+ if(mode==='cal')calStep(dt);
  if(mode==='run'||mode==='out'){
-  steer+=(cl(raw,-1,1)-steer)*min(1,dt*9);const s=(T(min(d+.4,LIP-.01)>d?d:d),d<LIP-.5||d>LAND+.5)?((T(d+.4)??T(d))-T(d))/.4:.5;
+  const vx0=vx;steer+=(cl(raw,-1,1)-steer)*min(1,dt*9);const s=(T(min(d+.4,LIP-.01)>d?d:d),d<LIP-.5||d>LAND+.5)?((T(d+.4)??T(d))-T(d))/.4:.5;
   const o=x-cx(d),off=abs(o)>HW+.15;
-  v+=(-9.81*s/hypot(1,s)-.0042*v*v-lb*.35-(off?.35*v+1:0)+(v<7?3:0))*dt;v=max(v,mode==='out'&&d>205?0:2.5);if(mode==='out'&&d>196)v-=min(v,9*dt);
+  v+=(-9.81*s/hypot(1,s)-.0042*v*v+(d>26&&d<68?lb*(s-SM(d))*17:-lb*.2)-(off?.35*v+1:0)+(v<7?3:v<9.5&&d<24?1:0))*dt;v=max(v,mode==='out'&&d>205?0:2.5);if(mode==='out'&&d>196)v-=min(v,9*dt);
   vx+=(-lean/.42*7.2*min(1,v/9)-vx)*min(1,dt*(off?3.5:8));x+=vx*dt;d+=v/hypot(1,s)*dt;
   if(mode==='out'){x=cl(x,-HW+.3,HW-.3)}else{const l=cl(x-cx(d),-5.4,5.4);if(l!==x-cx(d)){x=cx(d)+l;vx*=.5}}
   if(mode==='run'&&d>101&&abs(x)>HW+.1){y=ter(x,d);crash('Am Kicker vorbei','Vor dem Absprung mittig auf dem Trail bleiben.');return}
   offT=off?offT+dt:0;if(off){shake=max(shake,.12);if(rnd()<dt*25)puff(x,y,-d+.5,1)}else if(v>11&&rnd()<dt*7)puff(x,y,-d+.6,1);
-  if(mode==='run'&&d>=LIP){mode='air';y=T(LIP);const a=atan2(.5,1);{const p=cl(lbv*.16+lb*.35,-.7,1);vy=v*sin(a)*(1+.17*p);pv=.25+p*.5}lipV=v;v*=cos(a);vx*=.25;top=0;whip=0;roll=0;wv=wdir*steer*1.6;big('');return}
-  const ty=off?ter(x,d):T(d)??y;y+=(ty-y)*(off?min(1,dt*18):1);
-  const g=off?(ter(x,d+.6)-ter(x,d-.6))/1.2:s;pit+=(Math.atan(g)-pit)*min(1,dt*14);lnv+=((-steer*.42-lean)*95-lnv*16)*dt;lean+=lnv*dt;
-  // Federung und Beine: Druck aus der Krümmung, dazu kleine Schläge vom Boden
-  const s3=d<LIP-2||d>LAND?((T(d+1.6)??T(d))-(T(d+1.2)??T(d)))/.4:.5,press=cl(v*v*(s3-s)/1.2*.055,-.3,.8),hump=d>LIP-3.5&&d<LIP?-.45:0;
-  crv+=((.25+press+hump-crouch)*110-crv*(mode==='out'?10:14)+(rnd()-.5)*v*(off?9:2.6))*dt;crouch=cl(crouch+crv*dt,-.35,1.7);
-  wv+=((0-whip)*85-wv*13)*dt;whip+=wv*dt;roll+=(whip*.8-roll)*min(1,dt*12);
+  if(mode==='run'&&d>=LIP){mode='air';const a=atan2(.5,1);{const p=cl(lbv*.16+lb*.35,-.7,1);vy=v*sin(a)*(1+.17*p);pv=cl(pv,-.3,.6)*.4+.15+p*.5}lipV=v;v*=cos(a);vx*=.25;top=0;wv+=wdir*steer*2.4;rv+=wdir*steer*1.6;big('');return}
+  // Jedes Rad federt für sich; Höhe und Nicken des Rads ergeben sich daraus
+  let ac=0;for(const w of WH){const q=d+w.s*WB,t=T(q),h=t===null?-1e3:(off?ter(x,q)+.05:t)+rough(q)*(off?2.2:1),hv=cl((h-w.h)/dt,-12,12);w.h=h;let c=h+SAG-w.y,a=0;
+   if(c>0){a=max(0,KS*c+14*(hv-w.v)+(c>.15?2400*(c-.15):0));if(c>.22){w.y=h+SAG-.22;w.v=max(w.v,hv)}}
+   w.v+=(a-GR)*dt;w.y+=w.v*dt;w.c=cl(c,-.05,.21);ac+=(a-GR)*.5}
+  y=(WH[0].y+WH[1].y)/2;{const p=Math.atan((WH[1].y-WH[0].y)/(2*WB));pv=(p-pit)/dt;pit=p}
+  lnv+=((-steer*.42-lean)*95-lnv*16)*dt;lean+=lnv*dt;
+  // Fahrer als eigene Masse: Beine und Hüfte geben nach, wenn das Rad unter ihm beschleunigt
+  const hump=d>LIP-3.5&&d<LIP?-.5:0,al=(vx-vx0)/dt;
+  crv+=((.25-lb*.1+hump-crouch)*80-crv*12+cl(ac,-12,45)*2.6)*dt;crouch+=crv*dt;if(crouch>1.7||crouch<-.35){crouch=cl(crouch,-.35,1.7);crv*=-.1}
+  hxv+=((lean*.16-hx)*70-hxv*10-cl(al,-25,25)*.32)*dt;hx=cl(hx+hxv*dt,-.16,.16);
+  // Das Heck schiebt in Kurven leicht nach außen und pendelt sich nach der Landung ein
+  {const slip=-steer*abs(steer)*.2*min(1,v/13)*(off?1.8:1),a=(slip-whip)*85-wv*(off?8:11.5);wv+=a*dt;whip+=wv*dt;bwv+=(-a*.2+(whip-bw)*45-bwv*10)*dt;bw+=bwv*dt;rv+=((whip*.55-roll)*110-rv*15)*dt;roll+=rv*dt}
   if(mode==='out'&&(v<.3||d>232))result(okT,okF,okF>1?'Butterweich, genau in die Landung gedrückt. 20 % Bonus.':okF===1?'Sauber gestanden. Drück die Nase passend zum Hang, dann gibt es Bonus.':'Gestanden, aber knapp. Früher gerade stellen gibt volle Punkte.');
  }else if(mode==='air'){
   vy-=9.81*dt;d+=v*dt;y+=vy*dt;x+=vx*dt;x=cl(x,-HW+.2,HW-.2);steer+=(0-steer)*min(1,dt*8);lnv+=((0-lean)*34-lnv*9)*dt;lean+=lnv*dt;
-  const want=wdir*1.95*Math.tanh(aim*1.9*sens/1.95);wv+=((want-whip)*36-wv*8.8)*dt;whip+=wv*dt;roll+=(whip*(.8+.3*lb)-roll)*min(1,dt*6);top=max(top,abs(whip));
+  const want=wdir*1.95*Math.tanh(aim*1.9*sens/1.95);// Drehende Räder sind Kreisel: Umlegen zieht das Heck raus, Aufrichten holt es zurück
+  const H=1.9*lipV/14,aw=(want-whip)*31-wv*9.6+H*rv,ar=(want*(.82+.3*lb)-roll)*44-rv*10-H*wv*.5;wv+=aw*dt;rv+=ar*dt;whip+=wv*dt;roll+=rv*dt;
+  bwv+=(-aw*.24+(whip-bw)*24-bwv*7)*dt;bw+=bwv*dt;hxv+=((want*.05-hx)*40-hxv*8-ar*.006)*dt;hx=cl(hx+hxv*dt,-.16,.16);for(const w of WH)w.c+=(-.045-w.c)*min(1,dt*14);top=max(top,abs(whip));
   const down=Math.atan2(vy,v);pv+=((cl(down*.66,-.4,.46)+lb*.6-pit)*24-pv*8)*dt;pit+=pv*dt;crv+=((.08+tuckA()-crouch)*40-crv*9)*dt;crouch+=crv*dt;
-  const ty=d>=LAND?T(d):B(d);if(y<=ty||(d>=LAND&&d<LAND+.4&&y<T(LAND))){dist=d-LIP;const g=abs(whip);
-   if(d<LAND+.4){y=max(y,ty);crash('Zu kurz','Bleib in der Anfahrt auf dem Trail, im Gras verlierst du Tempo.');return}
-   y=ty;if(g>.6){crash('Quer gelandet',`Noch ${Math.round(g*180/PI)}° verdreht. Etwas früher zurückkippen.`);return}
+  const ty=d>=LAND?T(d):B(d),tip=d>=LAND+WB+.1?max(...WH.map(w=>T(d+w.s*WB)-w.s*WB*sin(pit))):ty;if(y<=tip||(d>=LAND&&d<LAND+.4&&y<T(LAND))){dist=d-LIP;const g=abs(whip);
+   if(d<LAND+.4){y=max(y,ty);crash('Zu kurz','Bleib in der Anfahrt auf dem Trail, im Gras verlierst du Tempo.','front');return}
+   y=d>=LAND+WB+.1?tip:ty;if(g>.6){crash('Quer gelandet',`Noch ${Math.round(g*180/PI)}° verdreht. Etwas früher zurückkippen.`);return}
    const sl=Math.atan((T(d+.5)-T(d))/.5),nose=pit-sl;
-   if(nose<-.5){crash('Über den Lenker','Die Nase war zu tief. In der Luft weniger weit nach vorn lehnen.');return}
-   if(nose>.8){crash('Hinten rüber','Das Vorderrad war zu hoch. Vor der Landung nach vorn lehnen.');return}
-   const imp=cl(v*Math.tan(sl)-vy,0,9);smooth=abs(nose);mode='out';okF=g<.3&&nose>-.28&&nose<.45?(abs(nose)<.12&&g<.15?1.2:1):.6;pv=0;v=hypot(v,vy)*.93;const dg=top*180/PI;okT=dg>80?'Monster-Whip!':dg>50?'Fetter Whip!':dg>20?'Schöner Whip!':'Sicher gelandet';crv=2.5+imp*(.9+smooth);shake=.1+smooth*.4+imp*.02;puff(x,y,-d,14);big(okT,Math.round(dg)+'° und '+dist.toFixed(1).replace('.',',')+' m');hit=1;setTimeout(()=>{if(mode==='out')big('')},2200)}
- }else if(mode==='crash'){end-=dt;const b=bits;b.v*=1-dt*1.5;d+=b.v*dt;b.hv-=9.81*dt;b.h+=b.hv*dt;if(b.h<0){b.h=0;if(abs(b.hv)>1.2)puff(x,y,-d,4);b.hv*=-.4;b.a*=.65}y=d>=LIP&&d<LAND?B(d):T(d)&&abs(x-cx(d))<HW+.1?T(d):ter(x,d);if(end<=0)result(last.t,0,last.s)}
- bw+=(whip-bw)*min(1,dt*4.5);
+   if(nose<-.5){crash('Über den Lenker','Die Nase war zu tief. In der Luft weniger weit nach vorn lehnen.','front');return}
+   if(nose>.8){crash('Hinten rüber','Das Vorderrad war zu hoch. Vor der Landung nach vorn lehnen.','back');return}
+   const imp=cl(v*Math.tan(sl)-vy,0,9);smooth=abs(nose);mode='out';seat();okF=g<.3&&nose>-.28&&nose<.45?(abs(nose)<.12&&g<.15?1.2:1):.6;v=hypot(v,vy)*.93;const dg=top*180/PI;okT=dg>80?'Monster-Whip!':dg>50?'Fetter Whip!':dg>20?'Schöner Whip!':'Sicher gelandet';crv+=1+imp*.35;shake=.1+smooth*.4+imp*.02;puff(x,y,-d,14);big(okT,Math.round(dg)+'° und '+dist.toFixed(1).replace('.',',')+' m');hit=1;setTimeout(()=>{if(mode==='out')big('')},2200)}
+ }else if(mode==='crash'){end-=dt;const b=bits,p=piv.position;b.v*=1-dt*(b.h>.02?.3:2.1);d+=b.v*dt;b.hv-=9.81*dt;b.h+=b.hv*dt;if(b.h<0){b.h=0;if(b.hv<-1.2)puff(x,y,-d,4);b.hv*=-.32}const fy=floor(x,d);y+=(fy-y)*min(1,dt*9);
+  // Das Rad fliegt für sich weiter und bleibt auf der Seite liegen
+  b.bv.y-=9.81*dt;p.addScaledVector(b.bv,dt);const gy1=floor(p.x,-p.z)+.4;if(p.y<gy1){p.y=gy1;if(b.bv.y<-1.5)puff(p.x,gy1-.4,p.z,3);b.bv.y*=-.34;b.bv.x*=.75;b.bv.z*=.72;b.sx*=.5;b.sy*=.6;b.dn=1}
+  piv.rotation.y+=b.sy*dt;if(b.dn){const c=min(1,dt*6);b.bv.x*=1-dt*1.6;b.bv.z*=1-dt*1.6;b.sy*=1-dt*3;piv.rotation.x+=(Math.round(piv.rotation.x/(2*PI))*2*PI-piv.rotation.x)*c;piv.rotation.z+=((piv.rotation.z>=0?1:-1)*1.4-piv.rotation.z)*c}else{piv.rotation.x+=b.sx*dt;piv.rotation.z+=b.q*1.5*dt}
+  if(end<=0)result(last.t,0,last.s)}
+ if(mode==='run'&&v<9.5&&d<24)ca-=dt*(5+v*.45);else{const t=Math.floor(ca/PI+1e-6)*PI;ca+=(t-ca)*min(1,dt*5)}
  rollA-=(mode==='air'?lipV:v)*dt/.38;
  shake=max(0,shake-dt*1.1);for(let k=0;k<DN;k++){const q=dv[k];if(q.l<=0)continue;q.l-=dt;q.v.y-=3*dt;dp[k*3]+=q.v.x*dt;dp[k*3+1]+=q.v.y*dt;dp[k*3+2]+=q.v.z*dt;if(q.l<=0)dp[k*3+1]=-999}};
 // ---------- Bild
 const cp=V(0,3,6),cl3=V(0,1,-5);let snapCam=true,W=1,H=1,side=.0;
 const view=dt=>{
  root.position.set(x,y,-d);root.rotation.set(pit,mode==='air'?0:-atan2(vx,max(6,v))*.8,lean);
- if(bits){const b=bits,t=1.9-end;root.position.y+=b.h*.6;root.rotation.set(pit-t*2*max(0,1-t*.4),b.a*.35*min(1,t*1.5),cl(b.a*t,-1.45,1.45))}
+ if(bits){const b=bits;const t1=2.3-max(0,end),k=1-Math.exp(-t1*4.5);root.position.y+=b.h+.1*k;root.rotation.set(mix(b.r0,b.tx,k),b.ry*k,b.tz*k)}
  wR.rotation.x=wF.rotation.x=rollA;pose(tm,whip,mode==='menu'||mode==='done'?3:mode==='air'?16:v);
  const port=H>W,air=mode==='air',back=mode==='menu'?3.9:air?4.4:4.1+v*.05,sd=mode==='menu'?1.7:0;side+=((air?-cl(whip,-1,1)*1.7:0)-side)*min(1,dt*2);
  const gy0=air?y:(T(d>=LAND?max(LAND,d-back):max(-39,min(d,LIP)-back))??y),tx=x*(air?1:.82)+sd+side,wantP=V(tx,(air?y+1.75:mode==='menu'?y+1.75:max(y+2.15,gy0+1.5)),-d+back),wantL=V(x*.95,y+(air?.95:1.15)+(mode==='menu'?-.15:0),-d-(air?1.5:3.4)*(mode==='menu'?.1:1));
@@ -257,8 +317,9 @@ const view=dt=>{
  
  ren.render(sc,cam)};
 const size=()=>{W=innerWidth;H=innerHeight;ren.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()};addEventListener('resize',size);
-let lt=0,acc=0;const DT=1/120;
-const tick=n=>{const dt=min(.05,(n-lt)/1000||0);lt=n;ts+=((mode==='air'?.6:1)-ts)*min(1,dt*(mode==='air'?3:4.5));acc+=dt*ts;while(acc>=DT){step(DT);acc-=DT}view(max(dt,.001));requestAnimationFrame(tick)};
+let lt=0,pr=min(devicePixelRatio||1,2),slow=0,cnt=0;const DT=1/120;
+const advance=dt=>{ts+=((mode==='air'?.7:1)-ts)*min(1,dt*(mode==='air'?3:4.5));const t=dt*ts,n=max(1,Math.ceil(t/DT));for(let i=0;i<n;i++)step(t/n)};
+const tick=n=>{const gap=(n-lt)/1000||0,dt=cl(gap,.001,.05);lt=n;if(gap<.3){slow+=(gap-slow)*.04;if(++cnt>70&&slow>.023){cnt=0;if(pr>1){pr=max(1,pr-.35);ren.setPixelRatio(pr);size()}else sun.castShadow=false}}advance(dt);view(dt);requestAnimationFrame(tick)};
 const start=()=>{arch(3.5,'START',YE);arch(192,'ZIEL','#f7f4ea');size();reset();go.disabled=false;go.textContent='Losfahren';setTimeout(()=>{if(!gyOn)note()},1200);requestAnimationFrame(tick)};
 let up=false;const once=()=>{if(!up){up=true;start()}};(document.fonts?.load?document.fonts.load('700 40px "Cabin Sketch"'):Promise.resolve()).then(once,once);setTimeout(once,1500);
 }}
