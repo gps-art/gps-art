@@ -233,7 +233,7 @@ button,input,select{font:inherit;color:inherit}
         <h3 data-i18n="calc">Berechnung</h3>
         <div class="kv wide"><label for="engine" data-i18n="engine">Routing-Dienst</label><select id="engine"><option value="auto" data-i18n="e_auto">Automatisch – beide vergleichen</option><option value="valhalla" data-i18n="e_valhalla">Nur Valhalla</option><option value="brouter" data-i18n="e_brouter">Nur BRouter</option></select></div>
         <div class="kv wide"><label for="method" data-i18n="method">Methode</label><select id="method"><option value="auto" data-i18n="m_auto">Automatisch – beste von beiden</option><option value="abgleich" data-i18n="m_abgleich">Nur Kartenabgleich</option><option value="wegpunkte" data-i18n="m_wegpunkte">Nur Wegpunkte</option></select></div>
-        <label class="opt"><input type="checkbox" id="spurs"><span data-i18n="spurs">Sackgassen &amp; Schlenker entfernen, die nichts zur Figur beitragen</span></label>
+        <label class="opt"><input type="checkbox" id="spurs"><span data-i18n="spurs">Abstecher entfernen – lieber gerade fahren, nur echte Spitzen der Figur bleiben</span></label>
         <div class="kv"><label for="depth" data-i18n="depth">Suchtiefe</label><select id="depth"><option value="schnell" data-i18n="d_schnell">Schnell (empfohlen)</option><option value="normal" data-i18n="d_normal">Normal</option><option value="gruendlich" data-i18n="d_gruendlich">Gründlich</option></select></div>
         <div class="kv"><label for="nVar" data-i18n="nVar">Angezeigte Routen</label><select id="nVar"><option>2</option><option>3</option><option>4</option><option>6</option></select></div>
         <div class="kv"><label for="rotFix" data-i18n="rotFix">Feste Ausrichtung (Grad, leer = automatisch)</label><input type="number" id="rotFix" min="-180" max="180" step="5" placeholder="auto"></div>
@@ -242,7 +242,7 @@ button,input,select{font:inherit;color:inherit}
         <div class="kv wide"><label for="brsrv" data-i18n="brsrv">Routing-Server (BRouter)</label><input type="url" id="brsrv"></div>
         <div class="kv"><label for="chunk"><span data-i18n="chunk">Max. Punkte pro Server-Anfrage</span> <span style="display:block;font-size:11px;color:var(--mute)" data-i18n="chunkHint">technische Grenze, beeinflusst die Form nicht</span></label><input type="number" id="chunk" min="2" max="10"></div>
         <div class="kv"><label for="pause" data-i18n="pause">Pause zwischen Anfragen (ms)</label><input type="number" id="pause" min="0" max="5000" step="100"></div>
-        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17i</p>
+        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17j</p>
       </div>
     </details>
 
@@ -632,6 +632,17 @@ const Core = (() => {
   function removeSpurs(r, s, o = {}) {
     const tol = o.tol || 18, maxSpur = o.maxSpur || 4000, minTip = o.minTip || 35;
     const stS = Math.max(20, plen(s) / 700), shapeS = resample(s, stS);
+    // scharfe Umkehrstellen der Figur (Richtungswechsel >= 120° über ca. ±60 m)
+    const bbS = bbox(s), diagS = Math.hypot(bbS[2] - bbS[0], bbS[3] - bbS[1]);
+    const band = o.band || Math.max(45, 0.02 * diagS), band2 = Math.max(60, 0.03 * diagS), tipR = o.tipR || Math.max(80, 0.03 * diagS), figL = plen(s);
+    const tips = []; { const k = Math.max(2, Math.round(60 / stS));
+      for (let t = 0; t < shapeS.length; t++) {
+        const a = shapeS[Math.max(0, t - k)], b = shapeS[t], cc = shapeS[Math.min(shapeS.length - 1, t + k)];
+        const v1 = [b[0] - a[0], b[1] - a[1]], v2 = [cc[0] - b[0], cc[1] - b[1]], l1 = Math.hypot(...v1), l2 = Math.hypot(...v2);
+        if (!l1 || !l2) { if (t === 0 || t === shapeS.length - 1) tips.push(b); continue; }   // offene Enden (Text) zählen als Spitze
+        const ang = Math.acos(Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / (l1 * l2)))) * 180 / Math.PI;
+        if (ang >= 120) tips.push(b);
+      } }
     let idx = r.map((_, i) => i), removed = 0; const keptKeys = new Set();
     for (let iter = 0; iter < 60; iter++) {
       const p = idx.map(i => r[i]), n = p.length; if (n < 5) break;
@@ -671,20 +682,33 @@ const Core = (() => {
         const smp = resample(out, 15); let near = 0; for (const q of smp) if (polyDist(q, back) < tol + 7) near++;
         if (near / smp.length < 0.9 && cum[j2] - cum[i] > (o.maxLoop || 1500)) { j = Math.max(j, j2); continue; }
         const kk = idx[i] + '-' + idx[j2]; if (keptKeys.has(kk)) { j = Math.max(j, j2); continue; }
-        // Qualitätsprüfung: zeichnet das Stück wirklich einen Teil der Figur nach?
-        // Behalten nur, wenn es auf nennenswerter Länge ENTLANG der Figur läuft (Buchstabenstrich, Sternspitze).
-        // Ein Stichweg, der nur Richtung Figur ragt, verbessert höchstens einen Punkt -> wird entfernt.
-        const rest = p.slice(0, i + 1).concat(p.slice(j2));
-        const spur = p.slice(i, j2 + 1);
-        let worse = 0, covered = 0;
-        for (const q of shapeS) {
-          const dSpur = polyDist(q, spur); if (dSpur > 250) continue;
-          const dRest = polyDist(q, rest);
-          if (dSpur + 1 < dRest) worse = Math.max(worse, dRest - dSpur);
-          if (dSpur < 90 && dSpur < 0.6 * dRest && dRest - dSpur > 30) covered += stS;
+        // Behalten nur, wenn der Stich eine Spitze der Figur zeichnet (Sternspitze, Fuß, Buchstabenstrich):
+        // Seine Spitze liegt an einer Stelle, an der die Figur selbst scharf umkehrt, und er läuft dabei an der Figur entlang.
+        // Alle anderen Abstecher („kurz auf die Figur und zurück“) werden entfernt – lieber gerade fahren.
+        // Runde (kein deckungsgleicher Rückweg, z. B. ein „O“): behalten, wenn sie an der Figur entlangläuft.
+        // Hin und zurück: nur, wenn er an der Figur ENTLANG läuft (nicht quer auf sie zu) und an einer Spitze endet
+        // bzw. die Figur diesen Strich selbst zweimal fährt – oder wenn er ein großes Stück der Figur zeichnet.
+        const isOutBack = near / smp.length >= 0.9, tipOk = tips.some(q => hyp(q, p[m]) < tipR);
+        const chk = resample(isOutBack ? out : p.slice(i, j2 + 1), 15);
+        let near2 = 0, par = 0, twice = 0;
+        for (let k = 0; k < chk.length; k++) {
+          const q = chk[k]; let bt = 0, bd = Infinity;
+          for (let t = 0; t < shapeS.length; t++) { const dd = hyp(q, shapeS[t]); if (dd < bd) { bd = dd; bt = t; } }
+          if (bd >= band2) continue;
+          near2++;
+          // Richtung von Stich und Figur vergleichen (ungerichtet, < 50°)
+          const q2 = chk[Math.min(chk.length - 1, k + 1)], q1 = chk[Math.max(0, k - 1)], f2 = shapeS[Math.min(shapeS.length - 1, bt + 2)], f1 = shapeS[Math.max(0, bt - 2)];
+          const u = [q2[0] - q1[0], q2[1] - q1[1]], w = [f2[0] - f1[0], f2[1] - f1[1]], lu = Math.hypot(...u), lw = Math.hypot(...w);
+          if (lu && lw && Math.abs(u[0] * w[0] + u[1] * w[1]) / (lu * lw) > 0.64) par++;
+          // läuft die Figur hier selbst zweimal entlang (Hin-und-zurück-Strich, z. B. bei Buchstaben)?
+          let groups = 0, last = -1e9; for (let t = 0; t < shapeS.length; t++) if (hyp(q, shapeS[t]) < band) { if (t - last > 2 * band / stS + 1) groups++; last = t; }
+          if (groups >= 2) twice++;
         }
-        const isOutBack = near / smp.length >= 0.9, len = cum[j2] - cum[i], need = (isOutBack ? len / 2 : len) * (o.needCover || 0.5);
-        if (worse > (o.maxWorse || 40) && covered >= need) { keptKeys.add(kk); j = Math.max(j, j2); continue; } // zeichnet Figur -> behalten
+        const n2 = chk.length || 1, along = par / n2, nearF = near2 / n2, retrace = twice / n2 >= 0.5;
+        const big = (cum[m] - cum[i]) >= Math.max(600, 0.05 * figL);
+        const keep = isOutBack ? (((tipOk || retrace) && along >= 0.5) || (big && nearF >= 0.35)) : nearF >= 0.5;
+        if (o.debug) o.debug.push({ len: Math.round(cum[j2] - cum[i]), isOutBack, tipOk, retrace, big, along: +along.toFixed(2), nearF: +nearF.toFixed(2), keep });
+        if (keep) { keptKeys.add(kk); j = Math.max(j, j2); continue; }
         found = [i, j2];
       }
       if (!found) break;
@@ -955,7 +979,7 @@ const I18N = {
     more: 'Weitere Optionen', placement: 'Lage der Figur', modeA_b: 'Start liegt auf der Figur', modeA_t: ' – sauberste Zeichnung, Start = Ziel',
     modeB_b: 'Figur im Umkreis', modeB_upto: ' – Einstieg bis ', modeB_t: ' km vom Start. Die Route enthält nur die Figur, den Weg zum Einstieg planst du selbst.', figKm: 'Figur {km} km',
     calc: 'Berechnung', method: 'Methode', m_auto: 'Automatisch – beste von beiden', m_abgleich: 'Nur Kartenabgleich', m_wegpunkte: 'Nur Wegpunkte',
-    spurs: 'Sackgassen & Schlenker entfernen, die nichts zur Figur beitragen',
+    spurs: 'Abstecher entfernen – lieber gerade fahren, nur echte Spitzen der Figur bleiben',
     depth: 'Suchtiefe', d_schnell: 'Schnell (empfohlen)', d_normal: 'Normal', d_gruendlich: 'Gründlich', nVar: 'Angezeigte Routen', rotFix: 'Feste Ausrichtung (Grad, leer = automatisch)',
     tech: 'Technik', srv: 'Routing-Server (Valhalla)', chunk: 'Max. Punkte pro Server-Anfrage', chunkHint: 'technische Grenze, beeinflusst die Form nicht', pause: 'Pause zwischen Anfragen (ms)',
     fine: 'Routing & Höhen: Valhalla-Server der FOSSGIS und BRouter (brouter.de), beide mit OpenStreetMap-Daten; Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.',
@@ -1008,7 +1032,7 @@ const I18N = {
     more: 'More options', placement: 'Shape position', modeA_b: 'Start is on the shape', modeA_t: ' – cleanest drawing, start = finish',
     modeB_b: 'Shape nearby', modeB_upto: ' – entry point up to ', modeB_t: ' km from the start. The route contains only the shape; you plan the way to the entry point yourself.', figKm: 'shape {km} km',
     calc: 'Calculation', method: 'Method', m_auto: 'Automatic – best of both', m_abgleich: 'Map matching only', m_wegpunkte: 'Waypoints only',
-    spurs: 'Remove dead ends and detours that add nothing to the shape',
+    spurs: 'Remove detours – ride straighter, keep only real tips of the shape',
     depth: 'Search depth', d_schnell: 'Fast (recommended)', d_normal: 'Normal', d_gruendlich: 'Thorough', nVar: 'Routes shown', rotFix: 'Fixed orientation (degrees, empty = automatic)',
     tech: 'Technical', srv: 'Routing server (Valhalla)', chunk: 'Max. points per server request', chunkHint: 'technical limit, does not affect the shape', pause: 'Pause between requests (ms)',
     fine: 'Routing & elevation: FOSSGIS Valhalla server and BRouter (brouter.de), both using OpenStreetMap data; place search: Nominatim/Photon – please use fairly. Map data © OpenStreetMap contributors. Check the route before you go: the map does not always know about closures and private roads.',
@@ -1061,7 +1085,7 @@ const I18N = {
     more: 'Plus d’options', placement: 'Position de la figure', modeA_b: 'Le départ est sur la figure', modeA_t: ' – tracé le plus net, départ = arrivée',
     modeB_b: 'Figure dans les environs', modeB_upto: ' – point d’entrée jusqu’à ', modeB_t: ' km du départ. L’itinéraire ne contient que la figure ; tu planifies toi-même le trajet jusqu’au point d’entrée.', figKm: 'figure {km} km',
     calc: 'Calcul', method: 'Méthode', m_auto: 'Automatique – le meilleur des deux', m_abgleich: 'Map-matching uniquement', m_wegpunkte: 'Points de passage uniquement',
-    spurs: 'Supprimer les impasses et détours qui n’apportent rien à la figure',
+    spurs: 'Supprimer les détours – rouler plus droit, ne garder que les vraies pointes de la figure',
     depth: 'Profondeur de recherche', d_schnell: 'Rapide (recommandé)', d_normal: 'Normale', d_gruendlich: 'Approfondie', nVar: 'Itinéraires affichés', rotFix: 'Orientation fixe (degrés, vide = automatique)',
     tech: 'Technique', srv: 'Serveur de routage (Valhalla)', chunk: 'Points max. par requête', chunkHint: 'limite technique, sans effet sur la forme', pause: 'Pause entre les requêtes (ms)',
     fine: 'Routage et altitude : serveur Valhalla de FOSSGIS et BRouter (brouter.de), tous deux avec les données OpenStreetMap ; recherche de lieux : Nominatim/Photon – merci d’en faire un usage raisonnable. Données cartographiques © contributeurs OpenStreetMap. Vérifie l’itinéraire avant de partir : la carte ne connaît pas toujours les fermetures et chemins privés.',
@@ -1114,7 +1138,7 @@ const I18N = {
     more: 'Altre opzioni', placement: 'Posizione della figura', modeA_b: 'La partenza è sulla figura', modeA_t: ' – disegno più pulito, partenza = arrivo',
     modeB_b: 'Figura nei dintorni', modeB_upto: ' – ingresso fino a ', modeB_t: ' km dalla partenza. Il percorso contiene solo la figura; il tragitto fino all’ingresso lo pianifichi tu.', figKm: 'figura {km} km',
     calc: 'Calcolo', method: 'Metodo', m_auto: 'Automatico – il migliore dei due', m_abgleich: 'Solo map matching', m_wegpunkte: 'Solo waypoint',
-    spurs: 'Rimuovi vicoli ciechi e deviazioni che non aggiungono nulla alla figura',
+    spurs: 'Rimuovi deviazioni – percorso più dritto, restano solo le vere punte della figura',
     depth: 'Profondità di ricerca', d_schnell: 'Veloce (consigliato)', d_normal: 'Normale', d_gruendlich: 'Approfondita', nVar: 'Percorsi mostrati', rotFix: 'Orientamento fisso (gradi, vuoto = automatico)',
     tech: 'Tecnica', srv: 'Server di routing (Valhalla)', chunk: 'Punti max. per richiesta', chunkHint: 'limite tecnico, non influisce sulla forma', pause: 'Pausa tra le richieste (ms)',
     fine: 'Routing e quote: server Valhalla di FOSSGIS e BRouter (brouter.de), entrambi con dati OpenStreetMap; ricerca luoghi: Nominatim/Photon – usare con moderazione. Dati cartografici © contributori di OpenStreetMap. Controlla il percorso prima di partire: la mappa non conosce sempre chiusure e strade private.',
