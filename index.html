@@ -242,7 +242,7 @@ button,input,select{font:inherit;color:inherit}
         <div class="kv wide"><label for="brsrv" data-i18n="brsrv">Routing-Server (BRouter)</label><input type="url" id="brsrv"></div>
         <div class="kv"><label for="chunk"><span data-i18n="chunk">Max. Punkte pro Server-Anfrage</span> <span style="display:block;font-size:11px;color:var(--mute)" data-i18n="chunkHint">technische Grenze, beeinflusst die Form nicht</span></label><input type="number" id="chunk" min="2" max="10"></div>
         <div class="kv"><label for="pause" data-i18n="pause">Pause zwischen Anfragen (ms)</label><input type="number" id="pause" min="0" max="5000" step="100"></div>
-        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17k</p>
+        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17l</p>
       </div>
     </details>
 
@@ -320,7 +320,7 @@ const Core = (() => {
     C:[[0,0],[0,3],[2,3],[0,3],[0,0],[2,0]], D:[[0,0],[0,3],[1.3,3],[2,2.2],[2,0.8],[1.3,0],[0,0]],
     E:[[0,0],[0,3],[2,3],[0,3],[0,1.5],[1.5,1.5],[0,1.5],[0,0],[2,0]], F:[[0,0],[0,3],[2,3],[0,3],[0,1.5],[1.5,1.5],[0,1.5],[0,0]],
     G:[[0,0],[0,3],[2,3],[0,3],[0,0],[2,0],[2,1.5],[1,1.5],[2,1.5],[2,0]], H:[[0,0],[0,3],[0,1.5],[2,1.5],[2,3],[2,0]],
-    I:[[0,0],[1,0],[1,3],[0,3],[2,3],[1,3],[1,0],[2,0]], J:[[0,0],[0,1],[0,0],[2,0],[2,3],[2,0]],
+    I:[[1,0],[1,3],[1,0]], J:[[0,0],[0,1],[0,0],[2,0],[2,3],[2,0]],
     K:[[0,0],[0,3],[0,1.5],[2,3],[0,1.5],[2,0]], L:[[0,0],[0,3],[0,0],[2,0]], M:[[0,0],[0,3],[1,1.5],[2,3],[2,0]],
     N:[[0,0],[0,3],[2,0],[2,3],[2,0]], O:[[0,0],[0,3],[2,3],[2,0],[0,0],[2,0]], P:[[0,0],[0,3],[2,3],[2,1.5],[0,1.5],[0,0]],
     Q:[[0,0],[0,3],[2,3],[2,0],[0,0],[2,0],[1.2,0.8],[2,0]], R:[[0,0],[0,3],[2,3],[2,1.5],[0,1.5],[2,0]],
@@ -333,17 +333,53 @@ const Core = (() => {
     8:[[0,0],[0,3],[2,3],[2,0],[0,0],[0,1.5],[2,1.5],[2,0]], 9:[[0,0],[2,0],[2,3],[0,3],[0,1.5],[2,1.5],[2,0]],
     '♥':[[1,0],[0,2],[0,2.7],[0.5,3],[1,2.5],[1.5,3],[2,2.7],[2,2],[1,0],[2,0]]
   };
+  // Optischer Zeichenabstand: Für jedes Zeichenpaar wird der Abstand so gewählt, dass die einander zugewandten Seiten
+  // nirgends zu eng (GMIN) und im Mittel weit genug (GAVG) auseinanderliegen. Zwei senkrechte Striche nebeneinander
+  // (H|I, N|N) bekommen mehr Platz, offene Seiten (L, T, 7, V) rücken enger zusammen. Ziel: gute Lesbarkeit.
+  const PROF_Y = []; for (let y = 0.3; y <= 3.001; y += 0.1) PROF_Y.push(y);
+  const profCache = new Map();
+  function glyphProfile(g) {
+    if (profCache.has(g)) return profCache.get(g);
+    const left = [], right = [];
+    for (const y of PROF_Y) {
+      const xs = [];
+      for (let i = 1; i < g.length; i++) {
+        const [x1, y1] = g[i - 1], [x2, y2] = g[i];
+        if (Math.abs(y2 - y1) < 1e-9) { if (Math.abs(y - y1) <= 0.05) xs.push(x1, x2); }
+        else if (y >= Math.min(y1, y2) - 1e-9 && y <= Math.max(y1, y2) + 1e-9) xs.push(x1 + (y - y1) * (x2 - x1) / (y2 - y1));
+      }
+      left.push(xs.length ? Math.min(...xs) : null); right.push(xs.length ? Math.max(...xs) : null);
+    }
+    const p = { left, right }; profCache.set(g, p); return p;
+  }
+  const GMIN = 1.3, GAVG = 1.8, GCAP = 3;
+  function pairAdvance(A, B) {
+    const pa = glyphProfile(A), pb = glyphProfile(B);
+    // Grundlinie nie rückwärts fahren: das nächste Zeichen beginnt hinter dem Ende des vorigen
+    const a0 = Math.max(1.5, A[A.length - 1][0] + 0.6 - B[0][0]);
+    for (let a = a0; a < 8; a += 0.05) {
+      let mn = Infinity, sum = 0;
+      for (let k = 0; k < PROF_Y.length; k++) {
+        const r = pa.right[k], l = pb.left[k];
+        const d = r == null || l == null ? GCAP : Math.min(GCAP, a + l - r);
+        if (d < mn) mn = d; sum += d;
+      }
+      if (mn >= GMIN && sum / PROF_Y.length >= GAVG) return a;
+    }
+    return 8;
+  }
   function textShape(str, loop) {
     const s = str.toUpperCase().replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE').replace(/ß/g, 'SS');
-    const pts = []; let x = 0;
+    const pts = []; let x = 0, prev = null, gapExtra = 0;
     for (const ch of s) {
-      if (ch === ' ') { x += 2.4; continue; }   // Wortabstand
+      if (ch === ' ') { if (prev) gapExtra += 2.4; continue; }   // Wortabstand
       const g = FONT[ch]; if (!g) continue;
+      if (prev) x += pairAdvance(prev, g) + gapExtra;
       for (const [gx, gy] of g) pts.push([x + gx, gy]);
-      x += 3.6;   // Zeichenbreite 2 + Abstand 1,6: Buchstaben laufen nicht ineinander, besser lesbar
+      prev = g; gapExtra = 0;
     }
     if (pts.length < 2) return null;
-    if (loop) { const end = pts[pts.length - 1], w = x - 0.9; pts.push([end[0], -0.9], [0, -0.9], [0, 0]); void w; }
+    if (loop) { const end = pts[pts.length - 1]; pts.push([end[0], -0.9], [0, -0.9], [0, 0]); }
     return { name: 'Text „' + str + '“', pts, smooth: false, closed: !!loop, text: true };
   }
 
@@ -849,7 +885,7 @@ const Core = (() => {
       pts.map(p => '<trkpt lat="' + p[0].toFixed(6) + '" lon="' + p[1].toFixed(6) + '"/>').join('\n') + '\n</trkseg></trk>\n</gpx>\n';
   }
 
-  return { PREC, waypointMeta, addHeights, removeSpurs, SHAPES, SPORTS, textShape, place, waypoints, fidelity, gain, decode, encode, costing, variants, client, brClient, brProfile, runVariant, rank, gpx, plen, plenLL, proj, chunks };
+  return { PREC, waypointMeta, addHeights, removeSpurs, SHAPES, SPORTS, textShape, place, waypoints, fidelity, gain, decode, encode, costing, variants, client, brClient, brProfile, runVariant, pairAdvance, FONT, rank, gpx, plen, plenLL, proj, chunks };
 })();
 // ===== CORE END =====
 
