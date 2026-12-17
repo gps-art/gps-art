@@ -231,13 +231,13 @@ button,input,select{font:inherit;color:inherit}
         <div class="kv wide"><label for="method" data-i18n="method">Methode</label><select id="method"><option value="auto" data-i18n="m_auto">Automatisch – beste von beiden</option><option value="abgleich" data-i18n="m_abgleich">Nur Kartenabgleich</option><option value="wegpunkte" data-i18n="m_wegpunkte">Nur Wegpunkte</option></select></div>
         <label class="opt"><input type="checkbox" id="spurs"><span data-i18n="spurs">Sackgassen &amp; Schlenker entfernen, die nichts zur Figur beitragen</span></label>
         <div class="kv"><label for="depth" data-i18n="depth">Suchtiefe</label><select id="depth"><option value="schnell" data-i18n="d_schnell">Schnell (empfohlen)</option><option value="normal" data-i18n="d_normal">Normal</option><option value="gruendlich" data-i18n="d_gruendlich">Gründlich</option></select></div>
-        <div class="kv"><label for="nVar" data-i18n="nVar">Angezeigte Routen</label><select id="nVar"><option>3</option><option>4</option><option>6</option><option>8</option></select></div>
+        <div class="kv"><label for="nVar" data-i18n="nVar">Angezeigte Routen</label><select id="nVar"><option>2</option><option>3</option><option>4</option><option>6</option></select></div>
         <div class="kv"><label for="rotFix" data-i18n="rotFix">Feste Ausrichtung (Grad, leer = automatisch)</label><input type="number" id="rotFix" min="-180" max="180" step="5" placeholder="auto"></div>
         <h3 data-i18n="tech">Technik</h3>
         <div class="kv wide"><label for="srv" data-i18n="srv">Routing-Server (Valhalla)</label><input type="url" id="srv"></div>
         <div class="kv"><label for="chunk"><span data-i18n="chunk">Max. Punkte pro Server-Anfrage</span> <span style="display:block;font-size:11px;color:var(--mute)" data-i18n="chunkHint">technische Grenze, beeinflusst die Form nicht</span></label><input type="number" id="chunk" min="2" max="10"></div>
         <div class="kv"><label for="pause" data-i18n="pause">Pause zwischen Anfragen (ms)</label><input type="number" id="pause" min="0" max="5000" step="100"></div>
-        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-15f</p>
+        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17a</p>
       </div>
     </details>
 
@@ -1034,12 +1034,13 @@ if (typeof L !== 'undefined') {
 const $ = id => document.getElementById(id);
 const mobile = () => window.matchMedia('(max-width:760px)').matches;
 const KEY = 'gpsart.v1';
-const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, rotFix: null, custom: null, cdet: 60, spurs: true, method: 'auto', precision: 'genau', depth: 'schnell', n: 4, srv: 'https://valhalla1.openstreetmap.de', chunk: 10, pause: 1050 };
+const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, rotFix: null, custom: null, cdet: 60, spurs: true, method: 'auto', precision: 'genau', depth: 'schnell', n: 2, srv: 'https://valhalla1.openstreetmap.de', chunk: 10, pause: 1050 };
 let S = { ...def };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 if (!(S.chunk >= 2 && S.chunk <= 10)) S.chunk = 10;
 if (!['herz', 'stern', 'kreis', 'dino', 'text', 'eigene'].includes(S.shape)) S.shape = 'herz';
-if (S.v !== 5) { S.method = 'auto'; S.precision = S.precision || 'genau'; S.depth = 'schnell'; if (S.n === 6) S.n = 4; if (!(S.pause >= 1050)) S.pause = 1050; S.v = 5; }
+if (!S.v || S.v < 5) { S.method = 'auto'; S.precision = S.precision || 'genau'; S.depth = 'schnell'; if (!(S.pause >= 1050)) S.pause = 1050; }
+if (!S.v || S.v < 6) { S.n = 2; S.v = 6; }   // neuer Standard: 2 Routen
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 S.lang = LANG;
 const fmt = n => new Intl.NumberFormat(LANG, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
