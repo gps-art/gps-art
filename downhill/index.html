@@ -25,6 +25,7 @@ h1{position:fixed;left:18px;top:12px;margin:0;font:700 34px/1.05 "Cabin Sketch",
 #gauge b{position:absolute;top:0;bottom:0;left:50%;width:8px;margin-left:-4px;background:var(--red)}
 .off{display:none!important}
 #card{position:fixed;left:0;right:0;bottom:0;background:var(--tin);border-top:3px solid var(--ink);padding:16px max(18px,5vw) calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;justify-content:center}
+#card{max-height:100%;overflow-y:auto;touch-action:pan-y}
 #card h2{margin:0 0 2px;font:700 30px/1.05 "Cabin Sketch","Patrick Hand",cursive}
 #card p{margin:0;max-width:46ch}
 #card dl{display:flex;gap:22px;margin:4px 0 0;flex-wrap:wrap}#card dt{font-size:15px}#card dd{margin:0;font-size:26px;line-height:1.1}
@@ -40,7 +41,7 @@ h1{position:fixed;left:18px;top:12px;margin:0;font:700 34px/1.05 "Cabin Sketch",
 <p id="spd"><span id="v">0</span><small>km/h</small></p>
 <p id="big" role="status"></p>
 <div id="gauge" class="off" aria-hidden="true"><i></i><b id="pin"></b></div>
-<section id="card"><div id="txt"><h2>Ein Kicker, ein Whip</h2><p>Bleib in der Anfahrt auf dem Trail. In der Luft zur Seite kippen, so weit du dich traust, und vor der Landung wieder gerade stellen.</p><p id="mode">Handy kippen, Finger ziehen oder Pfeiltasten. Am Handy am besten die automatische Bildschirmdrehung ausschalten.</p></div><button id="go" disabled>Lädt …</button><details id="set"><summary>Steuerung einstellen</summary><div><button id="sS"></button><button id="sW"></button><label for="sE">Empfindlichkeit <input id="sE" type="range" min="0.5" max="1.8" step="0.1" value="1"></label></div></details></section>
+<section id="card"><div id="txt"><h2>Ein Kicker, ein Whip</h2><p>Bleib in der Anfahrt auf dem Trail. Am Kicker zurücklehnen gibt mehr Höhe. In der Luft zur Seite kippen, vor der Landung gerade stellen und die Nase nach vorn drücken.</p><p id="mode">Handy kippen, Finger ziehen oder Pfeiltasten. Am Handy am besten die automatische Bildschirmdrehung ausschalten.</p></div><button id="go" disabled>Lädt …</button><details id="set"><summary>Steuerung einstellen</summary><div><button id="sS"></button><button id="sW"></button><button id="sF"></button><label for="sE">Empfindlichkeit <input id="sE" type="range" min="0.5" max="1.8" step="0.1" value="1"></label></div></details></section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
@@ -153,9 +154,9 @@ let crouch=0,wind=0;
 const pose=(t,whip,sp)=>{
  piv.rotation.set(0,whip,roll);fork.rotation.y=-whip*.45-steer*.12*(1-min(1,abs(whip)*3));bike.updateMatrix();fork.updateMatrix();piv.updateMatrix();
  const toR=(v,f)=>{v=v.clone();if(f)v.applyMatrix4(fork.matrix);return v.applyMatrix4(bike.matrix).applyMatrix4(piv.matrix)};
- const tuck=min(1,abs(whip)/1.2),hip=V(whip*.13,.99-crouch*.16+tuck*.06,.4-tuck*.1),chest=V(whip*.04,1.36-crouch*.13+tuck*.03,-.02),dir=chest.clone().sub(hip);
+ const tuck=min(1,abs(whip)/1.2),B1=max(0,lb),F1=max(0,-lb),hip=V(bw*.15-lean*.12,.99-crouch*.17+tuck*.06-B1*.07,.4-tuck*.1+lb*.17),chest=V(bw*.06-lean*.2,1.36-crouch*.14+tuck*.03-B1*.05-F1*.1,-.02+lb*.1),dir=chest.clone().sub(hip);
  tor.position.copy(hip).lerp(chest,.56);tor.quaternion.setFromUnitVectors(UP,dir.clone().normalize());tor.scale.y=dir.length()/.5;hipM.position.copy(hip);hipM.rotation.y=whip*.3;
- head.position.copy(chest).add(V(whip*-.02,.235,-.12));head.rotation.set(.05,-whip*.25-steer*.15,0);
+ head.position.copy(chest).add(V(whip*-.02,.235,-.12));head.rotation.set(.05-lb*.12,-bw*.25+lean*.5,-lean*.6);
  for(const a of arms){const sh=chest.clone().add(V(a.s*.2,.02,-.01)),hn=toR(V(a.s*.34,.1,.035),1),el=ik(sh,hn,.31,.3,V(a.s*1,.35,.25));a.u(sh,el);a.l(el,hn);a.e.position.copy(el);a.h.position.copy(hn)}
  for(const l of legs){const hp=hip.clone().add(V(l.s*.1,-.05,0)),ft=toR(ped[l.i].clone().add(V(0,.09,.02))),kn=ik(hp,ft,.43,.42,V(l.s*.55,.1,-1));l.u(hp,kn);l.l(kn,ft);l.k.position.copy(kn);l.f.position.copy(ft).add(V(0,-.015,-.03));l.f.rotation.set(0,whip*.8,whip*.55)}
  // Hemd: oben fest an den Schultern, unten im Wind
@@ -168,61 +169,72 @@ const DN=50,dp=new Float32Array(DN*3).fill(-999),dv=Array.from({length:DN},()=>(
 const dust=new THREE.Points(dg,new THREE.PointsMaterial({size:.5,transparent:true,depthWrite:false,opacity:.75,map:tex(64,64,g=>{g.strokeStyle='#a87c4a';g.lineWidth=5;g.beginPath();for(let a=0;a<14;a+=.3)g.lineTo(32+cos(a)*a*1.8,32+sin(a)*a*1.8);g.stroke()})}));dust.frustumCulled=false;sc.add(dust);let di=0;
 const puff=(x,y,z,n)=>{if(!calm)for(let i=0;i<n;i++){const k=di++%DN;dp.set([x+(rnd()-.5)*.6,y+.1,z+(rnd()-.5)*.5],k*3);dv[k].l=.8;dv[k].v.set((rnd()-.5)*3,1+rnd()*2,(rnd()-.5)*2-2)}};
 // ---------- Eingabe
-let asked=false,steer=0,raw=0,keys=0,drag=null,gy=null,zero=null,gyOn=false;
+let asked=false,steer=0,raw=0,keys=0,drag=null,gy=null,gf=null,zf=null,fdir=1,lb=0,lbv=0,keysF=0,zero=null,gyOn=false;
 const tiltOf=e=>{const r=PI/180,b=e.beta*r,g=e.gamma*r,th=((screen.orientation?.angle??window.orientation??0))*r,ux=-cos(b)*sin(g),uy=sin(b),ur=ux*cos(th)-uy*sin(th),uu=ux*sin(th)+uy*cos(th);return mix(Math.asin(cl(-ur,-1,1)),atan2(-ur,uu),ss(.3,.6,hypot(ur,uu)))/r};
-addEventListener('deviceorientation',e=>{if(e.beta===null||e.gamma===null)return;gy=tiltOf(e);if(!gyOn){gyOn=true;note()}});
-const note=()=>{const m=$('mode');if(m)m.textContent=!gyOn&&!asked&&window.top===window&&window.DeviceOrientationEvent?.requestPermission?'Beim Losfahren bitte den Zugriff auf Bewegung erlauben, dann lenkst du durch Kippen. Automatische Bildschirmdrehung vorher ausschalten.':gyOn?'Neigungssensor aktiv: Handy wie einen Lenker kippen. Die Haltung beim Start gilt als gerade. Automatische Bildschirmdrehung ausschalten.':'Hier ohne Neigungssensor: Finger nach links oder rechts ziehen, am Rechner die Pfeiltasten.'};
-addEventListener('pointerdown',e=>{if(e.target.closest('#card'))return;drag={id:e.pointerId,x:e.clientX,v:0}});
-addEventListener('pointermove',e=>{if(drag&&drag.id===e.pointerId)drag.v=cl((e.clientX-drag.x)/min(170,innerWidth*.3),-1.25,1.25)});
+addEventListener('deviceorientation',e=>{if(e.beta===null||e.gamma===null)return;gy=tiltOf(e);gf=Math.asin(cl(cos(e.beta*PI/180)*cos(e.gamma*PI/180),-1,1))*180/PI;if(!gyOn){gyOn=true;note()}});
+const note=()=>{const m=$('mode');if(m)m.textContent=!gyOn&&!asked&&window.top===window&&window.DeviceOrientationEvent?.requestPermission?'Beim Losfahren bitte den Zugriff auf Bewegung erlauben, dann lenkst du durch Kippen. Automatische Bildschirmdrehung vorher ausschalten.':gyOn?'Neigungssensor aktiv: Zur Seite kippen lenkt und whippt, Oberkante zu dir ist zurücklehnen, von dir weg nach vorn. Die Haltung beim Start gilt als gerade. Automatische Bildschirmdrehung ausschalten.':'Hier ohne Neigungssensor: Finger ziehen: seitlich lenken und whippen, runter zurücklehnen, hoch nach vorn. Am Rechner die Pfeiltasten.'};
+addEventListener('pointerdown',e=>{if(e.target.closest('#card'))return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,v:0,f:0}});
+addEventListener('pointermove',e=>{if(drag&&drag.id===e.pointerId){drag.v=cl((e.clientX-drag.x)/min(170,innerWidth*.3),-1.25,1.25);drag.f=cl((e.clientY-drag.y)/min(150,innerHeight*.2),-1,1)}});
 for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(drag&&drag.id===e.pointerId)drag=null});
 const K={};addEventListener('keydown',e=>{K[e.key]=1;if(/^Arrow/.test(e.key))e.preventDefault();if((e.key===' '||e.key==='Enter')&&!e.repeat&&!e.target.closest?.('#card')&&(mode==='menu'||mode==='done')){e.preventDefault();begin()}});addEventListener('keyup',e=>{delete K[e.key]});addEventListener('blur',()=>{for(const k in K)delete K[k]});
 const input=dt=>{const k=(K.ArrowRight||K.d||K.D?1:0)-(K.ArrowLeft||K.a||K.A?1:0);keys+=(k-keys)*min(1,dt*(mode==='air'?3.2:k?5:9));raw=bot!==null?bot:drag?drag.v:abs(keys)>.02?keys:gyOn&&gy!==null&&zero!==null?cl((gy-zero)/32*sens,-1.35,1.35):0;raw*=sdir;
- const a=bot!==null?bot*.9:drag?drag.v*1.1:abs(keys)>.02?keys*1.05:gyOn&&gy!==null&&zero!==null?(gy-zero)*PI/180:0;aim+=(a-aim)*min(1,dt*24)};
+ const a=bot!==null?bot*.9:drag?drag.v*1.1:abs(keys)>.02?keys*1.05:gyOn&&gy!==null&&zero!==null?(gy-zero)*PI/180:0;aim+=(a-aim)*min(1,dt*18);
+ // Gewicht: -1 vorn, +1 hinten; als Masse mit Trägheit statt als Schalter
+ const kf=(K.ArrowDown||K.s||K.S?1:0)-(K.ArrowUp||K.w||K.W?1:0);keysF+=(kf-keysF)*min(1,dt*5);
+ const q=bot!==null?0:drag?drag.f:abs(keysF)>.02?keysF:gyOn&&gf!==null&&zf!==null?cl((zf-gf)/26*sens,-1,1):0,w=fdir*Math.sign(q)*abs(q)**1.25;lbv+=((w-lb)*62-lbv*13)*dt;lb+=lbv*dt};
 // Steuerung: wdir -1 = Rad dreht in der Luft mit dem Handy
-let aim=0,sens=1,sdir=1,wdir=-1,roll=0;
+let aim=0,sens=1,sdir=1,wdir=-1,roll=0,lnv=0,crv=0,pv=0,bw=0,ts=1,smooth=0;
 let bot=null;
 // ---------- Fahrt
 let mode='menu',d=0,x=0,y=0,vx=0,v=0,vy=0,whip=0,wv=0,top=0,dist=0,rollA=0,pit=0,tm=0,shake=0,lean=0,end=0,offT=0,best=0,bits=null,hit=0,lipV=0;
 try{best=+localStorage.getItem('downhill-kritzler-best')||0}catch{}
-const reset=()=>{d=0;x=0;vx=0;v=0;vy=0;whip=wv=top=dist=roll=0;shake=lean=0;crouch=0;offT=0;bits=null;y=T(0);pit=atan2(T(.5)-T(-.5),1);root.visible=true;piv.position.set(0,1,-.42);body.position.set(0,0,0);body.rotation.set(0,0,0)};
+const reset=()=>{d=0;x=0;vx=0;v=0;vy=0;whip=wv=top=dist=roll=0;lb=lbv=lnv=crv=pv=bw=0;ts=1;shake=lean=0;crouch=0;offT=0;bits=null;y=T(0);pit=atan2(T(.5)-T(-.5),1);root.visible=true;piv.position.set(0,1,-.42);body.position.set(0,0,0);body.rotation.set(0,0,0)};
 const big=(a,b='')=>{const e=$('big');e.textContent=a;if(b){const s=document.createElement('small');s.textContent=b;e.append(s)}};
 const begin=async()=>{try{if(window.DeviceOrientationEvent?.requestPermission&&!gyOn)await DeviceOrientationEvent.requestPermission()}catch{}asked=true;
- reset();zero=gy;mode='run';v=5;$('card').classList.add('off');$('gauge').classList.remove('off');big('Los!');setTimeout(()=>{if(mode==='run')big('')},900);go.blur();setTimeout(()=>{if(gyOn&&zero===null)zero=gy},400)};
+ reset();zero=gy;zf=gf;mode='run';v=5;$('card').classList.add('off');$('gauge').classList.remove('off');big('Los!');setTimeout(()=>{if(mode==='run')big('')},900);go.blur();setTimeout(()=>{if(gyOn&&zero===null){zero=gy;zf=gf}},400)};
 go.onclick=begin;
-const SK2='downhill-kritzler-steuerung',ui2=()=>{$('sS').textContent='Lenkung: '+(sdir>0?'normal':'umgekehrt');$('sW').textContent='Whip: '+(wdir<0?'mit dem Handy':'gegen das Handy');$('sE').value=sens};
-try{const o=JSON.parse(localStorage.getItem(SK2));if(o){sdir=o.s===-1?-1:1;wdir=o.w===1?1:-1;sens=cl(+o.e||1,.5,1.8)}}catch{}
-const sv=()=>{ui2();try{localStorage.setItem(SK2,JSON.stringify({s:sdir,w:wdir,e:sens}))}catch{}};ui2();
-$('sS').onclick=()=>{sdir*=-1;sv()};$('sW').onclick=()=>{wdir*=-1;sv()};$('sE').oninput=e=>{sens=+e.target.value;sv()};
+const SK2='downhill-kritzler-steuerung',ui2=()=>{$('sS').textContent='Lenkung: '+(sdir>0?'normal':'umgekehrt');$('sW').textContent='Whip: '+(wdir<0?'mit dem Handy':'gegen das Handy');$('sF').textContent='Vor und zurück: '+(fdir>0?'normal':'umgekehrt');$('sE').value=sens};
+try{const o=JSON.parse(localStorage.getItem(SK2));if(o){sdir=o.s===-1?-1:1;wdir=o.w===1?1:-1;fdir=o.f===-1?-1:1;sens=cl(+o.e||1,.5,1.8)}}catch{}
+const sv=()=>{ui2();try{localStorage.setItem(SK2,JSON.stringify({s:sdir,w:wdir,f:fdir,e:sens}))}catch{}};ui2();
+$('sS').onclick=()=>{sdir*=-1;sv()};$('sW').onclick=()=>{wdir*=-1;sv()};$('sF').onclick=()=>{fdir*=-1;sv()};$('sE').oninput=e=>{sens=+e.target.value;sv()};
 const result=(title,ok,sub)=>{mode='done';const deg=Math.round(top*180/PI),pts=ok?Math.round((deg*10+dist*20)*ok):0,neu=pts>best;if(neu){best=pts;try{localStorage.setItem('downhill-kritzler-best',best)}catch{}}
  $('txt').innerHTML=`<h2></h2><p></p><dl><div><dt>Whip</dt><dd>${deg}°</dd></div><div><dt>Weite</dt><dd>${dist.toFixed(1).replace('.',',')} m</dd></div><div><dt>Punkte</dt><dd>${pts}</dd></div><div><dt>Rekord</dt><dd>${best}</dd></div></dl>`;$('txt').children[0].textContent=title;$('txt').children[1].textContent=sub+(neu?' Neuer Rekord!':'');
  go.textContent='Nochmal';$('card').classList.remove('off');$('gauge').classList.add('off');big('')};
 let last={};
 const crash=(t,s)=>{mode='crash';end=1.9;last={t,s};big('Autsch!');shake=.5;puff(x,y,-d,16);bits={v:max(3,v*.55),a:(whip>=0?1:-1)*(3+rnd()*3),h:0,hv:3.4}};
 let okF=1,okT='';
+const tuckA=()=>min(1,abs(whip))*.35;
 const step=dt=>{
  input(dt);tm+=dt;
  if(mode==='run'||mode==='out'){
   steer+=(cl(raw,-1,1)-steer)*min(1,dt*9);const s=(T(min(d+.4,LIP-.01)>d?d:d),d<LIP-.5||d>LAND+.5)?((T(d+.4)??T(d))-T(d))/.4:.5;
   const o=x-cx(d),off=abs(o)>HW+.15;
-  v+=(-9.81*s/hypot(1,s)-.0042*v*v-(off?.35*v+1:0)+(v<7?3:0))*dt;v=max(v,mode==='out'&&d>205?0:2.5);if(mode==='out'&&d>196)v-=min(v,9*dt);
-  vx+=(steer*7.2*min(1,v/9)-vx)*min(1,dt*(off?3:5.5));x+=vx*dt;d+=v/hypot(1,s)*dt;
+  v+=(-9.81*s/hypot(1,s)-.0042*v*v-lb*.35-(off?.35*v+1:0)+(v<7?3:0))*dt;v=max(v,mode==='out'&&d>205?0:2.5);if(mode==='out'&&d>196)v-=min(v,9*dt);
+  vx+=(-lean/.42*7.2*min(1,v/9)-vx)*min(1,dt*(off?3.5:8));x+=vx*dt;d+=v/hypot(1,s)*dt;
   if(mode==='out'){x=cl(x,-HW+.3,HW-.3)}else{const l=cl(x-cx(d),-5.4,5.4);if(l!==x-cx(d)){x=cx(d)+l;vx*=.5}}
   if(mode==='run'&&d>101&&abs(x)>HW+.1){y=ter(x,d);crash('Am Kicker vorbei','Vor dem Absprung mittig auf dem Trail bleiben.');return}
   offT=off?offT+dt:0;if(off){shake=max(shake,.12);if(rnd()<dt*25)puff(x,y,-d+.5,1)}else if(v>11&&rnd()<dt*7)puff(x,y,-d+.6,1);
-  if(mode==='run'&&d>=LIP){mode='air';y=T(LIP);const a=atan2(.5,1);vy=v*sin(a);lipV=v;v*=cos(a);vx*=.25;top=0;whip=0;roll=0;wv=wdir*steer*1.4;crouch=0;big('');return}
+  if(mode==='run'&&d>=LIP){mode='air';y=T(LIP);const a=atan2(.5,1);{const p=cl(lbv*.16+lb*.35,-.7,1);vy=v*sin(a)*(1+.17*p);pv=.25+p*.5}lipV=v;v*=cos(a);vx*=.25;top=0;whip=0;roll=0;wv=wdir*steer*1.6;big('');return}
   const ty=off?ter(x,d):T(d)??y;y+=(ty-y)*(off?min(1,dt*18):1);
-  const g=off?(ter(x,d+.6)-ter(x,d-.6))/1.2:s;pit+=(Math.atan(g)-pit)*min(1,dt*14);lean+=(-steer*.42-lean)*min(1,dt*8);
-  const cr=d>98&&d<109?1:.25;crouch+=(cr-crouch)*min(1,dt*(mode==='out'?3.5:7));whip+=(0-whip)*min(1,dt*9);roll+=(0-roll)*min(1,dt*9);
-  if(mode==='out'&&(v<.3||d>232))result(okT,okF,okF===1?'Sauber gestanden.':'Gestanden, aber knapp. Früher gerade stellen gibt volle Punkte.');
+  const g=off?(ter(x,d+.6)-ter(x,d-.6))/1.2:s;pit+=(Math.atan(g)-pit)*min(1,dt*14);lnv+=((-steer*.42-lean)*95-lnv*16)*dt;lean+=lnv*dt;
+  // Federung und Beine: Druck aus der Krümmung, dazu kleine Schläge vom Boden
+  const s3=d<LIP-2||d>LAND?((T(d+1.6)??T(d))-(T(d+1.2)??T(d)))/.4:.5,press=cl(v*v*(s3-s)/1.2*.055,-.3,.8),hump=d>LIP-3.5&&d<LIP?-.45:0;
+  crv+=((.25+press+hump-crouch)*110-crv*(mode==='out'?10:14)+(rnd()-.5)*v*(off?9:2.6))*dt;crouch=cl(crouch+crv*dt,-.35,1.7);
+  wv+=((0-whip)*85-wv*13)*dt;whip+=wv*dt;roll+=(whip*.8-roll)*min(1,dt*12);
+  if(mode==='out'&&(v<.3||d>232))result(okT,okF,okF>1?'Butterweich, genau in die Landung gedrückt. 20 % Bonus.':okF===1?'Sauber gestanden. Drück die Nase passend zum Hang, dann gibt es Bonus.':'Gestanden, aber knapp. Früher gerade stellen gibt volle Punkte.');
  }else if(mode==='air'){
-  vy-=9.81*dt;d+=v*dt;y+=vy*dt;x+=vx*dt;x=cl(x,-HW+.2,HW-.2);steer+=(0-steer)*min(1,dt*8);lean+=(0-lean)*min(1,dt*6);
-  const want=wdir*1.95*Math.tanh(aim*1.9*sens/1.95);wv+=((want-whip)*58-wv*12.5)*dt;whip+=wv*dt;roll+=(whip*.8-roll)*min(1,dt*7);top=max(top,abs(whip));
-  const down=Math.atan2(vy,v);pit+=(cl(down*.8,-.46,.46)-pit)*min(1,dt*3.2);crouch+=(.1-crouch)*min(1,dt*4);
+  vy-=9.81*dt;d+=v*dt;y+=vy*dt;x+=vx*dt;x=cl(x,-HW+.2,HW-.2);steer+=(0-steer)*min(1,dt*8);lnv+=((0-lean)*34-lnv*9)*dt;lean+=lnv*dt;
+  const want=wdir*1.95*Math.tanh(aim*1.9*sens/1.95);wv+=((want-whip)*36-wv*8.8)*dt;whip+=wv*dt;roll+=(whip*(.8+.3*lb)-roll)*min(1,dt*6);top=max(top,abs(whip));
+  const down=Math.atan2(vy,v);pv+=((cl(down*.66,-.4,.46)+lb*.6-pit)*24-pv*8)*dt;pit+=pv*dt;crv+=((.08+tuckA()-crouch)*40-crv*9)*dt;crouch+=crv*dt;
   const ty=d>=LAND?T(d):B(d);if(y<=ty||(d>=LAND&&d<LAND+.4&&y<T(LAND))){dist=d-LIP;const g=abs(whip);
    if(d<LAND+.4){y=max(y,ty);crash('Zu kurz','Bleib in der Anfahrt auf dem Trail, im Gras verlierst du Tempo.');return}
    y=ty;if(g>.6){crash('Quer gelandet',`Noch ${Math.round(g*180/PI)}° verdreht. Etwas früher zurückkippen.`);return}
-   mode='out';okF=g<.3?1:.6;v=hypot(v,vy)*.93;const dg=top*180/PI;okT=dg>80?'Monster-Whip!':dg>50?'Fetter Whip!':dg>20?'Schöner Whip!':'Sicher gelandet';crouch=1.25;shake=.28;puff(x,y,-d,14);big(okT,Math.round(dg)+'° und '+dist.toFixed(1).replace('.',',')+' m');hit=1;setTimeout(()=>{if(mode==='out')big('')},2200)}
+   const sl=Math.atan((T(d+.5)-T(d))/.5),nose=pit-sl;
+   if(nose<-.5){crash('Über den Lenker','Die Nase war zu tief. In der Luft weniger weit nach vorn lehnen.');return}
+   if(nose>.8){crash('Hinten rüber','Das Vorderrad war zu hoch. Vor der Landung nach vorn lehnen.');return}
+   const imp=cl(v*Math.tan(sl)-vy,0,9);smooth=abs(nose);mode='out';okF=g<.3&&nose>-.28&&nose<.45?(abs(nose)<.12&&g<.15?1.2:1):.6;pv=0;v=hypot(v,vy)*.93;const dg=top*180/PI;okT=dg>80?'Monster-Whip!':dg>50?'Fetter Whip!':dg>20?'Schöner Whip!':'Sicher gelandet';crv=2.5+imp*(.9+smooth);shake=.1+smooth*.4+imp*.02;puff(x,y,-d,14);big(okT,Math.round(dg)+'° und '+dist.toFixed(1).replace('.',',')+' m');hit=1;setTimeout(()=>{if(mode==='out')big('')},2200)}
  }else if(mode==='crash'){end-=dt;const b=bits;b.v*=1-dt*1.5;d+=b.v*dt;b.hv-=9.81*dt;b.h+=b.hv*dt;if(b.h<0){b.h=0;if(abs(b.hv)>1.2)puff(x,y,-d,4);b.hv*=-.4;b.a*=.65}y=d>=LIP&&d<LAND?B(d):T(d)&&abs(x-cx(d))<HW+.1?T(d):ter(x,d);if(end<=0)result(last.t,0,last.s)}
+ bw+=(whip-bw)*min(1,dt*4.5);
  rollA-=(mode==='air'?lipV:v)*dt/.38;
  shake=max(0,shake-dt*1.1);for(let k=0;k<DN;k++){const q=dv[k];if(q.l<=0)continue;q.l-=dt;q.v.y-=3*dt;dp[k*3]+=q.v.x*dt;dp[k*3+1]+=q.v.y*dt;dp[k*3+2]+=q.v.z*dt;if(q.l<=0)dp[k*3+1]=-999}};
 // ---------- Bild
@@ -234,7 +246,7 @@ const view=dt=>{
  const port=H>W,air=mode==='air',back=mode==='menu'?3.9:air?4.4:4.1+v*.05,sd=mode==='menu'?1.7:0;side+=((air?-cl(whip,-1,1)*1.7:0)-side)*min(1,dt*2);
  const gy0=air?y:(T(d>=LAND?max(LAND,d-back):max(-39,min(d,LIP)-back))??y),tx=x*(air?1:.82)+sd+side,wantP=V(tx,(air?y+1.75:mode==='menu'?y+1.75:max(y+2.15,gy0+1.5)),-d+back),wantL=V(x*.95,y+(air?.95:1.15)+(mode==='menu'?-.15:0),-d-(air?1.5:3.4)*(mode==='menu'?.1:1));
  if(snapCam){cp.copy(wantP);cl3.copy(wantL);snapCam=false}const e=1-Math.exp(-dt*9),ex=1-Math.exp(-dt*5);cp.x+=(wantP.x-cp.x)*ex;cp.y+=(wantP.y-cp.y)*(air?ex:e);cp.z+=(wantP.z-cp.z)*(1-Math.exp(-dt*16));cl3.x+=(wantL.x-cl3.x)*e;cl3.y+=(wantL.y-cl3.y)*e;cl3.z=mix(cl3.z,wantL.z,1-Math.exp(-dt*16));
- cam.position.copy(cp);if(!calm&&shake)cam.position.add(V((rnd()-.5)*shake*.4,(rnd()-.5)*shake*.4,0));cam.lookAt(cl3);
+ cam.position.copy(cp);if(!calm&&shake)cam.position.add(V((rnd()-.5)*shake*.4,(rnd()-.5)*shake*.4,0));cam.lookAt(cl3);if(!calm)cam.rotateZ(air?bw*.07:lean*.32);
  // Karte oder Anzeige unten: Fahrer mittig in der freien Fläche halten
  const cardH=$('card').classList.contains('off')?0:$('card').offsetHeight;cam.setViewOffset(W,H,0,cardH*.5,W,H);
  const f=(port?70:56)+(calm?0:min(10,v*.5));cam.fov+=(f-cam.fov)*min(1,dt*4);cam.updateProjectionMatrix();
@@ -242,11 +254,11 @@ const view=dt=>{
  cheer(tm,mode==='air'||mode==='out'?1:d>70?.5:.12);
  $('v').textContent=Math.round((mode==='air'?hypot(v,vy):mode==='crash'?bits.v:v)*3.6);
  const g=air?cl(whip*wdir/1.95,-1,1):cl(raw,-1,1);$('pin').style.left=50+g*47+'%';
- if(air&&abs(whip)>.12)big(Math.round(abs(whip)*180/PI)+'°',y-(T(max(d,LAND))??y)<3.2&&vy<0&&abs(whip)>.5?'Zurückdrehen!':'');
+ 
  ren.render(sc,cam)};
 const size=()=>{W=innerWidth;H=innerHeight;ren.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()};addEventListener('resize',size);
 let lt=0,acc=0;const DT=1/120;
-const tick=n=>{const dt=min(.05,(n-lt)/1000||0);lt=n;const sl=mode==='air'?.58:1;acc+=dt*sl;while(acc>=DT){step(DT);acc-=DT}view(max(dt,.001));requestAnimationFrame(tick)};
+const tick=n=>{const dt=min(.05,(n-lt)/1000||0);lt=n;ts+=((mode==='air'?.6:1)-ts)*min(1,dt*(mode==='air'?3:4.5));acc+=dt*ts;while(acc>=DT){step(DT);acc-=DT}view(max(dt,.001));requestAnimationFrame(tick)};
 const start=()=>{arch(3.5,'START',YE);arch(192,'ZIEL','#f7f4ea');size();reset();go.disabled=false;go.textContent='Losfahren';setTimeout(()=>{if(!gyOn)note()},1200);requestAnimationFrame(tick)};
 let up=false;const once=()=>{if(!up){up=true;start()}};(document.fonts?.load?document.fonts.load('700 40px "Cabin Sketch"'):Promise.resolve()).then(once,once);setTimeout(once,1500);
 }}
