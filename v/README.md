@@ -4,6 +4,7 @@ Jede Version hier bleibt unverändert, auch wenn die Hauptseite weiterentwickelt
 
 | Version | Link | Stand |
 |---|---|---|
+| 2026-12-17k | https://gps-art.github.io/gps-art/v/2026-12-17k/ | Schrift und Zahlen: größerer Zeichenabstand (1,6 statt 0,9) und Wortabstand – besser lesbar |
 | 2026-12-17j | https://gps-art.github.io/gps-art/v/2026-12-17j/ | Abstecher-Regel: Hin-und-zurück-Stiche bleiben nur, wenn sie an der Figur entlang eine echte Spitze zeichnen (Sternspitze, Fuß, Buchstabenstrich); alle anderen werden entfernt – geradere Routen |
 | 2026-12-17i | https://gps-art.github.io/gps-art/v/2026-12-17i/ | BRouter (brouter.de) als zweiter Routing-Dienst: Automatik vergleicht Valhalla und BRouter bei den besten Lagen und nimmt die formtreuere Route; wählbar auch „Nur Valhalla“ / „Nur BRouter“ |
 | 2026-12-17h | https://gps-art.github.io/gps-art/v/2026-12-17h/ | Formtreue hat Vorrang: kürzere Routen werden nicht mehr abgewertet; Vergrößern nur, wenn die Form dadurch besser wird |
