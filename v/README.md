@@ -4,6 +4,7 @@ Jede Version hier bleibt unverändert, auch wenn die Hauptseite weiterentwickelt
 
 | Version | Link | Stand |
 |---|---|---|
+| 2026-12-17n | https://gps-art.github.io/gps-art/v/2026-12-17n/ | Figur „Kreis“ durch „Katze“ ersetzt (Katzenkopf mit Ohren, gut erkennbar) |
 | 2026-12-17m | https://gps-art.github.io/gps-art/v/2026-12-17m/ | Suchtiefe einmalig auf „Schnell“ zurückgesetzt (gleiche Route im Test, 65 statt 90 Sekunden) |
 | 2026-12-17l | https://gps-art.github.io/gps-art/v/2026-12-17l/ | Schrift: Abstand je Zeichenpaar (optisch: zwei senkrechte Striche nebeneinander bekommen mehr Platz, offene Seiten rücken zusammen); „I“ als einfacher Strich |
 | 2026-12-17k | https://gps-art.github.io/gps-art/v/2026-12-17k/ | Schrift und Zahlen: größerer Zeichenabstand (1,6 statt 0,9) und Wortabstand – besser lesbar |

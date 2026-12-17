@@ -242,7 +242,7 @@ button,input,select{font:inherit;color:inherit}
         <div class="kv wide"><label for="brsrv" data-i18n="brsrv">Routing-Server (BRouter)</label><input type="url" id="brsrv"></div>
         <div class="kv"><label for="chunk"><span data-i18n="chunk">Max. Punkte pro Server-Anfrage</span> <span style="display:block;font-size:11px;color:var(--mute)" data-i18n="chunkHint">technische Grenze, beeinflusst die Form nicht</span></label><input type="number" id="chunk" min="2" max="10"></div>
         <div class="kv"><label for="pause" data-i18n="pause">Pause zwischen Anfragen (ms)</label><input type="number" id="pause" min="0" max="5000" step="100"></div>
-        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17m</p>
+        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17n</p>
       </div>
     </details>
 
@@ -303,14 +303,15 @@ const Core = (() => {
   // ---------- Formen (Einheitskoordinaten, y nach oben) ----------
   const heart = (() => { const a = []; for (let i = 0; i <= 72; i++) { const t = Math.PI + 2 * Math.PI * i / 72; a.push([16 * Math.sin(t) ** 3, 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)]); } return a; })();
   const star = (() => { const a = []; for (let i = 0; i <= 10; i++) { const r = i % 2 ? 0.42 : 1, w = Math.PI / 2 + i * Math.PI / 5; a.push([r * Math.cos(w), r * Math.sin(w)]); } return a; })();
-  const circle = (() => { const a = []; for (let i = 0; i <= 48; i++) { const w = -Math.PI / 2 + i * 2 * Math.PI / 48; a.push([Math.cos(w), Math.sin(w)]); } return a; })();
+  // Katzenkopf: klare Silhouette mit zwei Ohren – bleibt auch bei Abweichungen gut erkennbar
+  const cat = [[0,-1],[0.5,-0.9],[0.85,-0.6],[1.0,-0.15],[0.98,0.3],[0.85,0.62],[0.95,1.35],[0.45,0.88],[0,0.95],[-0.45,0.88],[-0.95,1.35],[-0.85,0.62],[-0.98,0.3],[-1.0,-0.15],[-0.85,-0.6],[-0.5,-0.9],[0,-1]];
   const horse = [[2,0],[2.6,0],[2.8,2.4],[6.2,2.4],[6.4,0],[7,0],[7.1,2.8],[7.6,4],[8.6,5.6],[9.8,5.6],[10,6.3],[8.9,7.4],[8.7,8],[8.3,7.4],[7,5],[6.5,4.6],[3,4.5],[2,4.6],[1.2,4.2],[0.6,2.6],[1.2,3.2],[1.9,3.6],[2,0]];
   const dino = [[0,1.5],[2,2.6],[4,3.6],[6,4.2],[7.5,4],[8.8,5.5],[9.6,6.8],[10.6,7],[11.2,6.6],[10.4,6.2],[9.8,6],[8.6,3.6],[8.2,2.6],[8.2,0],[7.4,0],[7.3,1.8],[5,1.8],[4.9,0],[4.1,0],[4,2],[2.5,1.9],[0,1.5]];
 
   const SHAPES = {
     herz:   { name: 'Herz',  pts: heart,  smooth: true,  closed: true },
     stern:  { name: 'Stern', pts: star,   smooth: false, closed: true },
-    kreis:  { name: 'Kreis', pts: circle, smooth: true,  closed: true },
+    katze:  { name: 'Katze', pts: cat,    smooth: false, closed: true },
     dino:   { name: 'Dino',  pts: dino,   smooth: false, closed: true },
   };
 
@@ -1002,7 +1003,7 @@ const I18N = {
     p_start: 'Berechnung startet …', f_wpPlain: 'Wegpunkte (klassisch)', f_wpMeta: 'Wegpunkte (Umkreis)', osm: '© OpenStreetMap-Mitwirkende', langName: 'Deutsch', lang: 'Sprache', panel: 'Einstellungen', grab: 'Bereich vergrößern oder verkleinern',
     searchPh: 'Startpunkt suchen', locate: 'Mein Standort', startChange: 'Startpunkt ändern', start: 'Start',
     legendShape: 'Wunschfigur', legendRoute: 'Route',
-    figure: 'Figur', shape_herz: 'Herz', shape_stern: 'Stern', shape_kreis: 'Kreis', shape_dino: 'Dino', shape_text: 'Text', shape_eigene: 'Eigene',
+    figure: 'Figur', shape_herz: 'Herz', shape_stern: 'Stern', shape_katze: 'Katze', shape_dino: 'Dino', shape_text: 'Text', shape_eigene: 'Eigene',
     textPh: 'Text, z. B. HI oder 2027', textAria: 'Text für die Strecke', loop: 'Als Runde: unten als Strich zurück zum Start', textHint: '2–5 Zeichen wirken am besten. Auch ♥ geht.',
     dropTitle: 'Bild hierher ziehen', dropSub: 'oder tippen · Einfügen mit Strg+V', emoPh: 'oder Emoji, z. B. 🦖', emoAria: 'Emoji oder Zeichen', cprevAria: 'Erkannter Umriss',
     cinfoDefault: 'Gefahren wird der äußere Umriss der größten Fläche.', thr: 'Schwelle hell/dunkel', detail: 'Detailgrad', invert: 'Invertieren (helle Figur auf dunklem Grund)',
@@ -1055,7 +1056,7 @@ const I18N = {
     p_start: 'Starting calculation …', f_wpPlain: 'Waypoints (classic)', f_wpMeta: 'Waypoints (radius)', osm: '© OpenStreetMap contributors', langName: 'English', lang: 'Language', panel: 'Settings', grab: 'Expand or collapse panel',
     searchPh: 'Search start point', locate: 'My location', startChange: 'Change start point', start: 'Start',
     legendShape: 'Target shape', legendRoute: 'Route',
-    figure: 'Shape', shape_herz: 'Heart', shape_stern: 'Star', shape_kreis: 'Circle', shape_dino: 'Dino', shape_text: 'Text', shape_eigene: 'Custom',
+    figure: 'Shape', shape_herz: 'Heart', shape_stern: 'Star', shape_katze: 'Cat', shape_dino: 'Dino', shape_text: 'Text', shape_eigene: 'Custom',
     textPh: 'Text, e.g. HI or 2027', textAria: 'Text for the route', loop: 'As a loop: return to start along an underline', textHint: '2–5 characters work best. ♥ works too.',
     dropTitle: 'Drag an image here', dropSub: 'or tap · paste with Ctrl+V', emoPh: 'or emoji, e.g. 🦖', emoAria: 'Emoji or character', cprevAria: 'Detected outline',
     cinfoDefault: 'The route follows the outer outline of the largest area.', thr: 'Light/dark threshold', detail: 'Level of detail', invert: 'Invert (light shape on dark background)',
@@ -1108,7 +1109,7 @@ const I18N = {
     p_start: 'Démarrage du calcul…', f_wpPlain: 'Points de passage (classique)', f_wpMeta: 'Points de passage (rayon)', osm: '© les contributeurs d’OpenStreetMap', langName: 'Français', lang: 'Langue', panel: 'Réglages', grab: 'Agrandir ou réduire le panneau',
     searchPh: 'Chercher un départ', locate: 'Ma position', startChange: 'Changer le point de départ', start: 'Départ',
     legendShape: 'Forme souhaitée', legendRoute: 'Itinéraire',
-    figure: 'Figure', shape_herz: 'Cœur', shape_stern: 'Étoile', shape_kreis: 'Cercle', shape_dino: 'Dino', shape_text: 'Texte', shape_eigene: 'Personnalisée',
+    figure: 'Figure', shape_herz: 'Cœur', shape_stern: 'Étoile', shape_katze: 'Chat', shape_dino: 'Dino', shape_text: 'Texte', shape_eigene: 'Personnalisée',
     textPh: 'Texte, p. ex. HI ou 2027', textAria: 'Texte pour l’itinéraire', loop: 'En boucle : retour au départ par un trait en dessous', textHint: '2 à 5 caractères donnent le meilleur résultat. ♥ fonctionne aussi.',
     dropTitle: 'Glissez une image ici', dropSub: 'ou touchez · coller avec Ctrl+V', emoPh: 'ou émoji, p. ex. 🦖', emoAria: 'Émoji ou caractère', cprevAria: 'Contour détecté',
     cinfoDefault: 'L’itinéraire suit le contour extérieur de la plus grande surface.', thr: 'Seuil clair/foncé', detail: 'Niveau de détail', invert: 'Inverser (forme claire sur fond foncé)',
@@ -1161,7 +1162,7 @@ const I18N = {
     p_start: 'Avvio del calcolo…', f_wpPlain: 'Waypoint (classico)', f_wpMeta: 'Waypoint (raggio)', osm: '© contributori di OpenStreetMap', langName: 'Italiano', lang: 'Lingua', panel: 'Impostazioni', grab: 'Espandi o riduci il pannello',
     searchPh: 'Cerca partenza', locate: 'La mia posizione', startChange: 'Cambia punto di partenza', start: 'Partenza',
     legendShape: 'Figura desiderata', legendRoute: 'Percorso',
-    figure: 'Figura', shape_herz: 'Cuore', shape_stern: 'Stella', shape_kreis: 'Cerchio', shape_dino: 'Dino', shape_text: 'Testo', shape_eigene: 'Personalizzata',
+    figure: 'Figura', shape_herz: 'Cuore', shape_stern: 'Stella', shape_katze: 'Gatto', shape_dino: 'Dino', shape_text: 'Testo', shape_eigene: 'Personalizzata',
     textPh: 'Testo, es. HI o 2027', textAria: 'Testo per il percorso', loop: 'Ad anello: ritorno al via con una linea sotto', textHint: '2–5 caratteri rendono meglio. Funziona anche ♥.',
     dropTitle: 'Trascina qui un’immagine', dropSub: 'oppure tocca · incolla con Ctrl+V', emoPh: 'o emoji, es. 🦖', emoAria: 'Emoji o carattere', cprevAria: 'Contorno rilevato',
     cinfoDefault: 'Il percorso segue il contorno esterno dell’area più grande.', thr: 'Soglia chiaro/scuro', detail: 'Livello di dettaglio', invert: 'Inverti (figura chiara su sfondo scuro)',
@@ -1336,7 +1337,8 @@ const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape
 let S = { ...def };
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
 if (!(S.chunk >= 2 && S.chunk <= 10)) S.chunk = 10;
-if (!['herz', 'stern', 'kreis', 'dino', 'text', 'eigene'].includes(S.shape)) S.shape = 'herz';
+if (S.shape === 'kreis') S.shape = 'katze';   // Kreis wurde durch die Katze ersetzt
+if (!['herz', 'stern', 'katze', 'dino', 'text', 'eigene'].includes(S.shape)) S.shape = 'herz';
 if (!S.v || S.v < 5) { S.method = 'auto'; S.precision = S.precision || 'genau'; S.depth = 'schnell'; if (!(S.pause >= 1050)) S.pause = 1050; }
 if (!S.v || S.v < 6) { S.n = 2; S.v = 6; }   // neuer Standard: 2 Routen
 if (S.v < 7) { S.mode = 'A'; S.precision = 'ausgewogen'; if (S.depth !== 'normal' && S.depth !== 'gruendlich') S.depth = 'schnell'; S.v = 7; }   // Anfahrt einmalig zurücksetzen
