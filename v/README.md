@@ -4,6 +4,7 @@ Jede Version hier bleibt unverändert, auch wenn die Hauptseite weiterentwickelt
 
 | Version | Link | Stand |
 |---|---|---|
+| 2026-12-17e | https://gps-art.github.io/gps-art/v/2026-12-17e/ | Ladeanzeige: Sport-Symbol fährt die Musterfigur ab, Leuchtstreifen im Knopf, mitlaufende Zeit in der Statusanzeige |
 | 2026-12-17c | https://gps-art.github.io/gps-art/v/2026-12-17c/ | „Mit Anfahrt“: Längengrenze gilt für die Figur, Anfahrt kommt obendrauf (Anzeige „Gesamt (Figur x km)“) |
 | 2026-12-17b | https://gps-art.github.io/gps-art/v/2026-12-17b/ | Genauigkeit-Schalter entfernt (Wegpunkt-Dichte wie bis 13.12.), Automatik vergleicht klassische Wegpunkte, Umkreis-Wegpunkte und Kartenabgleich; „Mit Anfahrt“ einmalig zurückgesetzt |
 | 2026-12-17a | https://gps-art.github.io/gps-art/v/2026-12-17a/ | Standard: 2 Routen (schneller); Auswahl 2/3/4/6 unter „Weitere Optionen“ |

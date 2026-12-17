@@ -67,13 +67,16 @@ button,input,select{font:inherit;color:inherit}
 #status{position:fixed;z-index:15;left:calc(50% + 202px);top:16px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 16px 10px 12px;border-radius:24px;background:var(--surf);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow);font-weight:600;font-size:14px;max-width:min(520px,calc(100vw - 460px))}
 #status i{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--acc);animation:spin 1s linear infinite;flex:none}
 @keyframes spin{to{transform:rotate(360deg)}}
+.runner{width:34px;height:34px;border-radius:50%;background:var(--acc);display:grid;place-items:center;box-shadow:0 3px 10px rgba(0,0,0,.3);border:2px solid #fff}
+.runner svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform .25s}
+.runner.flip svg{transform:scaleX(-1)}
 .legend{position:fixed;z-index:5;right:14px;bottom:28px;display:flex;gap:14px;padding:8px 14px;border-radius:14px;background:var(--surf);box-shadow:var(--shadow);font-size:13px;font-weight:600;color:var(--mute)}
 .legend span{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .legend b{display:inline-block;width:22px;height:0;border-top:3px solid var(--acc)}
 .legend b.d{border-top:2.5px dashed var(--brand)}
 @media(max-width:760px){#status{left:50%;top:calc(72px + env(safe-area-inset-top));max-width:calc(100vw - 24px)}.legend{display:none}}
 </style>
-<div id="status" hidden role="status"><i></i><span id="statusTxt"></span></div>
+<div id="status" hidden role="status"><i></i><span id="statusTxt"></span><b id="statusTime" class="num" style="font-weight:800;color:var(--acc)"></b></div>
 <div class="legend" aria-hidden="true"><span><b class="d"></b><i data-i18n="legendShape" style="font-style:normal">Wunschfigur</i></span><span><b></b><i data-i18n="legendRoute" style="font-style:normal">Route</i></span></div>
 
 <style>
@@ -231,7 +234,7 @@ button,input,select{font:inherit;color:inherit}
         <div class="kv wide"><label for="srv" data-i18n="srv">Routing-Server (Valhalla)</label><input type="url" id="srv"></div>
         <div class="kv"><label for="chunk"><span data-i18n="chunk">Max. Punkte pro Server-Anfrage</span> <span style="display:block;font-size:11px;color:var(--mute)" data-i18n="chunkHint">technische Grenze, beeinflusst die Form nicht</span></label><input type="number" id="chunk" min="2" max="10"></div>
         <div class="kv"><label for="pause" data-i18n="pause">Pause zwischen Anfragen (ms)</label><input type="number" id="pause" min="0" max="5000" step="100"></div>
-        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17c</p>
+        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17e</p>
       </div>
     </details>
 
@@ -267,6 +270,8 @@ button,input,select{font:inherit;color:inherit}
   #go{position:relative;overflow:hidden;width:100%;min-height:54px;border:0;border-radius:16px;background:var(--acc);color:#1a0d05;font-weight:800;font-size:17px;cursor:pointer;box-shadow:0 6px 18px rgba(255,106,43,.35)}
   #go.run{background:var(--soft);color:var(--ink);box-shadow:none}
   #go .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:color-mix(in srgb,var(--acc) 28%,transparent);transition:width .3s}
+  #go.run .fill{background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 18%,transparent) 0%,color-mix(in srgb,var(--acc) 45%,transparent) 50%,color-mix(in srgb,var(--acc) 18%,transparent) 100%);background-size:200% 100%;animation:shine 1.3s linear infinite}
+  @keyframes shine{from{background-position:200% 0}to{background-position:0 0}}
   #go span{position:relative}
   #prog{margin:8px 2px 0;font-size:12.5px;color:var(--mute);font-weight:600;min-height:18px}
   #prog:empty{display:none}
@@ -860,7 +865,7 @@ const Outline = (() => {
 // ===== I18N START =====
 const I18N = {
   de: {
-    f_wpPlain: 'Wegpunkte (klassisch)', f_wpMeta: 'Wegpunkte (Umkreis)', osm: '© OpenStreetMap-Mitwirkende', langName: 'Deutsch', lang: 'Sprache', panel: 'Einstellungen', grab: 'Bereich vergrößern oder verkleinern',
+    p_start: 'Berechnung startet …', f_wpPlain: 'Wegpunkte (klassisch)', f_wpMeta: 'Wegpunkte (Umkreis)', osm: '© OpenStreetMap-Mitwirkende', langName: 'Deutsch', lang: 'Sprache', panel: 'Einstellungen', grab: 'Bereich vergrößern oder verkleinern',
     searchPh: 'Startpunkt suchen', locate: 'Mein Standort', startChange: 'Startpunkt ändern', start: 'Start',
     legendShape: 'Wunschfigur', legendRoute: 'Route',
     figure: 'Figur', shape_herz: 'Herz', shape_stern: 'Stern', shape_kreis: 'Kreis', shape_dino: 'Dino', shape_text: 'Text', shape_eigene: 'Eigene',
@@ -896,7 +901,7 @@ const I18N = {
     f_spurs1: '1 Umweg entfernt', f_spursN: '{n} Umwege entfernt', gpx: 'GPX herunterladen',
   },
   en: {
-    f_wpPlain: 'Waypoints (classic)', f_wpMeta: 'Waypoints (radius)', osm: '© OpenStreetMap contributors', langName: 'English', lang: 'Language', panel: 'Settings', grab: 'Expand or collapse panel',
+    p_start: 'Starting calculation …', f_wpPlain: 'Waypoints (classic)', f_wpMeta: 'Waypoints (radius)', osm: '© OpenStreetMap contributors', langName: 'English', lang: 'Language', panel: 'Settings', grab: 'Expand or collapse panel',
     searchPh: 'Search start point', locate: 'My location', startChange: 'Change start point', start: 'Start',
     legendShape: 'Target shape', legendRoute: 'Route',
     figure: 'Shape', shape_herz: 'Heart', shape_stern: 'Star', shape_kreis: 'Circle', shape_dino: 'Dino', shape_text: 'Text', shape_eigene: 'Custom',
@@ -932,7 +937,7 @@ const I18N = {
     f_spurs1: '1 detour removed', f_spursN: '{n} detours removed', gpx: 'Download GPX',
   },
   fr: {
-    f_wpPlain: 'Points de passage (classique)', f_wpMeta: 'Points de passage (rayon)', osm: '© les contributeurs d’OpenStreetMap', langName: 'Français', lang: 'Langue', panel: 'Réglages', grab: 'Agrandir ou réduire le panneau',
+    p_start: 'Démarrage du calcul…', f_wpPlain: 'Points de passage (classique)', f_wpMeta: 'Points de passage (rayon)', osm: '© les contributeurs d’OpenStreetMap', langName: 'Français', lang: 'Langue', panel: 'Réglages', grab: 'Agrandir ou réduire le panneau',
     searchPh: 'Chercher un départ', locate: 'Ma position', startChange: 'Changer le point de départ', start: 'Départ',
     legendShape: 'Forme souhaitée', legendRoute: 'Itinéraire',
     figure: 'Figure', shape_herz: 'Cœur', shape_stern: 'Étoile', shape_kreis: 'Cercle', shape_dino: 'Dino', shape_text: 'Texte', shape_eigene: 'Personnalisée',
@@ -968,7 +973,7 @@ const I18N = {
     f_spurs1: '1 détour supprimé', f_spursN: '{n} détours supprimés', gpx: 'Télécharger le GPX',
   },
   it: {
-    f_wpPlain: 'Waypoint (classico)', f_wpMeta: 'Waypoint (raggio)', osm: '© contributori di OpenStreetMap', langName: 'Italiano', lang: 'Lingua', panel: 'Impostazioni', grab: 'Espandi o riduci il pannello',
+    p_start: 'Avvio del calcolo…', f_wpPlain: 'Waypoint (classico)', f_wpMeta: 'Waypoint (raggio)', osm: '© contributori di OpenStreetMap', langName: 'Italiano', lang: 'Lingua', panel: 'Impostazioni', grab: 'Espandi o riduci il pannello',
     searchPh: 'Cerca partenza', locate: 'La mia posizione', startChange: 'Cambia punto di partenza', start: 'Partenza',
     legendShape: 'Figura desiderata', legendRoute: 'Percorso',
     figure: 'Figura', shape_herz: 'Cuore', shape_stern: 'Stella', shape_kreis: 'Cerchio', shape_dino: 'Dino', shape_text: 'Testo', shape_eigene: 'Personalizzata',
@@ -1182,7 +1187,7 @@ function syncUI() {
 }
 
 // ---------- Vorschau ----------
-let detour = null, running = false, stop = false, results = [], sel = -1;
+let detour = null, running = false, stop = false, results = [], sel = -1, previewLL = null;
 function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, key: S.shape, textVal: S.text, spurs: S.spurs !== false, precision: 'ausgewogen', method: S.method === 'wegpunkte' ? 'wegpunkte' : 'abgleich', auto: S.method !== 'abgleich' && S.method !== 'wegpunkte' }; }
 const status = t => { $('status').hidden = !t; $('statusTxt').textContent = t || ''; };
 function preview(onlyHint) {
@@ -1193,6 +1198,7 @@ function preview(onlyHint) {
   const v = Core.variants(1, c.shape, c.mode, S.rotFix)[0], d = detour || Core.SPORTS[c.sport].detour;
   const shapeKm = Math.max(1, c.km * 0.88 / d) * v.sc;
   const pl = Core.place({ shape: c.shape, start: c.start, shapeKm, rot: v.rot, f: v.f, mode: c.mode, dir: v.dir, dist: c.approachKm * (v.distF || 0) });
+  if (!onlyHint) previewLL = pl.ll;
   if (!onlyHint) { const pv = L.polyline(pl.ll, { color: '#12343b', weight: 3, dashArray: '6 7', opacity: .75 }).addTo(shapeLayer); if (!inView(pv.getBounds())) fitTo(pv.getBounds()); }
   const bb = pl.meters.reduce((a, [x, y]) => [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)], [1e9, 1e9, -1e9, -1e9]);
   const w = (bb[2] - bb[0]) / 1000, h = (bb[3] - bb[1]) / 1000;
@@ -1200,13 +1206,47 @@ function preview(onlyHint) {
   $('sizeHint').textContent = t('sizeHint', { w: fmt(w), h: fmt(h) }) + (complex && S.km < 30 ? t('sizeTip') : '');
 }
 
+// ---------- Lade-Animation: Sport-Symbol fährt die Musterfigur ab ----------
+const runner = { mk: null, raf: 0 };
+function startRunner() {
+  stopRunner();
+  const ll = previewLL; if (!ll || ll.length < 2) return;
+  const P = Core.proj(ll[0]), xy = ll.map(P.xy), cum = [0];
+  for (let i = 1; i < xy.length; i++) cum.push(cum[i - 1] + Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]));
+  const total = cum[cum.length - 1] || 1;
+  const icon = L.divIcon({ className: '', html: `<div class="runner"><svg viewBox="0 0 24 24" aria-hidden="true">${SICON[S.sport] || ''}</svg></div>`, iconSize: [34, 34], iconAnchor: [17, 17] });
+  runner.mk = L.marker(ll[0], { icon, interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(map);
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;   // ruhig am Start stehen lassen
+  const lap = 7000, t0 = performance.now(); let k = 0, last = 0, flip = false;
+  const el = () => runner.mk && runner.mk.getElement() && runner.mk.getElement().firstElementChild;
+  const step = now => {
+    if (!runner.mk) return;
+    if (now - last > 33) {   // ~30 Bilder/s reichen
+      last = now;
+      const s = ((now - t0) % lap) / lap * total;
+      if (s < cum[k]) k = 0;
+      while (k < cum.length - 2 && cum[k + 1] < s) k++;
+      const f = (s - cum[k]) / ((cum[k + 1] - cum[k]) || 1), a = ll[k], b = ll[k + 1];
+      runner.mk.setLatLng([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+      const goingLeft = b[1] < a[1] - 1e-7, e = el();
+      if (e && goingLeft !== flip && Math.abs(b[1] - a[1]) > 1e-6) { flip = goingLeft; e.classList.toggle('flip', flip); }
+    }
+    runner.raf = requestAnimationFrame(step);
+  };
+  runner.raf = requestAnimationFrame(step);
+}
+function stopRunner() { cancelAnimationFrame(runner.raf); runner.raf = 0; if (runner.mk) { map.removeLayer(runner.mk); runner.mk = null; } }
+
 // ---------- Berechnung ----------
 const setGo = (txt, run) => { $('goTxt').textContent = txt; $('go').classList.toggle('run', !!run); };
 $('go').onclick = async () => {
   if (running) { stop = true; setGo(t('cancelling'), true); return; }
   const c = cfg(); if (!c) { if (mobile()) setSheet('full'); return; }
   running = true; stop = false; results = []; sel = -1; routeLayer.clearLayers(); candLayer.clearLayers(); renderRes(c);
-  setGo(t('cancel'), true); $('resSec').hidden = true;
+  setGo(t('cancel'), true); $('resSec').hidden = true; startRunner();
+  const tStart = Date.now(), clock = () => { const s = Math.floor((Date.now() - tStart) / 1000); $('statusTime').textContent = ' ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  clock(); const ticker = setInterval(clock, 1000);
+  $('barI').style.width = '8%'; $('prog').textContent = t('p_start'); status(t('p_start'));
   if (mobile()) setSheet('peek');
   const cl = Core.client(S.srv, S.pause), fixed = S.rotFix != null;
   const wp = c.method === 'wegpunkte';
@@ -1215,7 +1255,7 @@ $('go').onclick = async () => {
   let d = Core.SPORTS[c.sport].detour; const ratios = [], lim = c.km, aim = lim * 0.92;
   const KM = x => c.mode === 'B' ? x.routeShapeKm : x.km;   // Grenze gilt bei Anfahrt nur für die Figur
   const learn = x => { ratios.push(x.routeShapeKm / x.shapeKm); d = Math.min(2.4, Math.max(1.05, ratios.reduce((a, b) => a + b, 0) / ratios.length)); detour = d; };
-  const bar = f => $('barI').style.width = (Math.min(1, f) * 100).toFixed(0) + '%';
+  const bar = f => $('barI').style.width = (Math.max(0.08, Math.min(1, f)) * 100).toFixed(0) + '%';
   const say = t => { $('prog').textContent = t; status(t); };
   const ghost = r => L.polyline(r.route, { color: '#12343b', weight: 2, opacity: .28 }).addTo(candLayer);
   // Phase 1: viele Ausrichtungen grob durchrechnen (ohne Höhen)
@@ -1287,7 +1327,7 @@ $('go').onclick = async () => {
     if (sel < 0) select(r, c, false);
   }
   if (!results.length) { results.push(...pool.filter(x => x.fail).slice(0, 1)); $('resSec').hidden = false; renderRes(c); }
-  candLayer.clearLayers(); status('');
+  clearInterval(ticker); $('statusTime').textContent = ''; stopRunner(); candLayer.clearLayers(); status('');
   $('barI').style.width = '0';
   const okN = results.filter(r => !r.fail).length;
   const nA = results.filter(r => r.method === 'abgleich').length, mErr = pool.find(x => x.matchErr);
