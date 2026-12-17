@@ -32,9 +32,9 @@ h1{position:fixed;left:18px;top:12px;margin:0;font:700 34px/1.05 "Cabin Sketch",
 #go{background:var(--ink);color:#fff;border:0;border-radius:13px 10px 15px 9px;font-size:24px;min-height:58px;padding:6px 32px}#go:hover{background:#000}
 #sC{background:var(--paper);border:2.5px solid var(--ink);border-radius:12px 9px 13px 8px;min-height:50px;padding:4px 18px;font-size:19px}
 #set{flex-basis:100%;text-align:center;font-size:17px}#set summary{cursor:pointer;min-height:32px;text-decoration:underline;text-underline-offset:3px}
-#cb{display:flex;gap:10px;margin-top:10px}#cb button{flex:1 1 auto;min-width:max-content;white-space:nowrap;min-height:54px;font-size:20px;border:2.5px solid var(--ink);border-radius:13px 10px 15px 9px;background:var(--paper);padding:4px 18px}#cb{flex-wrap:wrap}#cb button.m{background:var(--ink);color:#fff}
+#cb{display:flex;gap:10px;margin-top:10px}#cb button{flex:1 1 auto;min-width:max-content;white-space:nowrap;min-height:54px;font-size:20px;border:2.5px solid var(--ink);border-radius:13px 10px 15px 9px;background:var(--paper);padding:4px 18px}#cb{flex-wrap:wrap}#cb a{flex:1 1 auto;min-width:max-content;min-height:54px;font-size:20px;border-radius:13px 10px 15px 9px;padding:4px 18px;display:flex;align-items:center;justify-content:center;text-decoration:none}#cb .m{background:var(--ink);color:#fff}
 #set div{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:center;align-items:center;padding-top:6px}#set button{background:var(--paper);border:2px solid var(--ink);border-radius:12px 9px 13px 8px;min-height:44px;padding:4px 12px}
-#set label{display:flex;gap:10px;align-items:center;min-height:44px}#sE{accent-color:var(--ink);width:130px;height:32px;touch-action:none}
+#set label{display:flex;gap:10px;align-items:center;min-height:44px}#sE,#sK{accent-color:var(--ink);width:130px;height:32px;touch-action:none}
 #mode{font-size:16px;margin-top:6px!important}
 @media(max-height:480px){#card{padding-block:8px;gap:6px 22px}#card h2{font-size:23px}#card p{font-size:16px}#go{min-height:46px;font-size:20px}#sC{min-height:44px;font-size:17px}#cb button{min-height:44px!important;font-size:17px!important}#big{font-size:40px;top:8%}#gauge{bottom:12px}#set{flex-basis:auto!important}}
 @media(max-width:560px){h1{font-size:27px}#big{font-size:46px}#card{flex-direction:column;align-items:stretch;gap:12px}}
@@ -44,7 +44,7 @@ h1{position:fixed;left:18px;top:12px;margin:0;font:700 34px/1.05 "Cabin Sketch",
 <p id="spd"><span id="v">0</span><small>km/h</small></p>
 <p id="big" role="status"></p>
 <div id="gauge" class="off" aria-hidden="true"><i></i><b id="pin"></b></div>
-<section id="card"><div id="txt"><h2>Ein Kicker, ein Whip</h2><p>Auf den Wellen bergab nach vorn lehnen, bergauf zurück. Am Kicker zurück für mehr Höhe. Whippen, gerade stellen, Nase runter.</p><p id="mode">Handy kippen, Finger ziehen oder Pfeiltasten. Am Handy am besten die automatische Bildschirmdrehung ausschalten.</p></div><button id="go" disabled>Lädt …</button><button id="sC">Steuerung anlernen</button><details id="set"><summary>Steuerung einstellen</summary><div><button id="sW"></button><label for="sE">Empfindlichkeit <input id="sE" type="range" min="0.5" max="1.8" step="0.1" value="1"></label></div><small>Version 7</small></details></section>
+<section id="card"><div id="txt"><h2>Ein Kicker, ein Whip</h2><p>Auf den Wellen bergab nach vorn lehnen, bergauf zurück. Am Kicker zurück für mehr Höhe. Whippen, gerade stellen, Nase runter.</p><p id="mode">Handy kippen, Finger ziehen oder Pfeiltasten. Am Handy am besten die automatische Bildschirmdrehung ausschalten.</p></div><button id="go" disabled>Lädt …</button><button id="sC">Steuerung anlernen</button><details id="set"><summary>Steuerung einstellen</summary><div><button id="sW"></button><label for="sE">Empfindlichkeit <input id="sE" type="range" min="0.5" max="1.8" step="0.1" value="1"></label><label for="sK">Kamerahöhe im Sprung <input id="sK" type="range" min="0" max="2" step="0.1" value="1"></label></div><small>Version 8</small></details></section>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
@@ -190,10 +190,10 @@ const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],unit=a=>{const l=hypot(...a)||1;r
 const read=()=>{const w=vec(),c=dot(nR,nB),a=dot(w,nR),b=dot(w,nB),k=1-c*c;gy=(a-c*b)/k*gR;gf=(b-c*a)/k*gB};
 const center=(q=Q)=>{if(!q)return;Q0=q.clone();const o=V(0,0,1).applyQuaternion(Q0.clone().invert()),m=hypot(o.x,o.y);if(m>.2)ax=[o.x/m,o.y/m];else{const th=(screen.orientation?.angle??window.orientation??0)*PI/180;ax=[sin(th),cos(th)]}
  if(learn){nR=learn.r;nB=learn.b;gR=learn.gr;gB=learn.gb}else{nR=unit([0,max(0,o.z),-max(.15,m)]);nB=[1,0,0];gR=gB=1}zero=0;read()};
-addEventListener('deviceorientation',e=>{if(e.beta===null||e.gamma===null)return;const r=PI/180,a=(e.alpha||0)*r,b=e.beta*r,g=e.gamma*r,A=cos(a),D=sin(a),E=cos(b),F=sin(b),G=cos(g),H=sin(g);
- m4.set(A*G-D*F*H,-D*E,A*H+D*F*G,0,D*G+A*F*H,A*E,D*H-A*F*G,0,-E*H,F,E*G,0,0,0,0,1);Q=(Q||new THREE.Quaternion()).setFromRotationMatrix(m4);if(Q0)read();if(!gyOn){gyOn=true;note()}});
-const note=()=>{const m=$('mode');if(m)m.textContent=!gyOn&&!asked&&DOE&&window.top===window&&window.DeviceOrientationEvent?.requestPermission?'Beim Losfahren bitte den Zugriff auf Bewegung erlauben, dann steuerst du durch Kippen. Automatische Bildschirmdrehung vorher ausschalten.':gyOn?'Handy schräg vor dir halten. Seitlich kippen lenkt und whippt, Oberkante zu dir lehnt zurück, von dir weg nach vorn. Automatische Bildschirmdrehung ausschalten.':'Hier ohne Neigungssensor: Finger ziehen. Seitlich lenkt und whippt, runter lehnt zurück, hoch nach vorn. Am Rechner die Pfeiltasten.'};
-addEventListener('pointerdown',e=>{if(e.target.closest('#card'))return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,v:0,f:0}});
+let src='';const onOri=e=>{if(e.beta===null||e.gamma===null||e.beta===undefined)return;if(!src||e.type==='deviceorientation')src=e.type;if(e.type!==src)return;drag=null;const r=PI/180,a=(e.alpha||0)*r,b=e.beta*r,g=e.gamma*r,A=cos(a),D=sin(a),E=cos(b),F=sin(b),G=cos(g),H=sin(g);
+ m4.set(A*G-D*F*H,-D*E,A*H+D*F*G,0,D*G+A*F*H,A*E,D*H-A*F*G,0,-E*H,F,E*G,0,0,0,0,1);Q=(Q||new THREE.Quaternion()).setFromRotationMatrix(m4);if(Q0)read();if(!gyOn){gyOn=true;note()}};for(const n of['deviceorientation','deviceorientationabsolute'])addEventListener(n,onOri);
+const note=()=>{const m=$('mode');if(m)m.textContent=!gyOn&&!asked&&DOE&&window.top===window&&window.DeviceOrientationEvent?.requestPermission?'Beim Losfahren bitte den Zugriff auf Bewegung erlauben, dann steuerst du durch Kippen. Automatische Bildschirmdrehung vorher ausschalten.':gyOn?'Handy schräg vor dir halten. Seitlich kippen lenkt und whippt, Oberkante zu dir lehnt zurück, von dir weg nach vorn. Automatische Bildschirmdrehung ausschalten.':EMB&&DOE?'Innerhalb von Claude ist der Neigungssensor gesperrt. Zum Steuern per Neigung das Spiel im Browser öffnen.':'Hier ohne Neigungssensor: Finger ziehen. Seitlich lenkt und whippt, runter lehnt zurück, hoch nach vorn. Am Rechner die Pfeiltasten.'};
+addEventListener('pointerdown',e=>{if(e.target.closest('#card')||gyOn)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,v:0,f:0}});
 addEventListener('pointermove',e=>{if(drag&&drag.id===e.pointerId){drag.v=cl((e.clientX-drag.x)/min(170,innerWidth*.3),-1.25,1.25);drag.f=cl((e.clientY-drag.y)/min(150,innerHeight*.2),-1,1)}});
 for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(drag&&drag.id===e.pointerId)drag=null});
 const K={};addEventListener('keydown',e=>{K[e.key]=1;if(/^Arrow/.test(e.key))e.preventDefault();if((e.key===' '||e.key==='Enter')&&!e.repeat&&!e.target.closest?.('#card')&&(mode==='menu'||mode==='done')){e.preventDefault();begin()}});addEventListener('keyup',e=>{delete K[e.key]});addEventListener('blur',()=>{for(const k in K)delete K[k]});
@@ -207,7 +207,7 @@ const input=dt=>{const rt=dt/ts,k=(K.ArrowRight||K.d||K.D?1:0)-(K.ArrowLeft||K.a
  const kf=(K.ArrowDown||K.s||K.S?1:0)-(K.ArrowUp||K.w||K.W?1:0);keysF+=(kf-keysF)*min(1,rt*6);
  const q=bot!==null?0:drag?drag.f:abs(keysF)>.02?keysF:on?cl(gf/24*sens,-1,1):0,w=Math.sign(q)*abs(q)**1.2;lbv+=((w-lb)*125-lbv*19)*dt;lb+=lbv*dt};
 // Steuerung: wdir -1 = Rad dreht in der Luft mit dem Handy
-let aim=0,sens=1,wdir=-1,roll=0,lnv=0,crv=0,pv=0,bw=0,bwv=0,rv=0,hx=0,hxv=0,ts=1,smooth=0;
+let aim=0,camH=1,sens=1,wdir=-1,roll=0,lnv=0,crv=0,pv=0,bw=0,bwv=0,rv=0,hx=0,hxv=0,ts=1,smooth=0;
 const GR=9.81,KS=260,SAG=GR/KS,WB=.62,WH=[{s:-1,y:0,v:0,h:0,c:SAG},{s:1,y:0,v:0,h:0,c:SAG}];
 const seat=()=>{for(const w of WH){w.y=y+w.s*WB*sin(pit);w.v=vy+w.s*WB*pv;w.h=(T(d+w.s*WB)??T(d)??y)+rough(d+w.s*WB)}};
 let bot=null;
@@ -234,14 +234,20 @@ const calStep=dt=>{teach(dt/ts);const A=cs==='W',L=cs==='R'||cs==='R0',Z=cs==='B
  lnv+=(((cs==='R0'?-steer*.42:0)-lean)*95-lnv*16)*dt;lean+=lnv*dt;vx=-lean*9;x+=(-lean*3.6-x)*min(1,dt*4);
  wv+=((t-whip)*30-wv*8)*dt;whip+=wv*dt;roll+=(whip*.85-roll)*min(1,dt*9);bw+=(whip-bw)*min(1,dt*5);hx+=(lean*.16-hx)*min(1,dt*6);
  pit+=(atan2(T(.5)-T(-.5),1)+(Z?lb*.6:0)-pit)*min(1,dt*7);y+=(T(0)+(A?1:cs==='B0'?.5:0)-y)*min(1,dt*4)};
-const perm=async()=>{try{if(window.DeviceOrientationEvent?.requestPermission&&!gyOn)await DeviceOrientationEvent.requestPermission()}catch{}asked=true;if(DOE&&!gyOn)await new Promise(q=>setTimeout(q,400))};
-const begin=async()=>{await perm();gyOn&&!calOk?calib('hold'):ride()};
+const EMB=window.top!==window,URL2='https://gps-art.github.io/gps-art/downhill/?v=8';let finger=false;
+const perm=async()=>{const L=[];for(const E of[window.DeviceOrientationEvent,window.DeviceMotionEvent])if(E?.requestPermission&&!gyOn)try{L.push(E.requestPermission())}catch{}
+ for(const q of L)try{await q}catch{}asked=true;for(let i=0;DOE&&!EMB&&!gyOn&&i<15;i++)await new Promise(q=>setTimeout(q,100))};
+// Kein Signal: sagen, woran es liegt, statt still auf den Finger umzuschalten
+const noSensor=()=>{const ios=/iP(hone|ad|od)|Macintosh/.test(navigator.userAgent);$('txt').innerHTML='<h2></h2><p></p><div id="cb"></div>';say2(EMB?'Neigung geht hier nicht':'Kein Signal vom Neigungssensor',EMB?'Innerhalb von Claude ist der Sensor gesperrt. Öffne das Spiel im Browser, dort steuerst du mit dem Handy.':ios?'Schließ diesen Tab, öffne den Link neu in Safari und tippe bei der Frage nach Bewegung auf Erlauben.':'Öffne den Link in Chrome. Tippe links neben der Adresse auf das Symbol, dann auf Berechtigungen, und erlaube die Bewegungssensoren.');
+ for(const i of['go','sC','set'])$(i).classList.add('off');$('card').classList.remove('off');btn([['Mit Finger fahren',()=>{finger=true;for(const i of['go','sC','set'])$(i).classList.remove('off');ride()}],EMB?['Im Browser öffnen',0,1]:['Nochmal versuchen',()=>begin(),1]]);
+ if(EMB){const a=document.createElement('a');a.href=URL2;a.textContent='Im Browser öffnen';a.className='m';$('cb').lastChild.replaceWith(a)}};
+const begin=async()=>{await perm();if(gyOn){for(const i of['go','sC','set'])$(i).classList.remove('off');calOk?ride():calib('hold')}else if(DOE&&!finger)noSensor();else ride()};
 const ride=()=>{reset();center();settle=.5;Qm=null;mode='run';v=5;$('card').classList.add('off');$('gauge').classList.remove('off');big('Los!',gyOn?'':DOE?'Finger ziehen zum Lenken':'');setTimeout(()=>{if(mode==='run')big('')},gyOn?900:1800);go.blur()};
 go.onclick=begin;
-const SK2='whip-kritzler-steuerung',ui2=()=>{$('sW').textContent='Whip: '+(wdir<0?'normal':'andersrum');$('sE').value=sens};
-try{const o=JSON.parse(localStorage.getItem(SK2));if(o){wdir=o.w===1?1:-1;calOk=o.c===true;const L=o.l,ok=q=>Array.isArray(q)&&q.length===3&&q.every(Number.isFinite);if(L&&ok(L.r)&&ok(L.b)&&L.gr>0&&L.gb>0)learn=L;sens=cl(+o.e||1,.5,1.8)}}catch{}
-const sv=()=>{ui2();try{localStorage.setItem(SK2,JSON.stringify({w:wdir,e:sens,c:calOk,l:learn}))}catch{}};ui2();
-$('sW').onclick=()=>{wdir*=-1;sv()};$('sC').onclick=async()=>{await perm();calib(gyOn?'hold':'W')};$('sE').oninput=e=>{sens=+e.target.value;sv()};
+const SK2='whip-kritzler-steuerung',ui2=()=>{$('sW').textContent='Whip: '+(wdir<0?'normal':'andersrum');$('sE').value=sens;$('sK').value=camH};
+try{const o=JSON.parse(localStorage.getItem(SK2));if(o){wdir=o.w===1?1:-1;calOk=o.c===true;const L=o.l,ok=q=>Array.isArray(q)&&q.length===3&&q.every(Number.isFinite);if(L&&ok(L.r)&&ok(L.b)&&L.gr>0&&L.gb>0)learn=L;sens=cl(+o.e||1,.5,1.8);if(Number.isFinite(o.k))camH=cl(o.k,0,2)}}catch{}
+const sv=()=>{ui2();try{localStorage.setItem(SK2,JSON.stringify({w:wdir,e:sens,k:camH,c:calOk,l:learn}))}catch{}};ui2();
+$('sW').onclick=()=>{wdir*=-1;sv()};$('sC').onclick=async()=>{await perm();gyOn||!DOE||finger?calib(gyOn?'hold':'W'):noSensor()};$('sE').oninput=e=>{sens=+e.target.value;sv()};$('sK').oninput=e=>{camH=+e.target.value;sv()};
 const result=(title,ok,sub)=>{mode='done';const deg=Math.round(top*180/PI),pts=ok?Math.round((deg*10+dist*20)*ok):0,neu=pts>best;if(neu){best=pts;try{localStorage.setItem('whip-kritzler-best',best)}catch{}}
  $('txt').innerHTML=`<h2></h2><p></p><dl><div><dt>Whip</dt><dd>${deg}°</dd></div><div><dt>Weite</dt><dd>${dist.toFixed(1).replace('.',',')} m</dd></div><div><dt>Punkte</dt><dd>${pts}</dd></div><div><dt>Rekord</dt><dd>${best}</dd></div></dl>`;$('txt').children[0].textContent=title;$('txt').children[1].textContent=sub+(neu?' Neuer Rekord!':'');
  go.textContent='Nochmal';$('card').classList.remove('off');$('gauge').classList.add('off');big('')};
@@ -298,19 +304,22 @@ const step=dt=>{
  rollA-=(mode==='air'?lipV:v)*dt/.38;
  shake=max(0,shake-dt*1.1);for(let k=0;k<DN;k++){const q=dv[k];if(q.l<=0)continue;q.l-=dt;q.v.y-=3*dt;dp[k*3]+=q.v.x*dt;dp[k*3+1]+=q.v.y*dt;dp[k*3+2]+=q.v.z*dt;if(q.l<=0)dp[k*3+1]=-999}};
 // ---------- Bild
-const cp=V(0,3,6),cl3=V(0,1,-5);let snapCam=true,W=1,H=1,side=.0;
+const cp=V(0,3,6),cl3=V(0,1,-5);let snapCam=true,ys=0,upK=0,W=1,H=1,side=.0;
 const view=dt=>{
  root.position.set(x,y,-d);root.rotation.set(pit,mode==='air'?0:-atan2(vx,max(6,v))*.8,lean);
  if(bits){const b=bits;const t1=2.3-max(0,end),k=1-Math.exp(-t1*4.5);root.position.y+=b.h+.1*k;root.rotation.set(mix(b.r0,b.tx,k),b.ry*k,b.tz*k)}
  wR.rotation.x=wF.rotation.x=rollA;pose(tm,whip,mode==='menu'||mode==='done'?3:mode==='air'?16:v);
- const port=H>W,air=mode==='air',back=mode==='menu'?3.9:air?4.4:4.1+v*.05,sd=mode==='menu'?1.7:0;side+=((air?-cl(whip,-1,1)*1.7:0)-side)*min(1,dt*2);
- const gy0=air?y:(T(d>=LAND?max(LAND,d-back):max(-39,min(d,LIP)-back))??y),tx=x*(air?1:.82)+sd+side,wantP=V(tx,(air?y+1.75:mode==='menu'?y+1.75:max(y+2.15,gy0+1.5)),-d+back),wantL=V(x*.95,y+(air?.95:1.15)+(mode==='menu'?-.15:0),-d-(air?1.5:3.4)*(mode==='menu'?.1:1));
- if(snapCam){cp.copy(wantP);cl3.copy(wantL);snapCam=false}const e=1-Math.exp(-dt*9),ex=1-Math.exp(-dt*5);cp.x+=(wantP.x-cp.x)*ex;cp.y+=(wantP.y-cp.y)*(air?ex:e);cp.z+=(wantP.z-cp.z)*(1-Math.exp(-dt*16));cl3.x+=(wantL.x-cl3.x)*e;cl3.y+=(wantL.y-cl3.y)*e;cl3.z=mix(cl3.z,wantL.z,1-Math.exp(-dt*16));
+ const port=H>W,air=mode==='air',back=mode==='menu'?3.9:air?4.4+camH*.9:4.1+v*.05,sd=mode==='menu'?1.7:0;side+=((air?-cl(whip,-1,1)*1.7:0)-side)*min(1,dt*2);
+ const gy0=air?y:(T(d>=LAND?max(LAND,d-back):max(-39,min(d,LIP)-back))??y),tx=x*(air?1:.82)+sd+side,hi=(mode==='run'&&d>99||air)?1:0;
+ // ys folgt der Höhe des Fahrers samt seiner Steig- und Sinkgeschwindigkeit, dadurch bleibt die Kamera beim Absprung nicht unten hängen
+ const near=mode==='menu'||mode==='cal'||mode==='done',vz=air?vy*ts:mode==='run'||mode==='out'?((T(d+1)??T(d)??0)-(T(d-1)??T(d)??0))/2*v*.95:0;if(snapCam||near&&abs(y-ys)>6)ys=y;ys+=vz*dt+(y-ys)*min(1,dt*(air?7:8));upK+=(hi-upK)*min(1,dt*(hi?2.6:1.5));
+ const rise=upK*1.75*camH,wantP=V(tx,mode==='menu'?y+1.75:max(ys+2.15+rise,gy0+1.5),-d+back),wantL=V(x*.95,(mode==='menu'?y+1:ys+1.15-upK*.45),-d-mix(3.4,2.6,upK)*(mode==='menu'?.1:1));
+ if(snapCam){cp.copy(wantP);cl3.copy(wantL);snapCam=false}const e=1-Math.exp(-dt*9),ex=1-Math.exp(-dt*5);cp.x+=(wantP.x-cp.x)*ex;cp.y+=(wantP.y-cp.y)*(near?e:1-Math.exp(-dt*26));cp.z+=(wantP.z-cp.z)*(1-Math.exp(-dt*16));cl3.x+=(wantL.x-cl3.x)*e;cl3.y+=(wantL.y-cl3.y)*(near?e:1-Math.exp(-dt*26));cl3.z=mix(cl3.z,wantL.z,1-Math.exp(-dt*16));
  cam.position.copy(cp);if(!calm&&shake)cam.position.add(V((rnd()-.5)*shake*.4,(rnd()-.5)*shake*.4,0));cam.lookAt(cl3);if(!calm)cam.rotateZ(air?bw*.07:lean*.32);
  // Karte oder Anzeige unten: Fahrer mittig in der freien Fläche halten
  const cardH=$('card').classList.contains('off')?0:$('card').offsetHeight;cam.setViewOffset(W,H,0,cardH*.5,W,H);
  const f=(port?70:56)+(calm?0:min(10,v*.5));cam.fov+=(f-cam.fov)*min(1,dt*4);cam.updateProjectionMatrix();
- pano.position.set(cp.x,cp.y+36,cp.z);sun.position.set(x+9,y+26,-d+7);sun.target.position.set(x,y,-d-2);dg.attributes.position.needsUpdate=true;
+ pano.position.set(cp.x,cp.y+36,cp.z);sun.position.set(x+9,y+26,-d+7);sun.target.position.set(x,y,-d-2);for(let k=0;k<DN;k++)if(dv[k].l>0&&dp[k*3+2]>cp.z-2.6)dv[k].l=0,dp[k*3+1]=-999;dg.attributes.position.needsUpdate=true;
  cheer(tm,mode==='air'||mode==='out'?1:d>70?.5:.12);
  $('v').textContent=Math.round((mode==='air'?hypot(v,vy):mode==='crash'?bits.v:v)*3.6);
  const g=air?cl(whip*wdir/1.95,-1,1):cl(raw,-1,1);$('pin').style.left=50+g*47+'%';
