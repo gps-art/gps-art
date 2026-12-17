@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Downhill Kritzler</title>
+<meta name="claude:search" content="Ein 3D-Downhillspiel im Buntstift-Look mit Blick von hinten auf den Fahrer. Man lenkt durch eine kurze Anfahrt, springt über einen großen Kicker und whippt das Mountainbike in der Luft, per Handy-Neigung, Wischen oder Pfeiltasten. Mit Whip-Winkel, Sprungweite und Punkten.">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@700&family=Patrick+Hand&display=swap">
+<style>
+:root{color-scheme:light;--paper:#fbf8ee;--ink:#2b2c30;--tin:#ffc928;--red:#d8322a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.35 "Patrick Hand","Comic Sans MS",cursive;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h1{position:fixed;left:18px;top:12px;margin:0;font:700 34px/1.05 "Cabin Sketch","Patrick Hand",cursive;pointer-events:none}
+#spd{position:fixed;right:18px;top:12px;margin:0;text-align:right;font-size:32px;line-height:1;pointer-events:none}
+#spd small{display:block;font-size:15px;margin-top:4px}
+#big{position:fixed;left:0;right:0;top:15%;margin:0;text-align:center;pointer-events:none;font:700 64px/1 "Cabin Sketch","Patrick Hand",cursive;color:var(--ink);text-shadow:0 0 8px var(--paper),0 0 8px var(--paper)}
+#big small{display:block;font:20px/1.3 "Patrick Hand",cursive}
+#gauge{position:fixed;left:50%;bottom:calc(26px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(340px,76vw);height:26px;background:var(--paper);border:2.5px solid var(--ink);border-radius:15px 12px 16px 11px;pointer-events:none;overflow:hidden}
+#gauge i{position:absolute;inset:0 36%;background:#8cc07a}
+#gauge b{position:absolute;top:0;bottom:0;left:50%;width:8px;margin-left:-4px;background:var(--red)}
+.off{display:none!important}
+#card{position:fixed;left:0;right:0;bottom:0;background:var(--tin);border-top:3px solid var(--ink);padding:16px max(18px,5vw) calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-wrap:wrap;gap:12px 32px;align-items:center;justify-content:center}
+#card h2{margin:0 0 2px;font:700 30px/1.05 "Cabin Sketch","Patrick Hand",cursive}
+#card p{margin:0;max-width:46ch}
+#card dl{display:flex;gap:22px;margin:4px 0 0;flex-wrap:wrap}#card dt{font-size:15px}#card dd{margin:0;font-size:26px;line-height:1.1}
+#go{background:var(--ink);color:#fff;border:0;border-radius:13px 10px 15px 9px;font-size:24px;min-height:58px;padding:6px 32px}#go:hover{background:#000}
+#mode{font-size:16px;margin-top:6px!important}
+@media(max-width:560px){h1{font-size:27px}#big{font-size:46px}#card{flex-direction:column;align-items:stretch;gap:12px}}
+</style>
+<canvas id="c" aria-label="3D-Ansicht der Strecke"></canvas>
+<h1>Downhill Kritzler</h1>
+<p id="spd"><span id="v">0</span><small>km/h</small></p>
+<p id="big" role="status"></p>
+<div id="gauge" class="off" aria-hidden="true"><i></i><b id="pin"></b></div>
+<section id="card"><div id="txt"><h2>Ein Kicker, ein Whip</h2><p>Bleib in der Anfahrt auf dem Trail. In der Luft zur Seite kippen, so weit du dich traust, und vor der Landung wieder gerade stellen.</p><p id="mode">Handy kippen, Finger ziehen oder Pfeiltasten. Am Handy am besten die automatische Bildschirmdrehung ausschalten.</p></div><button id="go" disabled>Lädt …</button></section>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),go=$('go');
+if(!window.THREE){go.textContent='3D nicht geladen';$('mode').textContent='Die 3D-Bibliothek konnte nicht geladen werden. Prüf die Verbindung und lade die Seite neu.'}
+else{
+const {PI,sin,cos,abs,max,min,hypot,atan2}=Math,cl=(v,a,b)=>max(a,min(b,v)),ss=(a,b,x)=>{x=cl((x-a)/(b-a),0,1);return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t;
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const V=(x,y,z)=>new THREE.Vector3(x,y,z),INK='#2b2c30',PAPER='#fbf8ee',calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// ---------- Streckenprofil: Steigungen, aufsummiert
+const LIP=112,LAND=128,HW=2.3;
+const table=(keys,y0)=>{const a=keys[0][0],o=[y0];let i=0;for(let d=a;d<keys[keys.length-1][0];d+=.25){while(d>=keys[i+1][0])i++;o.push(o[o.length-1]+.25*mix(keys[i][1],keys[i+1][1],ss(keys[i][0],keys[i+1][0],d)))}return d=>{const f=cl((d-a)*4,0,o.length-1.001),k=f|0;return mix(o[k],o[k+1],f-k)}};
+const A=table([[-40,-.04],[0,-.1],[10,-.27],[70,-.29],[90,-.2],[100,0],[112,.5],[113,.5]],0);
+const C=table([[LAND,-.06],[133,-.3],[140,-.54],[153,-.5],[170,-.14],[215,-.06],[360,-.04]],A(LIP)-2);
+const T=d=>d<=LIP?A(d):d>=LAND?C(d):null;
+const B=d=>d<96?A(d):d>172?C(d):min(mix(A(96),C(172),(d-96)/76)-1.2*sin((d-96)/76*PI),T(d)??1e9);
+const cx=d=>3.3*sin(d/13)*ss(8,26,d)*(1-ss(70,92,d));
+const bump=(x,d)=>sin(x*.31+d*.17)*.5+sin(x*.13-d*.23+2)*.6+sin(x*.7+d*.5)*.18;
+const ter=(x,d)=>{const o=abs(x-cx(d));return B(d)-.14+max(0,o-4)*.13+bump(x,d)*ss(3.2,12,o)*1.1};
+// ---------- Buntstift-Texturen
+const tex=(w,h,draw,rx=1,ry=1)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=4;return t};
+const scrib=(base,cols,n,len,ang,lw=2)=>(g,w,h)=>{g.fillStyle=base;g.fillRect(0,0,w,h);g.lineCap='round';for(let i=0;i<n;i++){const x=rnd()*w,y=rnd()*h,a=ang+(rnd()-.5)*.5,l=len*(.5+rnd());g.strokeStyle=cols[rnd()*cols.length|0];g.globalAlpha=.35+rnd()*.5;g.lineWidth=lw*(.5+rnd());for(const ox of[0,-w,w])for(const oy of[0,-h,h]){g.beginPath();g.moveTo(x+ox,y+oy);g.lineTo(x+ox+cos(a)*l,y+oy+sin(a)*l);g.stroke()}}g.globalAlpha=1};
+const tGrass=tex(256,256,scrib('#dbe6b4',['#9dbb63','#b5cc7c','#86a954','#f4f3da','#c9d897'],900,20,-1.1));
+const tDirt=tex(256,256,scrib('#e0b98a',['#b98a56','#cfa06b','#efd2ab','#9f7445'],700,34,1.5));
+const tSide=tex(256,256,(g,w,h)=>{scrib('#c79a66',['#a87c4a','#8d6539','#dbb384'],420,60,0)(g,w,h);g.strokeStyle='#5c4228';g.lineWidth=4;for(let y=0;y<h;y+=64){g.beginPath();g.moveTo(0,y+2);g.lineTo(w,y+(y%128?4:0));g.stroke()}});
+const tTree=tex(128,128,scrib('#6f9a58',['#4d7a3f','#86b06a','#3c6434','#9cc07e'],420,20,1.2));
+const tPlaid=tex(64,64,(g,w,h)=>{g.fillStyle='#dc4a3f';g.fillRect(0,0,w,h);g.fillStyle='#6d1a2088';g.fillRect(0,0,26,h);g.fillRect(0,0,w,26);g.fillStyle='#ffffffb8';g.fillRect(44,0,5,h);g.fillRect(0,44,w,5)},2,2);
+// ---------- Szene
+const cv=$('c'),ren=new THREE.WebGLRenderer({canvas:cv,antialias:true});ren.setPixelRatio(min(devicePixelRatio||1,2));ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;
+const sc=new THREE.Scene();sc.background=new THREE.Color(PAPER);sc.fog=new THREE.Fog(PAPER,60,250);
+const cam=new THREE.PerspectiveCamera(62,1,.1,900);
+sc.add(new THREE.HemisphereLight('#ffffff','#d9cfae',.69));
+const sun=new THREE.DirectionalLight('#fff3d6',.5);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-16,right:16,top:16,bottom:-16,near:1,far:90});sun.shadow.bias=-.002;sc.add(sun,sun.target);
+const M=(color,map)=>new THREE.MeshLambertMaterial({color,map:map||null});
+// Tuschekontur: aufgeblasene Rückseite
+const inkM=t=>{const m=new THREE.MeshBasicMaterial({color:INK,side:THREE.BackSide});m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=position+normalize(normal)*${t.toFixed(4)};`)};m.customProgramCacheKey=()=>'ink'+t;return m};
+const ink1=inkM(.014),ink2=inkM(.07),ink3=inkM(.035);
+const ol=(m,k=ink1)=>{m.castShadow=true;const o=new THREE.Mesh(m.geometry,k);m.add(o);return m};
+// Gelände
+{const xs=[];for(let x=-100;x<=100;x+=abs(x)<14?1:abs(x)<40?3:10)xs.push(x);const ds=[];for(let d=-40;d<=355;d+=d>90&&d<175?1:1.6)ds.push(d);
+ const p=[],u=[],ix=[];for(const d of ds)for(const x of xs){p.push(x,ter(x,d),-d);u.push(x/7,d/7)}
+ const n=xs.length;for(let i=0;i<ds.length-1;i++)for(let j=0;j<n-1;j++){const a=i*n+j;ix.push(a,a+1,a+n,a+1,a+n+1,a+n)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.setIndex(ix);g.computeVertexNormals();const m=new THREE.Mesh(g,M('#fff',tGrass));m.receiveShadow=true;sc.add(m)}
+const strip=(a,b)=>{const p=[],u=[],ix=[],sp=[],su=[],si=[],e=[[],[]];let i=0;const N=Math.round((b-a)/.5);
+ for(let k=0;k<=N;k++){const d=mix(a,b,k/N),c=cx(d),y=T(d),lo=min(y,B(d))-1.2;
+  [-1,-.94,0,.94,1].forEach(q=>{const w=HW*q+(abs(q)===1?sin(d*2.1+q)*.12*(d<96||d>172):0);p.push(c+w,y+(abs(q)===1?-.04:0),-d);u.push(w/4,d/4)});
+  if(k)for(let j=0;j<4;j++){const A=(i-1)*5+j;ix.push(A,A+1,A+5,A+1,A+6,A+5)}i++;
+  for(const s of[0,1]){const x=c+HW*(s?1:-1);sp.push(x,y-.04,-d,x,lo,-d);su.push(d/4,y/4,d/4,lo/4);if(y-B(d)>.1||d>100&&d<LAND+2)e[s].push(V(x,y+.02,-d));if(k){const A=(k-1)*4+s*2;s?si.push(A,A+1,A+4,A+1,A+5,A+4):si.push(A,A+4,A+1,A+1,A+4,A+5)}}}
+ // Stirnseite am Absprung bzw. Landehügel
+ const f=a<0?b:a,c=cx(f),y=T(f),lo=B(f)-1.2,z=-f,k=sp.length/3;sp.push(c-HW,y,z,c+HW,y,z,c-HW,lo,z,c+HW,lo,z);su.push(0,y/4,1.1,y/4,0,lo/4,1.1,lo/4);si.push(k,k+1,k+2,k+1,k+3,k+2);
+ const mk=(P,U,I,m)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setIndex(I);g.computeVertexNormals();m.side=THREE.DoubleSide;const q=new THREE.Mesh(g,m);q.receiveShadow=true;sc.add(q)};
+ mk(p,u,ix,M('#fff',tDirt));mk(sp,su,si,M('#fff',tSide));
+ for(const l of e)if(l.length>2){const t=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(l),l.length*2,.045,5),new THREE.MeshBasicMaterial({color:INK}));sc.add(t)}
+ const t=new THREE.Mesh(new THREE.BoxGeometry(HW*2+.1,.16,.12),M(a<0?'#d8322a':'#ffc928'));t.position.set(c,y+.0,z);sc.add(ol(t,ink3))};
+strip(-40,LIP);strip(LAND,355);
+// Wald, Steine, Zuschauer als Instanzen
+const inst=(geo,mat,list,k)=>{const O=new THREE.Object3D(),mk=(m,sh)=>{const I=new THREE.InstancedMesh(geo,m,list.length);list.forEach((q,i)=>{O.position.set(q.x,q.y+(q.dy||0),q.z);O.rotation.set(0,q.r||0,q.t||0);O.scale.set(q.s*(q.w||1),q.s,q.s*(q.w||1));O.updateMatrix();I.setMatrixAt(i,O.matrix);if(sh&&q.c)I.setColorAt(i,new THREE.Color(q.c))});I.castShadow=sh;I.frustumCulled=false;sc.add(I);return I};return[mk(mat,true),k&&mk(k,false)]};
+const trees=[],rocks=[];for(let i=0;i<330;i++){const d=rnd()*335-18,o=(7.5+rnd()**1.5*70)*(rnd()<.5?-1:1),x=cx(d)+o;if(d>98&&d<160&&abs(o)<13)continue;trees.push({x,y:ter(x,d)-.2,z:-d,s:.8+rnd()*.9,r:rnd()*6,t:(rnd()-.5)*.06})}
+for(let i=0;i<70;i++){const d=rnd()*330-10,o=(3.6+rnd()*14)*(rnd()<.5?-1:1),x=cx(d)+o;if(d>100&&d<172&&abs(o)<5)continue;rocks.push({x,y:ter(x,d)+.05,z:-d,s:.2+rnd()*.5,r:rnd()*6,t:rnd()})}
+inst(new THREE.CylinderGeometry(.16,.24,1.6,6),M('#8a6238'),trees.map(t=>({...t,dy:.6*t.s})),null);
+[[1.75,2.6,2.3],[1.35,2.3,3.7],[.9,2,5.1]].forEach(([r,h,y])=>inst(new THREE.ConeGeometry(r,h,8),M('#fff',tTree),trees.map(t=>({...t,dy:y*t.s})),ink2));
+inst(new THREE.DodecahedronGeometry(1),M('#c9c6bc'),rocks,ink2);
+const fans=[];for(let i=0;i<44;i++){const d=100+rnd()*62,sd=rnd()<.5?-1:1,x=sd*(4.6+rnd()*3.4);fans.push({x,y:ter(x,d),z:-d,s:.9+rnd()*.2,r:-sd*PI/2,c:['#3b6fb5','#ffc928','#d8322a','#f3efe2','#e98b3a','#6b4f9c'][rnd()*6|0],ph:rnd()*6})}
+const fB=inst(new THREE.CylinderGeometry(.17,.24,.8,8),M('#fff'),fans.map(f=>({...f,dy:1.05})),ink3),fL=inst(new THREE.CylinderGeometry(.13,.11,.7,6),M('#50535b'),fans.map(f=>({...f,dy:.35})),ink3),fH=inst(new THREE.SphereGeometry(.17,10,8),M('#f0cdae'),fans.map(f=>({...f,c:0,dy:1.64})),ink3),fA=inst((()=>{const P=[],N=[],I=[];for(const q of[-1,1]){const g=new THREE.CylinderGeometry(.045,.055,.62,6);g.translate(0,.31,0);g.rotateZ(-q*.55);g.translate(q*.17,0,0);const k=P.length/3;P.push(...g.attributes.position.array);N.push(...g.attributes.normal.array);for(const i of g.index.array)I.push(i+k)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setIndex(I);return g})(),M('#f0cdae'),fans.map(f=>({...f,c:0,dy:1.38})),ink3);
+const cheer=(t,amp)=>{const O=new THREE.Object3D();[[fB,1.05],[fH,1.64],[fA,1.38]].forEach(([I,dy],n)=>{fans.forEach((f,i)=>{const j=abs(sin(t*7+f.ph))*amp;O.position.set(f.x,f.y+dy*f.s+j*.35,f.z);O.rotation.set(n===2?sin(t*9+f.ph)*.5*(amp+.25):0,f.r,0);O.scale.setScalar(f.s);O.updateMatrix();for(const m of I)m.setMatrixAt(i,O.matrix)});for(const m of I)m.instanceMatrix.needsUpdate=true})};
+// Streckenband mit Fähnchen
+{const posts=[],fl=[];for(let d=2;d<104;d+=6)for(const s of[-1,1]){const x=cx(d)+s*(HW+.75);posts.push({x,y:ter(x,d),z:-d,s:1,dy:.5});fl.push({x,y:ter(x,d),z:-d,s:1,dy:.95,c:(d/6|0)%2?'#d8322a':'#f7f4ea',r:.2})}
+ inst(new THREE.CylinderGeometry(.04,.04,1.1,5),M('#8a6238'),posts,null);inst(new THREE.BoxGeometry(.36,.24,.02),M('#fff'),fl,ink3);
+ for(const s of[-1,1]){const l=[];for(let d=2;d<102;d+=1.5){const x=cx(d)+s*(HW+.75);l.push(V(x,ter(x,d)+.84-.1*abs(sin(d*PI/6)),-d))}sc.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(l),new THREE.LineBasicMaterial({color:INK})))}}
+const arch=(d,text,col)=>{const G=new THREE.Group(),y=T(d);for(const s of[-1,1]){const p=ol(new THREE.Mesh(new THREE.BoxGeometry(.22,4.6,.22),M('#c79a66')),ink3);p.position.set(s*3.5,2,0);G.add(p)}
+ const t=tex(1024,160,(g,w,h)=>{g.fillStyle=col;g.fillRect(0,0,w,h);g.strokeStyle='#2b2c3030';g.lineWidth=5;for(let i=-160;i<w;i+=22){g.beginPath();g.moveTo(i,h);g.lineTo(i+150,0);g.stroke()}g.fillStyle=INK;g.font='700 116px "Cabin Sketch","Patrick Hand",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(text,w/2,h/2+6)});
+ const b=ol(new THREE.Mesh(new THREE.BoxGeometry(7.4,1.15,.14),M('#fff',t)),ink3);b.position.y=4.2;G.add(b);G.position.set(cx(d),y,-d);sc.add(G)};
+// Bergpanorama
+const pano=new THREE.Mesh(new THREE.CylinderGeometry(420,420,260,40,1,true),new THREE.MeshBasicMaterial({side:THREE.BackSide,fog:false,transparent:true,depthWrite:false,map:tex(2048,512,(g,w,h)=>{g.fillStyle=PAPER;g.fillRect(0,0,w,h);g.lineCap=g.lineJoin='round';
+ const sx=w*.56,sy=120;g.strokeStyle='#ffc928';g.lineWidth=6;g.beginPath();for(let a=0;a<30;a+=.25)g.lineTo(sx+cos(a)*(3+a*1.5),sy+sin(a)*(3+a*1.5));g.stroke();for(let i=0;i<14;i++){const a=i*.449;g.beginPath();g.moveTo(sx+cos(a)*62,sy+sin(a)*62);g.lineTo(sx+cos(a)*84,sy+sin(a)*84);g.stroke()}
+ [['#b9c3d2','#e6ebf0',330,170,8],['#93a5b5','#d3dde0',400,120,11],['#8aa67c','#cddcb8',455,60,16]].forEach(([c,f,by,am,n],q)=>{const P=[];for(let i=0;i<=n*2;i++)P.push([i/(n*2)*w,by-(i%2?(.55+((i*37+q*11)%10)/20)*am:((i*13)%5)/5*am*.15)]);P[n*2][1]=P[0][1];g.beginPath();P.forEach(p=>g.lineTo(...p));g.lineTo(w,h);g.lineTo(0,h);g.fillStyle=f;g.fill();g.strokeStyle=c;g.lineWidth=4;g.beginPath();P.forEach(p=>g.lineTo(...p));g.stroke();g.lineWidth=2.2;
+  for(let i=1;i<P.length-1;i+=2)for(let u=.06;u<.95;u+=.07){const x=mix(P[i][0],P[i+1][0],u),y=mix(P[i][1],P[i+1][1],u);g.beginPath();g.moveTo(x,y+3);g.lineTo(x-12,y+28+u*34);g.stroke()}});
+ const z=g.createLinearGradient(0,430,0,h);z.addColorStop(0,'#fbf8ee00');z.addColorStop(1,PAPER);g.fillStyle=z;g.fillRect(0,430,w,h)})}));
+pano.renderOrder=-5;pano.rotation.y=PI*.1;sc.add(pano);
+// ---------- Rad und Fahrer (vorne = -z, Meter)
+const root=new THREE.Group(),piv=new THREE.Group(),bike=new THREE.Group(),fork=new THREE.Group(),body=new THREE.Group();root.rotation.order='YXZ';piv.rotation.order='YZX';sc.add(root);root.add(piv,body);piv.position.set(0,1,-.42);piv.add(bike);bike.position.set(0,-1,.42);bike.add(fork);fork.position.set(0,.98,-.43);fork.rotation.order='YXZ';
+const UP=V(0,1,0),cyl=new THREE.CylinderGeometry(1,1,1,9),set=(m,a,b,r)=>{const d=b.clone().sub(a),l=d.length()||.001;m.position.copy(a).addScaledVector(d,.5);m.quaternion.setFromUnitVectors(UP,d.divideScalar(l));m.scale.set(r,l,r)};
+const tube=(g,a,b,r,c)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,a.distanceTo(b),9),M(c));m.position.copy(a).lerp(b,.5);m.quaternion.setFromUnitVectors(UP,b.clone().sub(a).normalize());g.add(ol(m));return m};
+const wheel=(g,y,z)=>{const w=new THREE.Group();w.position.set(0,y,z);const t=ol(new THREE.Mesh(new THREE.TorusGeometry(.33,.05,8,26),M('#4a4c52')));t.rotation.y=PI/2;w.add(t);const kn=new THREE.BoxGeometry(.1,.03,.035);for(let i=0;i<22;i++){const a=i/22*PI*2,k=new THREE.Mesh(kn,M('#2b2c30'));k.position.set(i%2?.012:-.012,cos(a)*.385,sin(a)*.385);k.rotation.x=a;w.add(k)}
+ const l=[];for(let i=0;i<14;i++){const a=i/14*PI*2;l.push(V(i%2?.03:-.03,0,0),V(0,cos(a)*.3,sin(a)*.3))}w.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(l),new THREE.LineBasicMaterial({color:INK})));
+ const h=ol(new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.13,10),M('#d8322a')));h.rotation.z=PI/2;w.add(h);const dk=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.012,16),M('#b9bcc4'));dk.rotation.z=PI/2;dk.position.x=-.07;w.add(dk);g.add(w);return w};
+const YE='#ffc928',GY='#50535b';
+const wR=wheel(bike,.38,.6),wF=wheel(fork,-.6,-.24),bb=V(0,.36,.04),hd=V(0,.9,-.4),hd2=V(0,.76,-.45),st=V(0,.72,.2);
+tube(bike,bb,hd2,.052,YE);tube(bike,st,hd,.04,YE);tube(bike,bb,st,.036,YE);tube(bike,hd,hd2,.05,YE);
+for(const s of[-1,1]){tube(bike,V(s*.075,.38,.6),V(s*.05,.4,.08),.022,GY);tube(bike,V(s*.075,.38,.6),V(s*.035,.68,.2),.02,GY);tube(fork,V(s*.085,-.6,-.24),V(s*.085,.0,-.02),.034,'#d8322a');}
+tube(bike,V(0,.56,-.06),V(0,.6,.18),.045,'#d8322a');tube(bike,st,V(0,.84,.24),.022,GY);{const s=ol(new THREE.Mesh(new THREE.BoxGeometry(.13,.05,.27),M(INK)));s.position.set(0,.87,.26);bike.add(s)}
+tube(fork,V(-.11,0,-.02),V(.11,0,-.02),.026,GY);for(const s of[-1,1]){tube(fork,V(0,.06,-.02),V(s*.2,.1,.0),.02,GY);tube(fork,V(s*.2,.1,0),V(s*.39,.1,.05),.02,GY);tube(fork,V(s*.28,.1,.02),V(s*.4,.1,.055),.028,INK)}
+const ped=[V(-.15,.36,-.13),V(.15,.36,.21)];ped.forEach(p=>{tube(bike,V(p.x*.5,.36,.04),V(p.x*.5,.36,p.z),.018,GY);const k=ol(new THREE.Mesh(new THREE.BoxGeometry(.11,.025,.1),M(GY)));k.position.copy(p);bike.add(k)});
+const fend=ol(new THREE.Mesh(new THREE.BoxGeometry(.1,.015,.3),M(INK)));fend.position.set(0,-.2,-.2);fork.add(fend);
+// Oberkörper
+const SKIN='#f0cdae',PL=M('#fff',tPlaid),PA=M('#5d6672');
+const tor=ol(new THREE.Mesh(new THREE.CylinderGeometry(.2,.16,.52,12),PL));tor.scale.z=.66;body.add(tor);
+const hipM=ol(new THREE.Mesh(new THREE.SphereGeometry(.17,12,9),PA));hipM.scale.set(1.05,.85,.95);body.add(hipM);
+const head=new THREE.Group();body.add(head);{const h=ol(new THREE.Mesh(new THREE.SphereGeometry(.155,16,12),M('#f7f4ea')));h.scale.set(.95,1,1.12);head.add(h);
+ const s=new THREE.Mesh(new THREE.BoxGeometry(.06,.02,.3),M('#d8322a'));s.position.set(0,.152,.02);head.add(s);const v=ol(new THREE.Mesh(new THREE.BoxGeometry(.24,.02,.17),M('#d8322a')));v.position.set(0,.09,-.21);v.rotation.x=-.2;head.add(v);
+ const c=ol(new THREE.Mesh(new THREE.BoxGeometry(.17,.09,.13),M('#f7f4ea')));c.position.set(0,-.1,-.15);head.add(c);const st=new THREE.Mesh(new THREE.TorusGeometry(.157,.018,6,24),M(INK));st.rotation.x=PI/2;st.scale.set(.96,1.13,1.6);st.position.y=.0;head.add(st);const gl=new THREE.Mesh(new THREE.BoxGeometry(.2,.07,.05),M(YE));gl.position.set(0,0,-.16);head.add(gl)}
+const limb=(m,r)=>{const L=ol(new THREE.Mesh(cyl,m),null);L.remove(L.children[0]);const o=new THREE.Mesh(cyl,new THREE.MeshBasicMaterial({color:INK,side:THREE.BackSide}));root.add(L,o);return(a,b)=>{set(L,a,b,r);set(o,a,b,r+.014)}};
+const ball=(m,r)=>{const b=ol(new THREE.Mesh(new THREE.SphereGeometry(r,9,7),m));root.add(b);return b};
+const SK=M(SKIN),arms=[-1,1].map(s=>({s,u:limb(PL,.064),l:limb(SK,.045),e:ball(PL,.066),h:ball(M(INK),.055)})),legs=[-1,1].map((s,i)=>({s,i,u:limb(PA,.088),l:limb(SK,.056),k:ball(M(INK),.078),f:(()=>{const b=ol(new THREE.Mesh(new THREE.BoxGeometry(.1,.09,.27),M('#f7f4ea')));root.add(b);return b})()}));
+// Flatterndes offenes Hemd
+const CX=6,CY=5,flap=new THREE.Mesh(new THREE.PlaneGeometry(1,1,CX,CY),new THREE.MeshLambertMaterial({map:tPlaid,side:THREE.DoubleSide}));flap.castShadow=true;flap.frustumCulled=false;root.add(flap);
+const fEdge=new THREE.LineLoop(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array((CX*2+CY*2)*3),3)),new THREE.LineBasicMaterial({color:INK}));fEdge.frustumCulled=false;root.add(fEdge);
+const ik=(a,b,l1,l2,pole)=>{const d=b.clone().sub(a),L=min(d.length(),l1+l2-.002);d.normalize();const x=(l1*l1-l2*l2+L*L)/(2*L),h=Math.sqrt(max(0,l1*l1-x*x)),p=pole.clone().addScaledVector(d,-pole.dot(d)).normalize();return a.clone().addScaledVector(d,x).addScaledVector(p,h)};
+let crouch=0,wind=0;
+const pose=(t,whip,sp)=>{
+ piv.rotation.set(0,whip,whip*.72);fork.rotation.y=-whip*.45-steer*.12*(1-min(1,abs(whip)*3));bike.updateMatrix();fork.updateMatrix();piv.updateMatrix();
+ const toR=(v,f)=>{v=v.clone();if(f)v.applyMatrix4(fork.matrix);return v.applyMatrix4(bike.matrix).applyMatrix4(piv.matrix)};
+ const tuck=min(1,abs(whip)/1.2),hip=V(whip*.13,.99-crouch*.16+tuck*.06,.4-tuck*.1),chest=V(whip*.04,1.36-crouch*.13+tuck*.03,-.02),dir=chest.clone().sub(hip);
+ tor.position.copy(hip).lerp(chest,.56);tor.quaternion.setFromUnitVectors(UP,dir.clone().normalize());tor.scale.y=dir.length()/.5;hipM.position.copy(hip);hipM.rotation.y=whip*.3;
+ head.position.copy(chest).add(V(whip*-.02,.235,-.12));head.rotation.set(.05,-whip*.25-steer*.15,0);
+ for(const a of arms){const sh=chest.clone().add(V(a.s*.2,.02,-.01)),hn=toR(V(a.s*.34,.1,.035),1),el=ik(sh,hn,.31,.3,V(a.s*1,.35,.25));a.u(sh,el);a.l(el,hn);a.e.position.copy(el);a.h.position.copy(hn)}
+ for(const l of legs){const hp=hip.clone().add(V(l.s*.1,-.05,0)),ft=toR(ped[l.i].clone().add(V(0,.09,.02))),kn=ik(hp,ft,.43,.42,V(l.s*.55,.1,-1));l.u(hp,kn);l.l(kn,ft);l.k.position.copy(kn);l.f.position.copy(ft).add(V(0,-.015,-.03));l.f.rotation.set(0,whip*.8,whip*.55)}
+ // Hemd: oben fest an den Schultern, unten im Wind
+ const P=flap.geometry.attributes.position,W=ss(2,15,sp),n=dir.clone().normalize();const at=(i,j)=>{const u=i/CX*2-1,v=j/CY,w=.21+v*.11,base=chest.clone().addScaledVector(n,-v*.12),bk=.145*Math.sqrt(1-u*u*.8);
+  return V(base.x+u*w+sin(t*13+v*4+u)*.05*v*W,base.y+bk*.75-v*mix(.5,.06,W)+sin(t*19-v*5+u*1.6)*.1*v*W,base.z+bk*.7+v*mix(.28,.66,W))};
+ let k=0;for(let j=0;j<=CY;j++)for(let i=0;i<=CX;i++){const p=at(i,j);P.setXYZ(k++,p.x,p.y,p.z)}P.needsUpdate=true;flap.geometry.computeVertexNormals();
+ const E=fEdge.geometry.attributes.position;k=0;const ed=(i,j)=>{const q=j*(CX+1)+i;E.setXYZ(k++,P.getX(q),P.getY(q),P.getZ(q))};for(let i=0;i<CX;i++)ed(i,0);for(let j=0;j<CY;j++)ed(CX,j);for(let i=CX;i>0;i--)ed(i,CY);for(let j=CY;j>0;j--)ed(0,j);E.needsUpdate=true};
+// Staub
+const DN=50,dp=new Float32Array(DN*3).fill(-999),dv=Array.from({length:DN},()=>({l:0,v:V(0,0,0)}));const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(dp,3));
+const dust=new THREE.Points(dg,new THREE.PointsMaterial({size:.5,transparent:true,depthWrite:false,opacity:.75,map:tex(64,64,g=>{g.strokeStyle='#a87c4a';g.lineWidth=5;g.beginPath();for(let a=0;a<14;a+=.3)g.lineTo(32+cos(a)*a*1.8,32+sin(a)*a*1.8);g.stroke()})}));dust.frustumCulled=false;sc.add(dust);let di=0;
+const puff=(x,y,z,n)=>{if(!calm)for(let i=0;i<n;i++){const k=di++%DN;dp.set([x+(rnd()-.5)*.6,y+.1,z+(rnd()-.5)*.5],k*3);dv[k].l=.8;dv[k].v.set((rnd()-.5)*3,1+rnd()*2,(rnd()-.5)*2-2)}};
+// ---------- Eingabe
+let asked=false,steer=0,raw=0,keys=0,drag=null,gy=null,zero=null,gyOn=false;
+const tiltOf=e=>{const r=PI/180,b=e.beta*r,g=e.gamma*r,th=((screen.orientation?.angle??window.orientation??0))*r,ux=-cos(b)*sin(g),uy=sin(b),ur=ux*cos(th)-uy*sin(th);return Math.asin(cl(-ur,-1,1))/r};
+addEventListener('deviceorientation',e=>{if(e.beta===null||e.gamma===null)return;gy=tiltOf(e);if(!gyOn){gyOn=true;note()}});
+const note=()=>{const m=$('mode');if(m)m.textContent=!gyOn&&!asked&&window.top===window&&window.DeviceOrientationEvent?.requestPermission?'Beim Losfahren bitte den Zugriff auf Bewegung erlauben, dann lenkst du durch Kippen. Automatische Bildschirmdrehung vorher ausschalten.':gyOn?'Neigungssensor aktiv: Handy wie einen Lenker kippen. Die Haltung beim Start gilt als gerade. Automatische Bildschirmdrehung ausschalten.':'Hier ohne Neigungssensor: Finger nach links oder rechts ziehen, am Rechner die Pfeiltasten.'};
+addEventListener('pointerdown',e=>{if(e.target.closest('#card'))return;drag={id:e.pointerId,x:e.clientX,v:0}});
+addEventListener('pointermove',e=>{if(drag&&drag.id===e.pointerId)drag.v=cl((e.clientX-drag.x)/min(170,innerWidth*.3),-1.25,1.25)});
+for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(drag&&drag.id===e.pointerId)drag=null});
+const K={};addEventListener('keydown',e=>{K[e.key]=1;if(/^Arrow/.test(e.key))e.preventDefault();if((e.key===' '||e.key==='Enter')&&!e.repeat&&e.target!==go&&(mode==='menu'||mode==='done')){e.preventDefault();begin()}});addEventListener('keyup',e=>{delete K[e.key]});addEventListener('blur',()=>{for(const k in K)delete K[k]});
+const input=dt=>{const k=(K.ArrowRight||K.d||K.D?1:0)-(K.ArrowLeft||K.a||K.A?1:0);keys+=(k-keys)*min(1,dt*(k?5:9));raw=bot!==null?bot:drag?drag.v:abs(keys)>.02?keys:gyOn&&gy!==null&&zero!==null?cl((gy-zero)/32,-1.35,1.35):0};
+let bot=null;
+// ---------- Fahrt
+let mode='menu',d=0,x=0,y=0,vx=0,v=0,vy=0,whip=0,wv=0,top=0,dist=0,rollA=0,pit=0,tm=0,shake=0,lean=0,end=0,offT=0,best=0,bits=null,hit=0,lipV=0;
+try{best=+localStorage.getItem('downhill-kritzler-best')||0}catch{}
+const reset=()=>{d=0;x=0;vx=0;v=0;vy=0;whip=wv=top=dist=0;shake=lean=0;crouch=0;offT=0;bits=null;y=T(0);pit=atan2(T(.5)-T(-.5),1);root.visible=true;piv.position.set(0,1,-.42);body.position.set(0,0,0);body.rotation.set(0,0,0)};
+const big=(a,b='')=>{const e=$('big');e.textContent=a;if(b){const s=document.createElement('small');s.textContent=b;e.append(s)}};
+const begin=async()=>{try{if(window.DeviceOrientationEvent?.requestPermission&&!gyOn)await DeviceOrientationEvent.requestPermission()}catch{}asked=true;
+ reset();zero=gy;mode='run';v=5;$('card').classList.add('off');$('gauge').classList.remove('off');big('Los!');setTimeout(()=>{if(mode==='run')big('')},900);go.blur();setTimeout(()=>{if(gyOn&&zero===null)zero=gy},400)};
+go.onclick=begin;
+const result=(title,ok,sub)=>{mode='done';const deg=Math.round(top*180/PI),pts=ok?Math.round((deg*10+dist*20)*ok):0,neu=pts>best;if(neu){best=pts;try{localStorage.setItem('downhill-kritzler-best',best)}catch{}}
+ $('txt').innerHTML=`<h2></h2><p></p><dl><div><dt>Whip</dt><dd>${deg}°</dd></div><div><dt>Weite</dt><dd>${dist.toFixed(1).replace('.',',')} m</dd></div><div><dt>Punkte</dt><dd>${pts}</dd></div><div><dt>Rekord</dt><dd>${best}</dd></div></dl>`;$('txt').children[0].textContent=title;$('txt').children[1].textContent=sub+(neu?' Neuer Rekord!':'');
+ go.textContent='Nochmal';$('card').classList.remove('off');$('gauge').classList.add('off');big('')};
+let last={};
+const crash=(t,s)=>{mode='crash';end=1.9;last={t,s};big('Autsch!');shake=.5;puff(x,y,-d,16);bits={v:max(3,v*.55),a:(whip>=0?1:-1)*(3+rnd()*3),h:0,hv:3.4}};
+let okF=1,okT='';
+const step=dt=>{
+ input(dt);tm+=dt;
+ if(mode==='run'||mode==='out'){
+  steer+=(cl(raw,-1,1)-steer)*min(1,dt*9);const s=(T(min(d+.4,LIP-.01)>d?d:d),d<LIP-.5||d>LAND+.5)?((T(d+.4)??T(d))-T(d))/.4:.5;
+  const o=x-cx(d),off=abs(o)>HW+.15;
+  v+=(-9.81*s/hypot(1,s)-.0042*v*v-(off?.35*v+1:0)+(v<7?3:0))*dt;v=max(v,mode==='out'&&d>205?0:2.5);if(mode==='out'&&d>196)v-=min(v,9*dt);
+  vx+=(steer*7.2*min(1,v/9)-vx)*min(1,dt*(off?3:5.5));x+=vx*dt;d+=v/hypot(1,s)*dt;
+  if(mode==='out'){x=cl(x,-HW+.3,HW-.3)}else{const l=cl(x-cx(d),-5.4,5.4);if(l!==x-cx(d)){x=cx(d)+l;vx*=.5}}
+  if(mode==='run'&&d>101&&abs(x)>HW+.1){y=ter(x,d);crash('Am Kicker vorbei','Vor dem Absprung mittig auf dem Trail bleiben.');return}
+  offT=off?offT+dt:0;if(off){shake=max(shake,.12);if(rnd()<dt*25)puff(x,y,-d+.5,1)}else if(v>11&&rnd()<dt*7)puff(x,y,-d+.6,1);
+  if(mode==='run'&&d>=LIP){mode='air';y=T(LIP);const a=atan2(.5,1);vy=v*sin(a);lipV=v;v*=cos(a);vx*=.25;top=0;whip=0;wv=0;crouch=0;big('');return}
+  const ty=off?ter(x,d):T(d)??y;y+=(ty-y)*(off?min(1,dt*18):1);
+  const g=off?(ter(x,d+.6)-ter(x,d-.6))/1.2:s;pit+=(Math.atan(g)-pit)*min(1,dt*14);lean+=(-steer*.42-lean)*min(1,dt*8);
+  const cr=d>98&&d<109?1:.25;crouch+=(cr-crouch)*min(1,dt*(mode==='out'?3.5:7));whip+=(0-whip)*min(1,dt*9);
+  if(mode==='out'&&(v<.3||d>232))result(okT,okF,okF===1?'Sauber gestanden.':'Gestanden, aber knapp. Früher gerade stellen gibt volle Punkte.');
+ }else if(mode==='air'){
+  vy-=9.81*dt;d+=v*dt;y+=vy*dt;x+=vx*dt;x=cl(x,-HW+.2,HW-.2);steer+=(0-steer)*min(1,dt*8);lean+=(0-lean)*min(1,dt*6);
+  const want=cl(raw*1.66,-2.05,2.05);wv+=((want-whip)*95-wv*15)*dt;whip+=wv*dt;top=max(top,abs(whip));
+  const down=Math.atan2(vy,v);pit+=(cl(down*.8,-.46,.46)-pit)*min(1,dt*3.2);crouch+=(.1-crouch)*min(1,dt*4);
+  const ty=d>=LAND?T(d):B(d);if(y<=ty||(d>=LAND&&d<LAND+.4&&y<T(LAND))){dist=d-LIP;const g=abs(whip);
+   if(d<LAND+.4){y=max(y,ty);crash('Zu kurz','Bleib in der Anfahrt auf dem Trail, im Gras verlierst du Tempo.');return}
+   y=ty;if(g>.6){crash('Quer gelandet',`Noch ${Math.round(g*180/PI)}° verdreht. Etwas früher zurückkippen.`);return}
+   mode='out';okF=g<.3?1:.6;v=hypot(v,vy)*.93;const dg=top*180/PI;okT=dg>95?'Monster-Whip!':dg>60?'Fetter Whip!':dg>25?'Schöner Whip!':'Sicher gelandet';crouch=1.25;shake=.28;puff(x,y,-d,14);big(okT,Math.round(dg)+'° und '+dist.toFixed(1).replace('.',',')+' m');hit=1;setTimeout(()=>{if(mode==='out')big('')},2200)}
+ }else if(mode==='crash'){end-=dt;const b=bits;b.v*=1-dt*1.5;d+=b.v*dt;b.hv-=9.81*dt;b.h+=b.hv*dt;if(b.h<0){b.h=0;if(abs(b.hv)>1.2)puff(x,y,-d,4);b.hv*=-.4;b.a*=.65}y=d>=LIP&&d<LAND?B(d):T(d)&&abs(x-cx(d))<HW+.1?T(d):ter(x,d);if(end<=0)result(last.t,0,last.s)}
+ rollA-=(mode==='air'?lipV:v)*dt/.38;
+ shake=max(0,shake-dt*1.1);for(let k=0;k<DN;k++){const q=dv[k];if(q.l<=0)continue;q.l-=dt;q.v.y-=3*dt;dp[k*3]+=q.v.x*dt;dp[k*3+1]+=q.v.y*dt;dp[k*3+2]+=q.v.z*dt;if(q.l<=0)dp[k*3+1]=-999}};
+// ---------- Bild
+const cp=V(0,3,6),cl3=V(0,1,-5);let snapCam=true,W=1,H=1,side=.0;
+const view=dt=>{
+ root.position.set(x,y,-d);root.rotation.set(pit,mode==='air'?0:-atan2(vx,max(6,v))*.8,lean);
+ if(bits){const b=bits,t=1.9-end;root.position.y+=b.h*.6;root.rotation.set(pit-t*2*max(0,1-t*.4),b.a*.35*min(1,t*1.5),cl(b.a*t,-1.45,1.45))}
+ wR.rotation.x=wF.rotation.x=rollA;pose(tm,whip,mode==='menu'||mode==='done'?3:mode==='air'?16:v);
+ const port=H>W,air=mode==='air',back=mode==='menu'?3.9:air?4.4:4.1+v*.05,sd=mode==='menu'?1.7:0;side+=((air?-cl(whip,-1,1)*1.7:0)-side)*min(1,dt*2);
+ const gy0=air?y:(T(d>=LAND?max(LAND,d-back):max(-39,min(d,LIP)-back))??y),tx=x*(air?1:.82)+sd+side,wantP=V(tx,(air?y+1.75:mode==='menu'?y+1.75:max(y+2.15,gy0+1.5)),-d+back),wantL=V(x*.95,y+(air?.95:1.15)+(mode==='menu'?-.15:0),-d-(air?1.5:3.4)*(mode==='menu'?.1:1));
+ if(snapCam){cp.copy(wantP);cl3.copy(wantL);snapCam=false}const e=1-Math.exp(-dt*9),ex=1-Math.exp(-dt*5);cp.x+=(wantP.x-cp.x)*ex;cp.y+=(wantP.y-cp.y)*(air?ex:e);cp.z+=(wantP.z-cp.z)*(1-Math.exp(-dt*16));cl3.x+=(wantL.x-cl3.x)*e;cl3.y+=(wantL.y-cl3.y)*e;cl3.z=mix(cl3.z,wantL.z,1-Math.exp(-dt*16));
+ cam.position.copy(cp);if(!calm&&shake)cam.position.add(V((rnd()-.5)*shake*.4,(rnd()-.5)*shake*.4,0));cam.lookAt(cl3);
+ // Karte oder Anzeige unten: Fahrer mittig in der freien Fläche halten
+ const cardH=$('card').classList.contains('off')?0:$('card').offsetHeight;cam.setViewOffset(W,H,0,cardH*.5,W,H);
+ const f=(port?70:56)+(calm?0:min(10,v*.5));cam.fov+=(f-cam.fov)*min(1,dt*4);cam.updateProjectionMatrix();
+ pano.position.set(cp.x,cp.y+36,cp.z);sun.position.set(x+9,y+26,-d+7);sun.target.position.set(x,y,-d-2);dg.attributes.position.needsUpdate=true;
+ cheer(tm,mode==='air'||mode==='out'?1:d>70?.5:.12);
+ $('v').textContent=Math.round((mode==='air'?hypot(v,vy):mode==='crash'?bits.v:v)*3.6);
+ const g=air?cl(whip/2.05,-1,1):cl(raw,-1,1);$('pin').style.left=50+g*47+'%';
+ if(air&&abs(whip)>.12)big(Math.round(abs(whip)*180/PI)+'°',y-(T(max(d,LAND))??y)<3.2&&vy<0&&abs(whip)>.5?'Zurückdrehen!':'');
+ ren.render(sc,cam)};
+const size=()=>{W=innerWidth;H=innerHeight;ren.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix()};addEventListener('resize',size);
+let lt=0,acc=0;const DT=1/120;
+const tick=n=>{const dt=min(.05,(n-lt)/1000||0);lt=n;const sl=mode==='air'?.58:1;acc+=dt*sl;while(acc>=DT){step(DT);acc-=DT}view(max(dt,.001));requestAnimationFrame(tick)};
+const start=()=>{arch(3.5,'START',YE);arch(192,'ZIEL','#f7f4ea');size();reset();go.disabled=false;go.textContent='Losfahren';setTimeout(()=>{if(!gyOn)note()},1200);requestAnimationFrame(tick)};
+let up=false;const once=()=>{if(!up){up=true;start()}};(document.fonts?.load?document.fonts.load('700 40px "Cabin Sketch"'):Promise.resolve()).then(once,once);setTimeout(once,1500);
+}}
+</script>
+</body></html>
