@@ -4,6 +4,7 @@ Jede Version hier bleibt unverändert, auch wenn die Hauptseite weiterentwickelt
 
 | Version | Link | Stand |
 |---|---|---|
+| 2026-12-17i | https://gps-art.github.io/gps-art/v/2026-12-17i/ | BRouter (brouter.de) als zweiter Routing-Dienst: Automatik vergleicht Valhalla und BRouter bei den besten Lagen und nimmt die formtreuere Route; wählbar auch „Nur Valhalla“ / „Nur BRouter“ |
 | 2026-12-17h | https://gps-art.github.io/gps-art/v/2026-12-17h/ | Formtreue hat Vorrang: kürzere Routen werden nicht mehr abgewertet; Vergrößern nur, wenn die Form dadurch besser wird |
 | 2026-12-17g | https://gps-art.github.io/gps-art/v/2026-12-17g/ | „Mit Anfahrt“ ersetzt durch „Figur im Umkreis“: Figur darf bis X km vom Start liegen, Route enthält nur die Figur (Runde ab Einstieg); Luftlinie zum Einstieg auf der Karte, Weg zum Einstieg optional als eigene GPX |
 | 2026-12-17f | https://gps-art.github.io/gps-art/v/2026-12-17f/ | Neue Ladeanimation: Rad mit Fahrer (Pedale und Laufräder drehen), Läufer, Wanderer mit Rucksack; deutlich langsameres Tempo je Sportart |
