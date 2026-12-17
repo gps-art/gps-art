@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8">
+<title>Trail Kritzler</title>
+<meta name="claude:search" content="Ein Physikspiel im Bleistift-Look: Man zeichnet mit der Maus oder dem Finger eine Strecke aufs Papier und schickt einen Mountainbiker mit offenem, flatterndem Hemd darüber. Mit Rampen, Loopings, Schublinien, Bunny Hop, Whip, Tabletop und Saltos. Ein Strecken-Zeichenspiel auf weißem Skizzenpapier mit gelber Stiftablage.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@700&family=Patrick+Hand&display=swap">
+<style>
+:root{color-scheme:light;--paper:#fdfdfb;--ink:#2b2c30;--tin:#ffc928;--red:#d8322a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.35 "Patrick Hand","Comic Sans MS",cursive;display:flex;flex-direction:column;overflow:hidden}
+button,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+main{flex:1;position:relative;min-height:0}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:crosshair}
+h1{position:absolute;left:18px;top:12px;margin:0;font:700 34px/1.05 "Cabin Sketch","Patrick Hand",cursive;pointer-events:none}
+#stats{position:absolute;right:18px;top:12px;margin:0;display:flex;gap:18px;pointer-events:none;text-align:right}
+#stats dt{font-size:14px}#stats dd{margin:0;font-size:23px;line-height:1.1;white-space:nowrap}
+#msg{position:absolute;left:50%;top:84px;transform:translateX(-50%);margin:0;padding:6px 16px;background:var(--paper);border:2px solid var(--ink);border-radius:14px 10px 16px 9px;font-size:20px;text-align:center;width:max-content;max-width:calc(100% - 32px);pointer-events:none}
+#msg:empty{display:none}
+@media(max-width:620px){h1{font-size:26px}#stats{top:44px;left:18px;right:auto;text-align:left;gap:12px}#stats dd{font-size:20px}#msg{top:104px;font-size:18px}}
+</style>
+<main>
+<canvas id="c" aria-label="Zeichenfläche für die Strecke"></canvas>
+<h1>Trail Kritzler</h1>
+<dl id="stats"><div><dt>Strecke</dt><dd id="sD">0 m</dd></div><div><dt>Tempo</dt><dd id="sV">0 km/h</dd></div><div><dt>Bester Sprung</dt><dd id="sJ">0 m</dd></div><div><dt>Tricks</dt><dd id="sF">0</dd></div><div><dt>Loopings</dt><dd id="sL">0</dd></div></dl>
+<p id="msg" role="status"></p>
+</main>
+<style>
+footer{background:var(--tin);border-top:3px solid var(--ink);padding:8px max(14px,env(safe-area-inset-right,0px)) 10px;display:flex;gap:8px 20px;flex-wrap:wrap;align-items:center;justify-content:center}
+#tools{display:flex}
+#tools button{border:0;background:none;width:58px;height:74px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;font-size:14px;line-height:1.2}
+#tools svg{width:34px;height:50px;transition:transform .15s;transform:translateY(3px)}
+#tools [aria-pressed=true]{font-weight:700;text-decoration:underline;text-underline-offset:3px}
+#tools [aria-pressed=true] svg{transform:translateY(-7px) scale(1.12)}
+.row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.b{min-height:44px;min-width:44px;padding:4px 12px;background:var(--paper);border:2px solid var(--ink);border-radius:12px 9px 13px 8px;font-size:16px}
+.b:hover{background:#fff3c4}.b:disabled{opacity:.45;cursor:default}
+select.b{max-width:170px}
+.go{background:var(--ink);color:#fff;font-size:22px;padding:4px 26px;min-height:54px}.go:hover{background:#000}
+#ride{display:none;flex-wrap:wrap;justify-content:center;gap:8px 10px;align-items:center;min-height:74px}
+#ride .b:not(.go){min-height:54px;font-size:18px;touch-action:none;user-select:none;-webkit-user-select:none}
+.run #edit{display:none}.run #ride{display:flex}
+#edit{display:contents}
+dialog{border:3px solid var(--ink);border-radius:16px 11px 18px 10px;background:var(--paper);color:var(--ink);width:min(520px,calc(100% - 32px));padding:18px}
+dialog::backdrop{background:#2b2c3066}
+dialog h2{margin:0 0 6px;font-size:24px;line-height:1.1}dialog p{margin:0 0 10px}
+textarea{width:100%;height:120px;font:16px/1.3 monospace;border:2px solid var(--ink);border-radius:8px;background:#fff;padding:8px}
+dialog .row{justify-content:flex-start;margin-top:10px}
+kbd{font:inherit;border:1.5px solid var(--ink);border-radius:5px;padding:0 6px;white-space:nowrap}
+dialog li{margin:5px 0}dialog ul{margin:0;padding-left:20px}
+@media(max-width:620px){footer{gap:6px;padding-inline:8px}#tools button{width:46px;font-size:13px}.b{padding:4px 9px}}
+</style>
+<footer id="foot">
+<div id="edit">
+<div id="tools" role="group" aria-label="Stifte"></div>
+<div class="row">
+<button class="b" id="undo">Zurück</button><button class="b" id="redo">Vor</button>
+<select class="b" id="preset" aria-label="Strecke laden"><option value="">Strecke laden</option><option value="flow">Flowtrail</option><option value="loop">Looping</option><option value="gap">Big Gap</option><option value="stairs">Treppe</option><option value="none">Leeres Blatt</option></select>
+<button class="b" id="fit">Outfit: Hemd</button><button class="b" id="share">Teilen</button><button class="b" id="help">Hilfe</button>
+</div>
+<button class="b go" id="play">Losfahren</button>
+</div>
+<div id="ride"><button class="b" id="lb">Zurücklehnen</button><button class="b" id="hop">Bunny Hop</button><button class="b" id="whip">Whip</button><button class="b" id="table">Tabletop</button><button class="b" id="lf">Vorlehnen</button><button class="b go" id="stop">Stopp</button></div>
+</footer>
+<dialog id="dS"><h2>Strecke teilen</h2><p>Kopiere den Code und schick ihn weiter. Oder füge hier einen fremden Code ein und lade ihn.</p><textarea id="code" aria-label="Streckencode" spellcheck="false"></textarea><p id="sm" role="status"></p><div class="row"><button class="b" id="copy">Kopieren</button><button class="b" id="load">Code laden</button><button class="b" data-x>Schließen</button></div></dialog>
+<dialog id="dH"><h2>So geht’s</h2><ul>
+<li>Zeichne eine Strecke bergab. Der Fahrer rollt von links nach rechts und tritt, wenn er zu langsam wird.</li>
+<li><b>Rot</b> gibt Schub, <b>Grün</b> ist nur Deko zum Durchfahren.</li>
+<li><b>Looping:</b> ans Ende einer Linie tippen und ziehen, um die Größe zu wählen. Der Einstieg gibt Schub. Du kannst Loopings auch mit dem Bleistift zeichnen, dann aber in einem Zug und mit genug Anlauf.</li>
+<li><kbd>Leertaste</kbd> losfahren, während der Fahrt Bunny Hop. Kurz vor der Kante geht’s am weitesten.</li>
+<li><kbd>←</kbd> <kbd>→</kbd> in der Luft zurück- und vorlehnen, auch für Saltos.</li>
+<li><kbd>W</kbd> Whip und <kbd>T</kbd> Tabletop: in der Luft halten und vor der Landung loslassen. Steht das Rad beim Aufsetzen noch quer, fliegst du ab.</li>
+<li><kbd>Enter</kbd> Start und Stopp, <kbd>Strg</kbd>+<kbd>Z</kbd> rückgängig, <kbd>1</kbd> bis <kbd>8</kbd> Stifte.</li>
+<li>Mausrad oder zwei Finger zum Zoomen. Landet der Helm auf der Strecke, gibt’s einen Abflug.</li></ul><div class="row"><button class="b" data-x>Alles klar</button></div></dialog>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const INK='#2b2c30',RED='#d8322a',GRN='#3f8f4a',PAPER='#fdfdfb';
+const hash=n=>{n=Math.sin(n*127.1+11.7)*43758.5453;return n-Math.floor(n)};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+// ---------- Stifte
+const pencil=(c,tip)=>`<svg viewBox="0 0 34 50" aria-hidden="true"><path d="M10 50V18L17 3l7 15v32z" fill="${c}" stroke="#2b2c30" stroke-width="2" stroke-linejoin="round"/><path d="M10 18 17 3l7 15q-3 3-4.500 0-2.500 3-5 0-2 3-4.500 0z" fill="#f7deb4" stroke="#2b2c30" stroke-width="1.500"/><path d="M14.600 8.500 17 3l2.400 5.500z" fill="${tip}" stroke="${tip}"/><path d="M14.500 20v30M19.500 20v30" stroke="#2b2c30" stroke-width="1" opacity=".5"/></svg>`;
+const TOOLS=[['pen','Bleistift',pencil('#8b8f98',INK)],['line','Lineal','<svg viewBox="0 0 34 50" aria-hidden="true"><path d="M9 3h16v47H9z" fill="#fdfdfb" stroke="#2b2c30" stroke-width="2"/><path d="M9 10h8M9 16h5M9 22h8M9 28h5M9 34h8M9 40h5M9 46h8" stroke="#2b2c30" stroke-width="1.600"/></svg>'],['boost','Schub',pencil(RED,RED)],['loop','Looping','<svg viewBox="0 0 34 50" aria-hidden="true"><path d="M1 42h16a14 15 0 1 0-1 0h17" fill="none" stroke="#fdfdfb" stroke-width="8"/><path d="M1 42h16a14 15 0 1 0-1 0h17" fill="none" stroke="#2b2c30" stroke-width="3.500" stroke-linecap="round"/></svg>'],['deco','Deko',pencil(GRN,GRN)],['erase','Radierer','<svg viewBox="0 0 34 50" aria-hidden="true"><path d="M8 22q0-7 9-7t9 7v28H8z" fill="#f2a0a8" stroke="#2b2c30" stroke-width="2"/><path d="M8 30h18v20H8z" fill="#3b6fb5" stroke="#2b2c30" stroke-width="2"/></svg>'],['pan','Schieben','<svg viewBox="0 0 34 50" aria-hidden="true"><path d="M17 13v28M3 27h28M17 13l-4 5m4-5 4 5M17 41l-4-5m4 5 4-5M3 27l5-4m-5 4 5 4M31 27l-5-4m5 4-5 4" fill="none" stroke="#2b2c30" stroke-width="2.600" stroke-linecap="round"/></svg>'],['start','Start','<svg viewBox="0 0 34 50" aria-hidden="true"><path d="M9 8v42" stroke="#2b2c30" stroke-width="3" stroke-linecap="round"/><path d="M9 9q8-5 18 1l-3 7 3 7q-9-5-18 0z" fill="#fdfdfb" stroke="#2b2c30" stroke-width="2"/></svg>']];
+$('tools').innerHTML=TOOLS.map(t=>`<button id="t-${t[0]}" data-t="${t[0]}" aria-pressed="false">${t[2]}${t[1]}</button>`).join('');
+let tool='pen';
+const setTool=t=>{tool=t;for(const b of $('tools').children)b.setAttribute('aria-pressed',b.dataset.t===t);cv.style.cursor=t==='pan'?'grab':t==='erase'?'cell':'crosshair'};
+$('tools').onclick=e=>{const b=e.target.closest('button');if(b)setTool(b.dataset.t)};
+// ---------- Strecke: {t:'n'|'b'|'d', p:[x,y,...]}
+let strokes=[],start=[0,0],undo=[],redo=[],outfit='hemd',segs=[];
+const KEY='trail-kritzler-v1';
+const pack=()=>JSON.stringify({v:1,start,s:strokes.map(s=>[s.t,s.p])});
+const crosses=p=>{for(let i=0;i<p.length-2;i+=2)for(let j=i+4;j<p.length-2;j+=2){const a=p[i],b=p[i+1],c=p[i+2]-a,d=p[i+3]-b,e=p[j],f=p[j+1],u=p[j+2]-e,v=p[j+3]-f,D=c*v-d*u;if(!D)continue;const m=((e-a)*v-(f-b)*u)/D,n=((e-a)*d-(f-b)*c)/D;if(m>=0&&m<=1&&n>=0&&n<=1)return true}return false};
+const LEAD=70,loopPts=(x,y,R,ang)=>{const L=R+LEAD,o=[],c=Math.cos(ang),q=Math.sin(ang),add=(a,b)=>o.push(Math.round((x+a*c-b*q)*10)/10,Math.round((y+a*q+b*c)*10)/10);
+ for(let i=0;i<8;i++)add(L*i/8,0);const n=Math.ceil(R*.6);for(let i=0;i<n;i++){const a=i/n*Math.PI*2;add(L+Math.sin(a)*R,-R+Math.cos(a)*R)}for(let i=0;i<=8;i++)add(L+L*i/8,0);return o};
+const dress=s=>{s.loop=s.t!=='d'&&(s.t==='l'||crosses(s.p));s.hb=new Path2D();let len=0;for(let i=2;i<s.p.length;i+=2)len+=Math.hypot(s.p[i]-s.p[i-2],s.p[i+1]-s.p[i-1]);s.R=s.t==='l'?(len-2*LEAD)/(2+2*Math.PI):0; // Pfade einmal bauen, danach nur noch zeichnen
+ const p=s.p,a=new Path2D(),b=new Path2D(),h=new Path2D();let d=0,next=6,k=p.length+Math.abs(p[0]|0);
+ for(let i=0;i<p.length;i+=2){const j=hash(k+i)*1.6-.8,q=hash(k+i+.5)*2.4-1.2;
+  i?a.lineTo(p[i],p[i+1]+j*.4):a.moveTo(p[i],p[i+1]);i?b.lineTo(p[i]+q*.5,p[i+1]+q):b.moveTo(p[i]+q,p[i+1]+q);
+  if(i&&s.t!=='d'){const x0=p[i-2],y0=p[i-1],dx=p[i]-x0,dy=p[i+1]-y0,l=Math.hypot(dx,dy)||1;
+   while(next<d+l){const u=(next-d)/l,x=x0+dx*u,y=y0+dy*u,r=hash(next+k);
+    if(s.t==='b'){const ux=dx/l,uy=dy/l,S=dx<0?1:-1;h.moveTo(x-ux*5-uy*-11*S*-1,y-uy*5+ux*-11*S*-1);h.lineTo(x-uy*-6*S*-1,y+ux*-6*S*-1);next+=22}
+    else if(s.loop){const ux=dx/l,uy=dy/l,w=7+r*9;h.moveTo(x-uy*3,y+ux*3);h.lineTo(x-uy*w-ux*6,y+ux*w-uy*6);if(s.t==='l'&&next<s.R+LEAD-10&&next%26<14){s.hb.moveTo(x-ux*5+uy*13,y-uy*5-ux*13);s.hb.lineTo(x+uy*8,y-ux*8);s.hb.lineTo(x-ux*5+uy*3,y-uy*5-ux*3)}next+=8+r*9}
+    else{h.moveTo(x+2,y+3);h.lineTo(x-5-r*7,y+9+r*13);next+=8+r*9}}
+   d+=l}}
+ s.a=a;s.b=b;s.h=h;return s};
+const index=()=>{segs=[];for(const s of strokes)if(s.t!=='d'){let a=0;for(let i=2;i<s.p.length;i+=2){const l=Math.hypot(s.p[i]-s.p[i-2],s.p[i+1]-s.p[i-1]);segs.push([s.p[i-2],s.p[i-1],s.p[i],s.p[i+1],s.t==='b',s.loop?s:null,a,l]);a+=l}}};
+const unpack=j=>{const o=JSON.parse(j);if(!Array.isArray(o.s))throw 0;
+ const n=o.s.map(([t,p])=>{if(!['n','b','d','l'].includes(t)||!Array.isArray(p)||p.length<4||p.length%2||!p.every(Number.isFinite))throw 0;return dress({t,p})});
+ if(!Array.isArray(o.start)||!o.start.every(Number.isFinite)||o.start.length!==2)throw 0;strokes=n;start=o.start;index()};
+const keep=()=>{try{localStorage.setItem(KEY,pack());localStorage.setItem(KEY+'-fit',outfit)}catch{}$('undo').disabled=!undo.length;$('redo').disabled=!redo.length};
+const mark=()=>{undo.push(pack());if(undo.length>60)undo.shift();redo=[]};
+const back=(a,b)=>{if(!a.length)return;b.push(pack());unpack(a.pop());keep()};
+// ---------- Beispielstrecken
+const curve=k=>{const o=[];for(let i=0;i<k.length-1;i++){const A=k[Math.max(0,i-1)],B=k[i],C=k[i+1],D=k[Math.min(k.length-1,i+2)],n=Math.max(2,Math.ceil(Math.hypot(C[0]-B[0],C[1]-B[1])/14));
+ for(let j=0;j<n+(i===k.length-2);j++){const t=j/n,f=(a,b,c,d)=>.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t);o.push(Math.round(f(A[0],B[0],C[0],D[0])*10)/10,Math.round(f(A[1],B[1],C[1],D[1])*10)/10)}}return o};
+const PRE={
+ none:()=>[],
+ flow:()=>[['n',curve([[-90,17],[70,20],[220,90],[400,200],[560,235],[700,205],[840,235],[980,290],[1120,262],[1260,300],[1420,400],[1600,505],[1740,525],[1850,490]])],['n',curve([[2010,520],[2130,570],[2300,650],[2480,690],[2640,660],[2800,690],[2960,735],[3120,705],[3280,745],[3480,850],[3680,930],[3830,935],[3950,890]])],['n',curve([[4150,930],[4290,990],[4480,1070],[4700,1110],[5000,1120],[5400,1122]])],
+  ['d',[640,205,640,120,690,135,640,152]],['d',[1900,600,1930,560,1960,610,1990,570]]],
+ gap:()=>[['n',curve([[-90,17],[60,20],[180,90],[360,270],[560,450],[740,530]])],['b',curve([[740,530],[860,540],[990,515],[1100,465]])],['n',curve([[1720,520],[1860,600],[2060,720],[2300,810],[2600,830],[2900,810]])],['n',curve([[2900,810],[3040,770],[3140,715]])],['n',curve([[3420,760],[3560,840],[3760,940],[4050,985],[4600,990]])],
+  ['d',[1150,470,1150,900,1260,900]],['d',[1640,900,1690,900,1690,560]],['d',[1200,900,1260,860,1330,905,1400,865,1480,900,1560,862,1640,900]]],
+ loop:()=>{const a=loopPts(760,470,125,0),b=loopPts(2620,940,160,0),e=p=>p.slice(-2);
+  return[['n',curve([[-90,17],[60,20],[200,100],[380,290],[540,425],[660,466],[760,470]])],['l',a],['n',curve([e(a),[1260,490],[1400,560],[1560,610],[1700,585]])],['n',curve([[1860,620],[1980,690],[2120,820],[2280,900],[2440,932],[2620,940]])],['l',b],['n',curve([e(b),[3240,965],[3440,1040],[3700,1100],[4400,1104]])]]},
+ stairs:()=>{const p=[-90,17,260,17];let x=260,y=17;for(let i=0;i<9;i++){y+=15;p.push(x+6,y);x+=78;p.push(x,y+3);y+=3}const q=[x,y];
+  return[['n',p],['n',curve([q,[x+120,y+30],[x+320,y+140],[x+520,y+210],[x+700,y+205],[x+800,y+165]])],['n',curve([[x+960,y+200],[x+1100,y+260],[x+1320,y+350],[x+1600,y+385],[x+2300,y+388]])],['d',[0,17,0,-62,300,-62,300,17]],['d',[0,-40,300,-40]]]}};
+const preset=n=>{strokes=PRE[n]().map(([t,p])=>dress({t,p}));start=[0,0];index();home()};
+// ---------- Kamera
+let W=1,H=1,dpr=1,cam={x:300,y:100,z:1},saved=null;
+const home=()=>{cam.z=clamp(W/1150,.42,1.1);cam.x=start[0]+(W/2-Math.min(150,W*.2))/cam.z;cam.y=start[1]+60/cam.z};
+const toW=(x,y)=>[(x-W/2)/cam.z+cam.x,(y-H/2)/cam.z+cam.y];
+// ---------- Physik (Verlet)
+const DT=1/240,G=640,WR=17,PX=52;
+const DEF={R:[0,0,WR,.5],F:[62,0,WR,.5],T:[30,28,4,.6],P:[14,47,5,1],S:[35,66,6,1],K:[43,80,10,1],N:[47,39,2,1],B:[25,0,3,1]};
+let want=null,trick=null,tw=0,peak=0,done=new Set(),noteT=0,prog=new Map(),T=0,turned=0,base=0,pt,con,run=false,crashed,ground,air,airX,spinAcc,lastA,stat,wheel,lean=0,acc=0,tail,flapT=0,dust=[],t0=0,lowY=0,crank=0,boostT=0;
+const build=()=>{pt={};for(const k in DEF){const d=DEF[k],x=start[0]+d[0],y=start[1]-d[1];pt[k]={x,y,px:x,py:y,r:d[2],w:d[3],v:'RF'.includes(k)}}
+ const L=(a,b)=>Math.hypot(DEF[a][0]-DEF[b][0],DEF[a][1]-DEF[b][1]);
+ con=[['R','F',1],['R','T',1],['F','T',1],['P','S',1],['S','K',1],['P','K',.3]].map(([a,b,k])=>[pt[a],pt[b],L(a,b),k,0]);
+ con.push([pt.S,pt.N,40,1,2],[pt.P,pt.B,50,1,2]);
+ for(const r of['P','S','K'])for(const b of['R','F','T'])con.push([pt[r],pt[b],L(r,b),.14,1]);
+ for(const r of['N','B'])for(const b of['R','F','T'])con.push([pt[r],pt[b],L(r,b),1,1]);
+ crashed=false;ground=0;air=0;airX=null;spinAcc=0;lastA=0;wheel=0;crank=0;acc=0;dust=[];boostT=0;stat={d:0,v:0,j:0,f:0,l:0};prog.clear();trick=null;tw=peak=noteT=0;done.clear();T=0;turned=0;base=0;
+ const c=anchors();tail=[c.a,c.b,c.c].map(([x,y])=>Array.from({length:5},(_,i)=>({x:x-i*5,y:y+i*6,px:x-i*5,py:y+i*6})));
+ lowY=Math.max(start[1],...segs.map(s=>Math.max(s[1],s[3])))+900};
+const mix=(a,b,t,ox=0,oy=0)=>{const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1,ux=dx/l,uy=dy/l;return[a.x+dx*t+ux*ox+uy*oy,a.y+dy*t+uy*ox-ux*oy]};
+const anchors=()=>({a:mix(pt.P,pt.S,.42,0,8),b:mix(pt.P,pt.S,.5,0,-7),c:mix(pt.P,pt.S,.56,0,-8)});
+const each=f=>{for(const k in pt)f(pt[k],k)};
+const turn=a=>{let mx=0,my=0,n=0;each(p=>{mx+=p.x;my+=p.y;n++});mx/=n;my/=n;each(p=>{p.px-=-(p.y-my)*a*DT*DT;p.py-=(p.x-mx)*a*DT*DT})};
+const hop=()=>{if(!run||crashed||ground<=0)return;const l=Math.hypot(pt.F.x-pt.R.x,pt.F.y-pt.R.y),nx=(pt.F.y-pt.R.y)/l,ny=-(pt.F.x-pt.R.x)/l;each(p=>{p.px-=nx*275*DT;p.py-=ny*275*DT});ground=0;puff(pt.R,4)};
+const puff=(p,n)=>{if(!calm)for(let i=0;i<n;i++)dust.push({x:p.x,y:p.y+WR,vx:-30-Math.random()*60,vy:-20-Math.random()*50,r:3+Math.random()*5,l:1})};
+const NAME={whip:'Whip',table:'Tabletop'};
+const crash=why=>{crashed=true;tw=0;trick=null;noteT=0;con=con.filter(c=>c[4]!==1);puff(pt.K,10);endAt=performance.now();say(`${why||''}Abflug nach ${Math.round(stat.d)} m! Nochmal mit Leertaste oder Stopp.`)};
+let endAt=0;
+// Bei Linien, die sich selbst kreuzen, zählt nur das Stück rund um die aktuelle Position
+const onWay=(st,k,a)=>{const q=prog.get(st);if(!q)return true;const own=q[k];if(own&&T-own[1]<.1)return Math.abs(a-own[0])<190;
+ if(k==='R'||k==='F'){const o=[q.R,q.F].filter(Boolean).sort((x,y)=>y[1]-x[1])[0];return Math.abs(a-o[0])<190}
+ return[q.R,q.F].some(o=>o&&Math.abs(a-o[0])<230)};
+const step=near=>{T+=DT;for(const[k,q]of prog)if(T-Math.max(q.R?.[1]??0,q.F?.[1]??0)>.22)prog.delete(k);let pull=0;
+ for(const k of['R','F']){const p=pt[k],hit=new Map();for(const s of near){const st=s[5];if(!st)continue;const ex=s[2]-s[0],ey=s[3]-s[1],u=clamp(((p.x-s[0])*ex+(p.y-s[1])*ey)/(ex*ex+ey*ey||1),0,1),d=Math.hypot(p.x-s[0]-ex*u,p.y-s[1]-ey*u);
+   if(d>p.r+30)continue;const a=s[6]+s[7]*u,h=hit.get(st);if((!h||d<h[0]-1)&&onWay(st,k,a))hit.set(st,[d,a])}
+  for(const[st,h]of hit){let q=prog.get(st);if(!q)prog.set(st,q={});q[k]=[h[1],T]}}
+ const hit={R:false,F:false};let boost=false,tx=1,ty=0;
+ each(p=>{const vx=(p.x-p.px)*.99993,vy=(p.y-p.py)*.99993;p.px=p.x;p.py=p.y;p.x+=vx;p.y+=vy+G*DT*DT});
+ for(let it=0;it<5;it++){
+  for(const[a,b,L,k,m]of con){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1e-6;if(m===2&&d<L)continue;const f=(d-L)/d*k/(a.w+b.w);a.x+=dx*f*a.w;a.y+=dy*f*a.w;b.x-=dx*f*b.w;b.y-=dy*f*b.w}
+  for(const k in pt){const p=pt[k];if(!crashed&&(k==='T'||k==='N'||k==='B'||k==='P'))continue;
+   for(const s of near){const ex=s[2]-s[0],ey=s[3]-s[1],u=clamp(((p.x-s[0])*ex+(p.y-s[1])*ey)/(ex*ex+ey*ey||1),0,1),nx=p.x-s[0]-ex*u,ny=p.y-s[1]-ey*u,d=Math.hypot(nx,ny);
+    if(d>=p.r||d<1e-6)continue;const st=s[5],arc=s[6]+s[7]*u;if(st&&!onWay(st,k,arc))continue;
+    if(!p.v&&!crashed){crash();return}
+    const q=(p.r-d)/d;p.x+=nx*q;p.y+=ny*q;
+    if(p.v){hit[k]=true;tx=-ny/d;ty=nx/d;if(s[4])boost=true;if(st){if(st.R&&arc<st.R*3.5+LEAD)pull=Math.max(pull,Math.sqrt(6.6*G*st.R))}}
+    else{p.px+=(p.x-p.px)*.05;p.py+=(p.y-p.py)*.05}}}}
+ const R=pt.R,F=pt.F,dx=F.x-R.x,dy=F.y-R.y,l=Math.hypot(dx,dy),ux=dx/l,uy=dy/l,v=((R.x-R.px)*ux+(R.y-R.py)*uy)/DT,on=hit.R||hit.F;
+ if(crashed){if(hit.R||hit.F)for(const p of[R,F]){p.px+=(p.x-p.px)*.004;p.py+=(p.y-p.py)*.004}wheel+=v*DT/WR;return}
+ // Whip und Tabletop: nur in der Luft, beim Loslassen dreht das Rad zurück
+ if(noteT&&T>noteT){noteT=0;say('')}
+ if(want&&!on&&air>.12&&!prog.size&&(!trick||tw<.05))trick=want;
+ tw=clamp(tw+(want&&want===trick&&!on?4:-5.5)*DT,0,1);if(tw>.8)done.add(trick);if(!tw)trick=null;
+ const A=Math.atan2(dy,dx);let da=A-lastA;da=Math.atan2(Math.sin(da),Math.cos(da));lastA=A;turned+=da;
+ if(on){
+  if(tw>.5){crash(`${NAME[trick]} nicht zurückgedreht. `);return}
+  if(air>.12){const n=Math.floor((Math.abs(spinAcc)+1.2)/(2*Math.PI)),got=[...done].map(k=>NAME[k]);if(n)got.unshift((n>1?n+'× ':'')+(spinAcc<0?'Backflip':'Frontflip'));stat.f+=done.size;if(got.length){say(got.join(' + ')+' gelandet!');noteT=T+2}}
+  done.clear();
+  if(air>.12){if(airX!==null)stat.j=Math.max(stat.j,Math.abs(R.x-airX)/PX);stat.f+=Math.floor((Math.abs(spinAcc)+1.2)/(2*Math.PI));if(air>.3)puff(R,7)}
+  if(air>.12)base=Math.round(turned/(2*Math.PI))*2*Math.PI;if(Math.abs(turned-base)>2*Math.PI-.5){stat.l++;base+=Math.sign(turned-base)*2*Math.PI}
+  air=0;airX=null;spinAcc=0;ground=.1;
+  let a=0;if(v<170&&uy>-.75){a=430;crank+=DT*9}else if(v<330&&uy>-.2){a=90;crank+=DT*11}
+  if(boost){a+=900;boostT=.15}if(pull&&v>0&&v<pull){a+=1700;boostT=.1}
+  if(v<1500)each(p=>{p.px-=ux*a*DT*DT;p.py-=uy*a*DT*DT});
+  if(lean)turn(lean*7);
+ }else{
+  if(airX===null)airX=R.x;air+=DT;spinAcc+=da;ground-=DT;
+  const w=da/DT;
+  if(lean)turn(lean*(Math.abs(w)<7.5||w*lean<0?26:0));
+  else if(air>.06&&!prog.size){const vx=R.x-R.px+F.x-F.px,vy=R.y-R.py+F.y-F.py,want=Math.atan2(vy*.75,Math.abs(vx)+.2);let e=want-A;e=Math.atan2(Math.sin(e),Math.cos(e));turn(clamp(e*22,-16,16)-w*7)}
+ }
+ wheel+=v*DT/WR;stat.v=Math.abs(v)/PX*3.6;stat.d=Math.max(stat.d,(R.x-start[0])/PX)};
+const cloth=()=>{const a=anchors(),A=[a.a,a.b,a.c];flapT+=DT*2;
+ tail.forEach((c,n)=>{[c[0].x,c[0].y]=A[n];for(let i=1;i<5;i++){const p=c[i],vx=(p.x-p.px)*.955,vy=(p.y-p.py)*.955;p.px=p.x;p.py=p.y;
+   const sp=Math.hypot(vx,vy)/DT/2;p.x+=vx;p.y+=vy+420*DT*DT*4+Math.sin(flapT*24-i*1.5+n*1.7)*Math.min(sp,700)*.00035*i}
+  for(let k=0;k<4;k++)for(let i=1;i<5;i++){const p=c[i-1],q=c[i],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy)||1,L=n===0?6.5:8,f=(d-L)/d;if(i===1){q.x-=dx*f;q.y-=dy*f}else{p.x+=dx*f*.5;p.y+=dy*f*.5;q.x-=dx*f*.5;q.y-=dy*f*.5}}});
+ for(let i=1;i<5;i++){const p=tail[0][i],q=tail[1][i],dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy)||1,f=(d-15)/d*.25;p.x+=dx*f;p.y+=dy*f;q.x-=dx*f;q.y-=dy*f}};
+// ---------- Ablauf
+const say=t=>$('msg').textContent=t;
+const ui=()=>{$('sD').textContent=Math.round(stat.d)+' m';$('sV').textContent=Math.round(run?stat.v:0)+' km/h';$('sJ').textContent=stat.j.toFixed(1).replace('.',',')+' m';$('sF').textContent=stat.f;$('sL').textContent=stat.l};
+const play=()=>{if(!run)saved={...cam};build();run=true;lean=0;want=null;document.body.classList.add('run');say('')};
+const halt=t=>{if(!run)return;run=false;lean=0;document.body.classList.remove('run');const s=stat;build();stat=s;if(saved)cam=saved;say(t||'')};
+$('play').onclick=()=>{play();$('stop').focus({preventScroll:true})};$('stop').onclick=()=>{halt();$('play').focus({preventScroll:true})};
+$('hop').onpointerdown=e=>{e.preventDefault();crashed?play():hop()};$('hop').onclick=e=>{if(e.detail===0)crashed?play():hop()};
+for(const[i,d]of[['lb',-1],['lf',1]]){$(i).onpointerdown=()=>lean=d;for(const e of['pointerup','pointerleave','pointercancel'])$(i).addEventListener(e,()=>lean=0)}
+for(const i of['whip','table']){$(i).onpointerdown=()=>want=i;for(const e of['pointerup','pointerleave','pointercancel'])$(i).addEventListener(e,()=>want=null)}
+$('undo').onclick=()=>back(undo,redo);$('redo').onclick=()=>back(redo,undo);
+$('preset').onchange=e=>{if(e.target.value){mark();preset(e.target.value);build();keep();say(e.target.value==='none'?'Zeichne unter dem Fahrer los, am besten bergab.':'')}e.target.value='';e.target.blur()};
+const fitUI=()=>$('fit').textContent='Outfit: '+(outfit==='hemd'?'Hemd':'Jacke');
+$('fit').onclick=()=>{outfit=outfit==='hemd'?'jacke':'hemd';fitUI();keep()};
+$('help').onclick=()=>$('dH').showModal();
+$('share').onclick=()=>{$('code').value=pack();$('sm').textContent='';$('dS').showModal()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('code').value);$('sm').textContent='Kopiert.'}catch{$('code').select();$('sm').textContent='Bitte mit Strg+C kopieren.'}};
+$('load').onclick=()=>{const old=pack();try{unpack($('code').value.trim());undo.push(old);redo=[];build();home();keep();$('dS').close()}catch{$('sm').textContent='Dieser Code ist keine gültige Strecke.'}};
+for(const d of document.querySelectorAll('dialog'))d.addEventListener('close',()=>setTimeout(()=>document.activeElement?.blur()));
+for(const b of document.querySelectorAll('[data-x]'))b.onclick=()=>b.closest('dialog').close();
+addEventListener('keydown',e=>{if(document.querySelector('dialog[open]')||/SELECT|TEXTAREA/.test(e.target.tagName))return;
+ const k=e.key;if((e.ctrlKey||e.metaKey)&&/^[zy]$/i.test(k)){e.preventDefault();if(!run)(/y/i.test(k)||e.shiftKey)?back(redo,undo):back(undo,redo);return}
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(k===' '){if(e.target.closest('#tools,.row')&&!run)return;e.preventDefault();if(!e.repeat)!run||crashed?play():hop()}
+ else if(k==='Enter'){if(e.target.closest('button')&&!run)return;e.preventDefault();if(!e.repeat)run?halt():play()}
+ else if(k==='ArrowLeft'&&run){lean=-1;e.preventDefault()}else if(k==='ArrowRight'&&run){lean=1;e.preventDefault()}
+ else if(run&&/^[wt]$/i.test(k))want=/w/i.test(k)?'whip':'table'
+ else if(TOOLS[k-1])setTool(TOOLS[k-1][0])});
+addEventListener('keyup',e=>{if(e.key===' '&&run)e.preventDefault();if(/Arrow(Left|Right)/.test(e.key))lean=0;if(/^[wt]$/i.test(e.key))want=null});
+addEventListener('blur',()=>{lean=0;want=null});
+// ---------- Zeichnen
+let cur=null,ptrs=new Map(),pinch=null,rub=false;
+const snap=(x,y)=>{let best=14/cam.z,r=[x,y];for(const s of strokes){if(s.t==='d')continue;const p=s.p;for(const i of[0,p.length-2]){const d=Math.hypot(p[i]-x,p[i+1]-y);if(d<best){best=d;r=[p[i],p[i+1]]}}}return r};
+const slope=(x,y)=>{for(const s of strokes){const p=s.p,n=p.length;if(s.t!=='d'&&p[n-2]===x&&p[n-1]===y){const i=Math.max(0,n-6);return clamp(Math.atan2(y-p[i+1],Math.abs(x-p[i])),-.5,.5)}}return 0};
+const erase=(x,y)=>{const R=13/cam.z;let ch=false;const out=[];for(const s of strokes){let part=[],cut=false;const p=s.p;const push=()=>{if(part.length>=4)out.push(dress({t:s.t==='l'?'n':s.t,p:part}));part=[]};
+  for(let i=0;i<p.length;i+=2){if(i){const ex=p[i]-p[i-2],ey=p[i+1]-p[i-1],l2=ex*ex+ey*ey||1,u=clamp(((x-p[i-2])*ex+(y-p[i-1])*ey)/l2,0,1);if(Math.hypot(x-p[i-2]-ex*u,y-p[i-1]-ey*u)<R){const l=Math.sqrt(l2),a=u-R/l,b=u+R/l;if(a>0)part.push(p[i-2]+ex*a,p[i-1]+ey*a);cut=true;push();if(b<1)part.push(p[i-2]+ex*b,p[i-1]+ey*b)}}part.push(p[i],p[i+1])}
+  if(cut){push();ch=true}else out.push(s)}if(ch){strokes=out;index()}};
+const smooth=p=>{for(let k=0;k<3;k++){const q=p.slice();for(let i=2;i<p.length-2;i++)q[i]=p[i]*.5+(p[i-2]+p[i+2])*.25;p=q}return p.map(v=>Math.round(v*10)/10)};
+const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+const zoom=(sx,sy,f)=>{const[a,b]=toW(sx,sy);cam.z=clamp(cam.z*f,.15,4);const[c,d]=toW(sx,sy);cam.x+=a-c;cam.y+=b-d};
+cv.onpointerdown=e=>{e.preventDefault();document.activeElement?.blur();cv.setPointerCapture(e.pointerId);const q=pos(e);ptrs.set(e.pointerId,q);
+ if(ptrs.size===2){cur=null;if(rub){rub=false}const[a,b]=[...ptrs.values()];pinch=[Math.hypot(a[0]-b[0],a[1]-b[1]),(a[0]+b[0])/2,(a[1]+b[1])/2];return}
+ if(ptrs.size>1)return;if(run)return;say('');
+ const T=e.button===1||e.button===2?'pan':tool,w=toW(...q);
+ if(T==='pan')cur={pan:q};else if(T==='erase'){mark();rub=true;erase(...w)}else if(T==='start'){mark();start=[Math.round(w[0]),Math.round(w[1])];build();cur={st:1}}
+ else if(T==='loop'){const o=snap(...w);cur={t:'l',o,ang:slope(...o),p:loopPts(...o,125,slope(...o))}}
+ else cur={t:T==='boost'?'b':T==='deco'?'d':'n',line:T==='line',p:[...(T==='deco'?w:snap(...w))]}};
+cv.onpointermove=e=>{if(!ptrs.has(e.pointerId))return;const q=pos(e);ptrs.set(e.pointerId,q);
+ if(pinch&&ptrs.size===2){const[a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]),x=(a[0]+b[0])/2,y=(a[1]+b[1])/2;cam.x-=(x-pinch[1])/cam.z;cam.y-=(y-pinch[2])/cam.z;zoom(x,y,d/(pinch[0]||1));pinch=[d,x,y];return}
+ if(rub){erase(...toW(...q));return}if(!cur)return;
+ if(cur.pan){cam.x-=(q[0]-cur.pan[0])/cam.z;cam.y-=(q[1]-cur.pan[1])/cam.z;cur.pan=q}
+ else if(cur.st){start=toW(...q).map(Math.round);build()}
+ else if(cur.o){const w=toW(...q),d=Math.hypot(w[0]-cur.o[0],w[1]-cur.o[1]);cur.p=loopPts(...cur.o,d<25?125:clamp(d*.7,95,240),cur.ang)}
+ else{const w=toW(...q),p=cur.p;if(cur.line)cur.p=[p[0],p[1],...w];else if(Math.hypot(w[0]-p[p.length-2],w[1]-p[p.length-1])>7/cam.z)p.push(...w)}};
+const up=e=>{if(!ptrs.delete(e.pointerId))return;if(ptrs.size<2)pinch=null;
+ if(cur?.p&&cur.p.length>=4){const p=cur.p,n=p.length;if(cur.t!=='d'&&!cur.o)[p[n-2],p[n-1]]=snap(p[n-2],p[n-1]);if(n>4||Math.hypot(p[2]-p[0],p[3]-p[1])>4){mark();strokes.push(dress({t:cur.t,p:cur.o?p:cur.line?p.map(v=>Math.round(v*10)/10):smooth(p)}));index()}}
+ if(cur||rub){cur=null;rub=false;build();keep()}};
+cv.onpointerup=up;cv.onpointercancel=up;cv.oncontextmenu=e=>e.preventDefault();
+cv.addEventListener('wheel',e=>{e.preventDefault();if(!run)zoom(...pos(e),Math.exp(-clamp(e.deltaY,-120,120)*.0022))},{passive:false});
+// ---------- Bleistift-Textur
+const grain=c=>{const k=document.createElement('canvas');k.width=k.height=96;const x=k.getContext('2d');x.fillStyle=c;x.fillRect(0,0,96,96);const d=x.getImageData(0,0,96,96);for(let i=3;i<d.data.length;i+=4)d.data[i]=110+Math.random()*145;x.putImageData(d,0,0);return g.createPattern(k,'repeat')};
+const GI=grain(INK),GR=grain(RED),GG=grain(GRN),GL=grain('#9a9da4');
+const plaid=(()=>{const k=document.createElement('canvas');k.width=k.height=10;const x=k.getContext('2d');x.fillStyle='#e2564a';x.fillRect(0,0,10,10);x.fillStyle='#7d1f2499';x.fillRect(0,0,4,10);x.fillRect(0,0,10,4);x.fillStyle='#ffffffb0';x.fillRect(7,0,1,10);x.fillRect(0,7,10,1);return g.createPattern(k,'repeat')})();
+let boil=1;
+const path=(p,close,amp,sd)=>{g.beginPath();p.forEach(([x,y],i)=>{x+=(hash(sd+i*3.1)-.5)*amp;y+=(hash(sd+i*5.7+2)-.5)*amp;i?g.lineTo(x,y):g.moveTo(x,y)});if(close)g.closePath()};
+const sk=(p,w=2,fill,close=!!fill,col=GI)=>{const s=boil*13+p.length*7+w;if(fill){path(p,1,.5,s);g.fillStyle=fill;g.fill()}if(w){g.strokeStyle=col;g.lineWidth=w;path(p,close,.9,s);g.stroke();g.lineWidth=w*.5;path(p,close,1.9,s+31);g.stroke()}};
+const limb=(a,b,w,fill)=>{g.lineCap='round';g.beginPath();g.moveTo(...a);g.lineTo(...b);g.lineWidth=w+2.6;g.strokeStyle=INK;g.stroke();g.lineWidth=w;g.strokeStyle=fill;g.stroke()};
+const knee=(a,b,l1,l2,s)=>{const dx=b[0]-a[0],dy=b[1]-a[1],d=clamp(Math.hypot(dx,dy),1,l1+l2-.1),x=(l1*l1-l2*l2+d*d)/(2*d),h=Math.sqrt(Math.max(0,l1*l1-x*x)),D=Math.hypot(dx,dy)||1;return[a[0]+dx/D*x-dy/D*h*s,a[1]+dy/D*x+dx/D*h*s]};
+// ---------- Fahrer
+// Rad als Scheibe im Raum: rollen (phi), gieren (psi), schräg projiziert
+const tilt=(phi,psi,k)=>[Math.cos(psi),Math.sin(phi)*Math.sin(psi),-k*Math.sin(psi),Math.cos(phi)+k*Math.sin(phi)*Math.cos(psi)];
+const rider=()=>{
+ const e=tw*tw*(3-2*tw),wp=trick==='whip',MB=wp?tilt(1.15*e,.9*e,.95):tilt(1.5*e,.3*e,.3),MF=wp?tilt(.7*e,-.35*e,.3):tilt(1.15*e,-.75*e,.35);
+ const{R,F,T,P,S,K,N,B}=pt,c=[T.x-(R.x+F.x)/2,T.y-(R.y+F.y)/2],l=Math.hypot(F.x-R.x,F.y-R.y),ux=(F.x-R.x)/l,uy=(F.y-R.y)/l,side=(ux*c[1]-uy*c[0])<0?1:-1;
+ const raw=(x,y)=>[R.x+ux*x+uy*y*side,R.y+uy*x-ux*y*side],q=(x,y)=>e?raw(47+MB[0]*(x-47)+MB[1]*(y-38),38+MB[2]*(x-47)+MB[3]*(y-38)):raw(x,y),xy=p=>[p.x,p.y];
+ const foot=[xy(B),xy(B)],ca=crank;if(!crashed){foot[0]=q(25+Math.cos(ca)*9,1-Math.sin(ca)*9);foot[1]=q(25-Math.cos(ca)*9,1+Math.sin(ca)*9)}else foot[1]=[B.x-9,B.y-4];
+ const hand=xy(N),hip=xy(P),sho=xy(S),sd=((S.x-P.x)*(K.y-P.y)-(S.y-P.y)*(K.x-P.x))<0?1:1;
+ const col=outfit==='hemd'?plaid:'#4d7296',sleeve=outfit==='hemd'?'#cf463c':'#4d7296';
+ const leg=(f,far)=>{const k=knee(hip,f,25,27,-1),m=[hip[0]+(k[0]-hip[0])*.95,hip[1]+(k[1]-hip[1])*.95];limb(k,f,5,far?'#d9b79b':'#f0cdae');limb(hip,m,10,far?'#50535b':'#6c707a');
+  sk([[f[0]-ux*5+uy*2,f[1]-uy*5-ux*2],[f[0]+ux*2+uy*5*side,f[1]+uy*2-ux*5*side],[f[0]+ux*10,f[1]+uy*10],[f[0]+ux*9-uy*3*side,f[1]+uy*9+ux*3*side],[f[0]-ux*5-uy*3*side,f[1]-uy*5+ux*3*side]],1.5,far?'#bbb':'#fff')};
+ const arm=far=>{const e=knee(sho,hand,18,22,far?.9:1);limb(e,hand,4.5,far?'#d9b79b':'#f0cdae');limb(sho,e,8,sleeve);g.beginPath();g.arc(hand[0],hand[1],3.8,0,7);g.fillStyle=INK;g.fill()};
+ // hinterer Hemdflügel
+ const ch=tail[2],cape=c=>c.map(p=>[p.x,p.y]);
+ g.globalAlpha=1;sk([sho,...cape(ch),...cape(tail[0]).reverse().map(([x,y],i)=>i<4?[x+3,y-2]:[x,y])],1.6,outfit==='hemd'?'#a9362f':'#39566f');
+ leg(foot[1],1);sk([q(25,1),crashed?q(16,1):foot[1]],2.4);arm(1);
+ // Räder
+ for(const[cx,m]of[[0,MB],[62,MF]]){const o=q(cx,0),at=(a,d)=>{const x=Math.cos(a)*d,y=-Math.sin(a)*d,X=m[0]*x+m[1]*y,Y=m[2]*x+m[3]*y;return[o[0]+ux*X+uy*Y*side,o[1]+uy*X-ux*Y*side]},ring=d=>{g.beginPath();for(let i=0;i<28;i++)g.lineTo(...at(i*Math.PI/14,d));g.closePath()};
+  g.strokeStyle=GI;ring(WR-2);g.lineWidth=4.2;g.stroke();
+  g.lineWidth=1.8;g.beginPath();for(let i=0;i<18;i++){const a=wheel+i*Math.PI/9;g.moveTo(...at(a,WR-1));g.lineTo(...at(a,WR+1.6))}g.stroke();
+  g.lineWidth=.8;g.beginPath();for(let i=0;i<9;i++){const a=wheel+i*Math.PI*2/9;g.moveTo(...o);g.lineTo(...at(a,WR-4))}g.stroke();
+  ring(5);g.fillStyle=PAPER;g.fill();g.lineWidth=1.4;g.stroke()}
+ // Rahmen
+ sk([q(0,0),q(25,1)],2.6);sk([q(0,0),q(20,19)],2.6);
+ sk([q(62,0),q(54,21)],4.6);sk([q(54,21),q(48,37)],3);
+ sk([q(25,1),q(52,23),q(50,29),q(20,20)],3.6,'#ffc928');sk([q(22,12),q(40,20)],2.2);
+ sk([q(19,18),q(17,28)],2.4);sk([q(9,29),q(25,28)],4);
+ sk([q(48,37),q(43,39),hand.length&&!crashed?hand:q(47,39)],3.2);
+ g.beginPath();g.arc(...q(25,1),5.5,0,7);g.fillStyle=PAPER;g.fill();g.lineWidth=1.8;g.strokeStyle=GI;g.stroke();
+ sk([q(25,1),crashed?q(34,1):foot[0]],2.6);
+ leg(foot[0],0);
+ // T-Shirt, dann offenes Hemd darüber
+ const bk=mix(P,S,0,-3,8),bt=mix(P,S,1,4,6),ft=mix(P,S,1,2,-7),fb=mix(P,S,0,-2,-7);
+ sk([bk,bt,ft,fb],1.8,'#fff');
+ const open=mix(P,S,.95,0,-2),mid=tail[1];
+ const A=cape(tail[0]),M=cape(mid);
+ sk([bt,mix(P,S,.7,0,9),...A,...M.slice().reverse(),mix(P,S,.72,0,-3.5),open],2,col);
+ g.save();g.lineWidth=1;g.strokeStyle=INK;g.globalAlpha=.55;g.beginPath();for(let i=1;i<4;i++){const a=A[i],b=M[i],n=A[i+1];g.moveTo(a[0]*.7+b[0]*.3,a[1]*.7+b[1]*.3);g.lineTo(n[0]*.55+M[i+1][0]*.45,n[1]*.55+M[i+1][1]*.45)}g.stroke();g.restore();
+ sk([mix(P,S,1,5,7),mix(P,S,1,7,-2),mix(P,S,.84,0,-5)],2.6);
+ arm(0);
+ // Kopf mit Helm
+ const hx=K.x-S.x,hy=K.y-S.y,hl=Math.hypot(hx,hy)||1,fx=crashed?-hy/hl:ux*.97-uy*.1*side,fy=crashed?hx/hl:uy*.97+ux*.12*side,gx=crashed?hx/hl:uy*side,gy=crashed?hy/hl:-ux*side;
+ const h=(a,b)=>[K.x+fx*a+gx*b,K.y+fy*a+gy*b];
+ limb(sho,h(-1,-6),5,'#f0cdae');
+ sk([h(-7,-2),h(-5,-9),h(3,-11),h(8,-8),h(9,-3),h(11,-2),h(8,1)],1.6,'#f0cdae');
+ sk([h(-11,-1),h(-11,5),h(-7,11),h(0,13),h(7,10),h(10,3),h(3,2),h(-5,-3),h(-9,-4)],2,'#fff');
+ sk([h(5,8),h(18,7),h(10,3)],1.8,INK);sk([h(-8,7),h(0,9)],1.4);sk([h(-7,3),h(2,5)],1.4);
+ sk([h(3,1),h(10,2),h(10,-2),h(4,-3)],1.4,'#ffc928');sk([h(4,-8),h(7,-7)],1.2);
+};
+// ---------- Hintergrund
+const ridge=(i,s)=>hash(i*1.7+s)*.65+hash(Math.floor(i/3)+s*3)*.35;
+const scene=()=>{
+ g.lineCap=g.lineJoin='round';
+ const sx=W*.72-((cam.x*.02)%60),sy=H*.3;g.strokeStyle='#ffc928';g.lineWidth=3;g.beginPath();for(let a=0;a<30;a+=.28){const r=3+a*1.05;g.lineTo(sx+Math.cos(a)*r,sy+Math.sin(a)*r*.96)}g.stroke();
+ g.beginPath();for(let i=0;i<14;i++){const a=i*.449,r=44+hash(i)*5;g.moveTo(sx+Math.cos(a)*r,sy+Math.sin(a)*r);g.lineTo(sx+Math.cos(a)*(r+13),sy+Math.sin(a)*(r+13))}g.stroke();
+ for(const[par,base,amp,gap,s,c]of[[.07,.62,.3,150,3,'#c3c5ca'],[.16,.76,.2,115,9,'#a9acb3']]){
+  const off=cam.x*par,by=H*base-clamp(cam.y*par*.35,-60,90),i0=Math.floor(off/gap)-1,n=Math.ceil(W/gap)+3,P=[];
+  for(let i=i0;i<=i0+n;i++){P.push([i*gap-off,by-(i&1?.15:.55+ridge(i,s)*.7)*amp*H])}
+  g.beginPath();P.forEach(p=>g.lineTo(...p));g.lineTo(W+400,H+9);g.lineTo(-400,H+9);g.closePath();g.fillStyle=PAPER;g.fill();
+  g.strokeStyle=c;g.lineWidth=2;g.beginPath();P.forEach((p,k)=>k?g.lineTo(...p):g.moveTo(...p));g.stroke();
+  g.lineWidth=1.2;g.beginPath();for(let k=0;k<P.length-1;k++){const i=i0+k;if(i&1)continue;const a=P[k],b=P[k+1];for(let u=.08;u<.95;u+=.11){const x=a[0]+(b[0]-a[0])*u,y=a[1]+(b[1]-a[1])*u;g.moveTo(x,y+2);g.lineTo(x-9-hash(i+u)*9,y+20+u*46)}g.moveTo(a[0]-gap*.2,a[1]+amp*H*.16);g.lineTo(a[0]-gap*.07,a[1]+amp*H*.1);g.lineTo(a[0],a[1]+amp*H*.17);g.lineTo(a[0]+gap*.1,a[1]+amp*H*.11)}g.stroke()}
+ const par=.3,gap=74,off=cam.x*par,by=H*.9-clamp(cam.y*par*.35,-70,110),i0=Math.floor(off/gap)-1;g.strokeStyle='#93969d';g.lineWidth=1.5;
+ for(let i=i0;i<i0+W/gap+3;i++){const r=hash(i*2.3);if(r<.3)continue;const x=i*gap-off+r*30,h=44+r*62;g.beginPath();g.moveTo(x,by);g.lineTo(x,by-h);for(let k=0;k<6;k++){const y=by-h+k*h*.15,w=5+k*h*.045;g.moveTo(x-w,y+w*.75);g.lineTo(x,y);g.lineTo(x+w,y+w*.75);g.moveTo(x+w*.3,y+w*.4);g.lineTo(x+w*.7,y+w*.9)}g.stroke()}
+};
+const drawStroke=s=>{const c=s.t==='b'?GR:s.t==='d'?GG:GI;g.strokeStyle=c;g.lineWidth=s.t==='d'?2:3;g.stroke(s.a);g.lineWidth=1.3;g.stroke(s.b);if(s.t!=='d'){g.lineWidth=s.t==='b'?2:1.1;g.globalAlpha=s.t==='b'?1:.6;g.stroke(s.h);g.globalAlpha=1;if(s.t==='l'){g.strokeStyle=GR;g.lineWidth=2;g.stroke(s.hb)}}};
+const frame=()=>{
+ g.setTransform(dpr,0,0,dpr,0,0);g.fillStyle=PAPER;g.fillRect(0,0,W,H);scene();
+ g.setTransform(dpr*cam.z,0,0,dpr*cam.z,dpr*(W/2-cam.x*cam.z),dpr*(H/2-cam.y*cam.z));g.lineCap=g.lineJoin='round';
+ for(const s of strokes)drawStroke(s);
+ if(cur?.p&&cur.p.length>=4){g.strokeStyle=cur.t==='b'?GR:cur.t==='d'?GG:GI;g.lineWidth=3;g.beginPath();for(let i=0;i<cur.p.length;i+=2)g.lineTo(cur.p[i],cur.p[i+1]);g.stroke()}
+ g.strokeStyle=GL;g.lineWidth=1.4;for(const d of dust){g.globalAlpha=d.l;g.beginPath();g.arc(d.x,d.y,d.r*(2-d.l),.4,5.6);g.stroke()}g.globalAlpha=1;
+ rider();
+ if(boostT>0&&!calm){g.strokeStyle=GR;g.lineWidth=2;g.beginPath();for(let i=0;i<4;i++){const x=pt.R.x-28-hash(boil+i)*16,y=pt.R.y-i*16+6;g.moveTo(x,y);g.lineTo(x-26-hash(boil+i+9)*22,y+(pt.R.y-pt.F.y)*.3)}g.stroke()}
+};
+let last=0;
+const tick=now=>{const dt=Math.min(.05,(now-last)/1000||0);last=now;if(!calm)boil=Math.floor(now/140)%5+1;
+ if(run){acc+=dt;const x=pt.R.x,y=pt.R.y,m=230,near=segs.filter(s=>Math.max(s[0],s[2])>x-m&&Math.min(s[0],s[2])<x+m&&Math.max(s[1],s[3])>y-m&&Math.min(s[1],s[3])<y+m);
+  const nk=crashed?segs.filter(s=>Math.max(s[0],s[2])>pt.P.x-m&&Math.min(s[0],s[2])<pt.P.x+m):near;
+  let n=0;while(acc>=DT){step(crashed?[...new Set([...near,...nk])]:near);if(n++%2===0)cloth();acc-=DT;boostT-=DT}
+  for(const d of dust){d.x+=d.vx*dt;d.y+=d.vy*dt;d.l-=dt*1.6}dust=dust.filter(d=>d.l>0);
+  const f=crashed?pt.P:pt.T,v=(f.x-f.px)/DT,vy=(f.y-f.py)/DT,e=1-Math.exp(-dt*5),z=clamp(W/1000,.5,1.15)*(1-Math.min(.3,Math.hypot(v,vy)/3600));
+  cam.x+=(f.x+clamp(v*.22,-140,W*.2)/1-cam.x)*e;cam.y+=(f.y+clamp(vy*.1,-60,90)-cam.y)*e;cam.z+=(z-cam.z)*e*.4;
+  if(f.y>lowY)halt(crashed?'Ganz weit unten gelandet.':`Ins Leere gesprungen nach ${Math.round(stat.d)} m. Da fehlt noch eine Landung.`);
+ }
+ ui();frame();requestAnimationFrame(tick)};
+
+let first=true;
+const size=()=>{const r=cv.parentElement.getBoundingClientRect();W=r.width;H=r.height;dpr=Math.min(2,devicePixelRatio||1);cv.width=W*dpr;cv.height=H*dpr;if(first&&W>1){first=false;home()}};
+const ro=new ResizeObserver(size);ro.observe(cv.parentElement);
+const boot=d=>{let ok=false;try{outfit=d?.fit||localStorage.getItem(KEY+'-fit')||'hemd'}catch{}
+ try{const j=d?.track||localStorage.getItem(KEY);if(j){unpack(j);ok=true}}catch{}
+ size();if(!ok)preset('flow');fitUI();setTool('pen');build();keep();home();requestAnimationFrame(tick)};
+window.claude?.hot?.snapshot?.(()=>({track:pack(),fit:outfit}));
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body></html>
