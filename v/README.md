@@ -4,6 +4,7 @@ Jede Version hier bleibt unverändert, auch wenn die Hauptseite weiterentwickelt
 
 | Version | Link | Stand |
 |---|---|---|
+| 2026-12-17b | https://gps-art.github.io/gps-art/v/2026-12-17b/ | Genauigkeit-Schalter entfernt (Wegpunkt-Dichte wie bis 13.12.), Automatik vergleicht klassische Wegpunkte, Umkreis-Wegpunkte und Kartenabgleich; „Mit Anfahrt“ einmalig zurückgesetzt |
 | 2026-12-17a | https://gps-art.github.io/gps-art/v/2026-12-17a/ | Standard: 2 Routen (schneller); Auswahl 2/3/4/6 unter „Weitere Optionen“ |
 | 2026-12-15f | https://gps-art.github.io/gps-art/v/2026-12-15f/ | Sprachen: Deutsch, English, Français, Italiano (automatische Erkennung, Auswahl oben im Panel) |
 | 2026-12-15e | https://gps-art.github.io/gps-art/v/2026-12-15e/ | Formtreue wieder auf gewohnter Skala, Methode „Automatisch“ (beste von Kartenabgleich/Wegpunkten), Genauigkeit Glatt/Ausgewogen/Genau, Suchtiefe, deutlich weniger Server-Anfragen |

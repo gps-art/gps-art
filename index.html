@@ -199,12 +199,6 @@ button,input,select{font:inherit;color:inherit}
         <input type="range" id="hmR" min="0" max="3000" step="10" data-i18n-aria="maxHm" aria-label="Max. Höhenmeter"></div>
       <p class="hint" id="sizeHint"></p>
     </section>
-    <section class="blk">
-      <p class="lbl"><span data-i18n="precision">Genauigkeit</span> <span class="val" id="precTxt" style="font-size:12px;color:var(--mute);font-weight:600"></span></p>
-      <div class="seg3" id="prec" role="radiogroup" data-i18n-aria="precision" aria-label="Genauigkeit">
-        <button type="button" data-k="glatt" role="radio" data-i18n="prec_glatt">Glatt</button><button type="button" data-k="ausgewogen" role="radio" data-i18n="prec_ausgewogen">Ausgewogen</button><button type="button" data-k="genau" role="radio" data-i18n="prec_genau">Genau</button>
-      </div>
-    </section>
 
     <style>
     details.more{border-top:1px solid var(--line);padding:4px 0}
@@ -237,7 +231,7 @@ button,input,select{font:inherit;color:inherit}
         <div class="kv wide"><label for="srv" data-i18n="srv">Routing-Server (Valhalla)</label><input type="url" id="srv"></div>
         <div class="kv"><label for="chunk"><span data-i18n="chunk">Max. Punkte pro Server-Anfrage</span> <span style="display:block;font-size:11px;color:var(--mute)" data-i18n="chunkHint">technische Grenze, beeinflusst die Form nicht</span></label><input type="number" id="chunk" min="2" max="10"></div>
         <div class="kv"><label for="pause" data-i18n="pause">Pause zwischen Anfragen (ms)</label><input type="number" id="pause" min="0" max="5000" step="100"></div>
-        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17a</p>
+        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17b</p>
       </div>
     </details>
 
@@ -412,7 +406,7 @@ const Core = (() => {
   // Genauigkeitsstufen: Suchradius/Glättung beim Kartenabgleich, Dichte der Wegpunkte
   const PREC = {
     glatt:      { radius: 95, acc: 0.5, turn: 100, div: 24, minS: 260 },
-    ausgewogen: { radius: 70, acc: 0.4, turn: 0,   div: 38, minS: 200 },
+    ausgewogen: { radius: 70, acc: 0.4, turn: 0,   div: 32, minS: 220 },   // Standard: Wegpunkt-Dichte wie bis 2026-12-13
     genau:      { radius: 50, acc: 0.35, turn: 0,  div: 55, minS: 150 },
   };
   const prec = k => PREC[k] || PREC.ausgewogen;
@@ -753,7 +747,7 @@ const Core = (() => {
     const fid = fidelity(shapeRoute.map(pl.proj.xy), pl.meters);
     let hm = null;
     if (!cfg.noHeights) { try { onStep && onStep('hm'); hm = gain(await cl.heights(full)); } catch (e) { hm = null; } }
-    return { coarse: !!cfg.coarse && method === 'wegpunkte', method, matchErr, traceInfo, p90M: fid.p90M, spurs, v, rot: v.rot, route: full, shapeLL: pl.ll, km, hm, fid: fid.score, avgM: fid.avgM, shapeKm: plen(pl.meters) / 1000, routeShapeKm: plenLL(shapeRoute) / 1000 };
+    return { coarse: !!cfg.coarse && method === 'wegpunkte', wpStyle: method === 'wegpunkte' ? (cfg.plainWaypoints ? 'plain' : 'meta') : null, method, matchErr, traceInfo, p90M: fid.p90M, spurs, v, rot: v.rot, route: full, shapeLL: pl.ll, km, hm, fid: fid.score, avgM: fid.avgM, shapeKm: plen(pl.meters) / 1000, routeShapeKm: plenLL(shapeRoute) / 1000 };
   }
 
   async function addHeights(cl, r) { try { r.hm = gain(await cl.heights(r.route)); } catch (e) { r.hm = null; } return r; }
@@ -866,7 +860,7 @@ const Outline = (() => {
 // ===== I18N START =====
 const I18N = {
   de: {
-    osm: '© OpenStreetMap-Mitwirkende', langName: 'Deutsch', lang: 'Sprache', panel: 'Einstellungen', grab: 'Bereich vergrößern oder verkleinern',
+    f_wpPlain: 'Wegpunkte (klassisch)', f_wpMeta: 'Wegpunkte (Umkreis)', osm: '© OpenStreetMap-Mitwirkende', langName: 'Deutsch', lang: 'Sprache', panel: 'Einstellungen', grab: 'Bereich vergrößern oder verkleinern',
     searchPh: 'Startpunkt suchen', locate: 'Mein Standort', startChange: 'Startpunkt ändern', start: 'Start',
     legendShape: 'Wunschfigur', legendRoute: 'Route',
     figure: 'Figur', shape_herz: 'Herz', shape_stern: 'Stern', shape_kreis: 'Kreis', shape_dino: 'Dino', shape_text: 'Text', shape_eigene: 'Eigene',
@@ -902,7 +896,7 @@ const I18N = {
     f_spurs1: '1 Umweg entfernt', f_spursN: '{n} Umwege entfernt', gpx: 'GPX herunterladen',
   },
   en: {
-    osm: '© OpenStreetMap contributors', langName: 'English', lang: 'Language', panel: 'Settings', grab: 'Expand or collapse panel',
+    f_wpPlain: 'Waypoints (classic)', f_wpMeta: 'Waypoints (radius)', osm: '© OpenStreetMap contributors', langName: 'English', lang: 'Language', panel: 'Settings', grab: 'Expand or collapse panel',
     searchPh: 'Search start point', locate: 'My location', startChange: 'Change start point', start: 'Start',
     legendShape: 'Target shape', legendRoute: 'Route',
     figure: 'Shape', shape_herz: 'Heart', shape_stern: 'Star', shape_kreis: 'Circle', shape_dino: 'Dino', shape_text: 'Text', shape_eigene: 'Custom',
@@ -938,7 +932,7 @@ const I18N = {
     f_spurs1: '1 detour removed', f_spursN: '{n} detours removed', gpx: 'Download GPX',
   },
   fr: {
-    osm: '© les contributeurs d’OpenStreetMap', langName: 'Français', lang: 'Langue', panel: 'Réglages', grab: 'Agrandir ou réduire le panneau',
+    f_wpPlain: 'Points de passage (classique)', f_wpMeta: 'Points de passage (rayon)', osm: '© les contributeurs d’OpenStreetMap', langName: 'Français', lang: 'Langue', panel: 'Réglages', grab: 'Agrandir ou réduire le panneau',
     searchPh: 'Chercher un départ', locate: 'Ma position', startChange: 'Changer le point de départ', start: 'Départ',
     legendShape: 'Forme souhaitée', legendRoute: 'Itinéraire',
     figure: 'Figure', shape_herz: 'Cœur', shape_stern: 'Étoile', shape_kreis: 'Cercle', shape_dino: 'Dino', shape_text: 'Texte', shape_eigene: 'Personnalisée',
@@ -974,7 +968,7 @@ const I18N = {
     f_spurs1: '1 détour supprimé', f_spursN: '{n} détours supprimés', gpx: 'Télécharger le GPX',
   },
   it: {
-    osm: '© contributori di OpenStreetMap', langName: 'Italiano', lang: 'Lingua', panel: 'Impostazioni', grab: 'Espandi o riduci il pannello',
+    f_wpPlain: 'Waypoint (classico)', f_wpMeta: 'Waypoint (raggio)', osm: '© contributori di OpenStreetMap', langName: 'Italiano', lang: 'Lingua', panel: 'Impostazioni', grab: 'Espandi o riduci il pannello',
     searchPh: 'Cerca partenza', locate: 'La mia posizione', startChange: 'Cambia punto di partenza', start: 'Partenza',
     legendShape: 'Figura desiderata', legendRoute: 'Percorso',
     figure: 'Figura', shape_herz: 'Cuore', shape_stern: 'Stella', shape_kreis: 'Cerchio', shape_dino: 'Dino', shape_text: 'Testo', shape_eigene: 'Personalizzata',
@@ -1041,6 +1035,7 @@ if (!(S.chunk >= 2 && S.chunk <= 10)) S.chunk = 10;
 if (!['herz', 'stern', 'kreis', 'dino', 'text', 'eigene'].includes(S.shape)) S.shape = 'herz';
 if (!S.v || S.v < 5) { S.method = 'auto'; S.precision = S.precision || 'genau'; S.depth = 'schnell'; if (!(S.pause >= 1050)) S.pause = 1050; }
 if (!S.v || S.v < 6) { S.n = 2; S.v = 6; }   // neuer Standard: 2 Routen
+if (S.v < 7) { S.mode = 'A'; S.precision = 'ausgewogen'; if (S.depth !== 'normal' && S.depth !== 'gruendlich') S.depth = 'schnell'; S.v = 7; }   // Anfahrt einmalig zurücksetzen
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 S.lang = LANG;
 const fmt = n => new Intl.NumberFormat(LANG, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
@@ -1166,7 +1161,7 @@ pair('kmN', 'kmR', 'km'); pair('hmN', 'hmR', 'hm');
 $('rotFix').onchange = e => { const v = e.target.value.trim(); S.rotFix = v === '' || isNaN(+v) ? null : ((+v + 540) % 360 - 180); e.target.value = S.rotFix == null ? '' : S.rotFix; save(); preview(); };
 $('spurs').onchange = e => { S.spurs = e.target.checked; save(); };
 $('method').onchange = e => { S.method = e.target.value; save(); };
-$('prec').onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; S.precision = b.dataset.k; syncUI(); save(); };
+
 document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => { S.mode = r.value; save(); preview(); });
 $('appr').onchange = e => { S.appr = Math.max(0.5, +e.target.value || 3); save(); preview(); };
 $('nVar').onchange = e => { S.n = +e.target.value; save(); };
@@ -1182,14 +1177,13 @@ function syncUI() {
   for (const [n, r, k] of [['kmN', 'kmR', 'km'], ['hmN', 'hmR', 'hm']]) { $(n).value = S[k]; $(r).value = S[k]; }
   document.querySelector(`input[name=mode][value=${S.mode}]`).checked = true;
   $('rotFix').value = S.rotFix == null ? '' : S.rotFix; $('spurs').checked = S.spurs !== false; $('method').value = ['auto', 'abgleich', 'wegpunkte'].includes(S.method) ? S.method : 'auto';
-  document.querySelectorAll('#prec [data-k]').forEach(b => b.setAttribute('aria-checked', b.dataset.k === S.precision)); $('precTxt').textContent = t('precTxt_' + (S.precision || 'genau'));
   $('appr').value = S.appr; $('nVar').value = S.n; $('depth').value = ['schnell', 'normal', 'gruendlich'].includes(S.depth) ? S.depth : 'schnell'; $('srv').value = S.srv; $('chunk').value = S.chunk; $('pause').value = S.pause;
   $('startTxt').textContent = S.startName || '';
 }
 
 // ---------- Vorschau ----------
 let detour = null, running = false, stop = false, results = [], sel = -1;
-function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, key: S.shape, textVal: S.text, spurs: S.spurs !== false, precision: S.precision || 'genau', method: S.method === 'wegpunkte' ? 'wegpunkte' : 'abgleich', auto: S.method !== 'abgleich' && S.method !== 'wegpunkte' }; }
+function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, key: S.shape, textVal: S.text, spurs: S.spurs !== false, precision: 'ausgewogen', method: S.method === 'wegpunkte' ? 'wegpunkte' : 'abgleich', auto: S.method !== 'abgleich' && S.method !== 'wegpunkte' }; }
 const status = t => { $('status').hidden = !t; $('statusTxt').textContent = t || ''; };
 function preview(onlyHint) {
   const c = cfg();
@@ -1216,7 +1210,7 @@ $('go').onclick = async () => {
   if (mobile()) setSheet('peek');
   const cl = Core.client(S.srv, S.pause), fixed = S.rotFix != null;
   const wp = c.method === 'wegpunkte';
-  const DEPTH = { schnell: { M: 5, fine: 0, cmp: 1 }, normal: { M: 8, fine: 1, cmp: 2 }, gruendlich: { M: 14, fine: 2, cmp: 4 } }[S.depth] || { M: 5, fine: 0, cmp: 1 };
+  const DEPTH = { schnell: { M: 6, fine: 0, cmp: 2 }, normal: { M: 10, fine: 1, cmp: 2 }, gruendlich: { M: 16, fine: 2, cmp: 4 } }[S.depth] || { M: 6, fine: 0, cmp: 2 };
   const M = fixed ? S.n : Math.max(S.n, DEPTH.M), vs = Core.variants(M, c.shape, c.mode, S.rotFix);
   let d = Core.SPORTS[c.sport].detour; const ratios = [], lim = c.km, aim = lim * 0.92;
   const learn = x => { ratios.push(x.routeShapeKm / x.shapeKm); d = Math.min(2.4, Math.max(1.05, ratios.reduce((a, b) => a + b, 0) / ratios.length)); detour = d; };
@@ -1224,7 +1218,7 @@ $('go').onclick = async () => {
   const say = t => { $('prog').textContent = t; status(t); };
   const ghost = r => L.polyline(r.route, { color: '#12343b', weight: 2, opacity: .28 }).addTo(candLayer);
   // Phase 1: viele Ausrichtungen grob durchrechnen (ohne Höhen)
-  const pool = [], sc = { ...c, noHeights: true, coarse: true }, fine = { ...c, noHeights: true, coarse: false };
+  const pool = [], sc = { ...c, noHeights: true, coarse: true, plainWaypoints: true }, fine = { ...c, noHeights: true, coarse: false, plainWaypoints: true };
   for (let i = 0; i < vs.length && !stop; i++) {
     const best = pool.filter(x => !x.fail).reduce((m, x) => Math.max(m, x.fid), 0);
     try {
@@ -1261,18 +1255,28 @@ $('go').onclick = async () => {
     if (r.coarse) {   // Vorauswahl war grob -> jetzt genau rechnen
       try { const g = await Core.runVariant(cl, { ...fine, method: 'wegpunkte' }, r.v, r.dUsed, step); if (g.km >= lim * 0.4) { g.dUsed = r.dUsed; r = g; } } catch (e) { /* grobe Version behalten */ }
     }
-    if (c.auto && r.method === 'abgleich' && i < DEPTH.cmp) {
-      try {
-        say(t('p_cmp', { i: i + 1, n: Math.min(DEPTH.cmp, top.length) }));
-        const alt = await Core.runVariant(cl, { ...fine, method: 'wegpunkte' }, r.v, r.dUsed, () => {});
-        alt.dUsed = r.dUsed;
-        if (alt.km >= lim * 0.4 && pre(alt) > pre(r)) { alt.otherFid = r.fid; r = alt; } else r.otherFid = alt.fid;
-      } catch (e) { /* Abgleich behalten */ }
+    // Automatik: dieselbe Lage mit den anderen Verfahren rechnen – die formtreueste Route gewinnt
+    if (c.auto && i < DEPTH.cmp) {
+      const have = r.method === 'abgleich' ? 'abgleich' : (r.wpStyle || 'plain');
+      const alts = [['wegpunkte', true, 'plain'], ['wegpunkte', false, 'meta'], ['abgleich', true, 'abgleich']]
+        .filter(([, , k]) => k !== have && !(k === 'abgleich' && (cl.traceFails || 0) >= 2));
+      const cands = [r];
+      for (const [m, plain, k] of alts) {
+        if (stop) break;
+        try {
+          say(t('p_cmp', { i: i + 1, n: Math.min(DEPTH.cmp, top.length) }));
+          const alt = await Core.runVariant(cl, { ...fine, method: m, plainWaypoints: plain }, r.v, r.dUsed, () => {});
+          alt.dUsed = r.dUsed; if (alt.km >= lim * 0.4) cands.push(alt);
+        } catch (e) { /* Verfahren nicht möglich */ }
+      }
+      cands.sort((a, b) => pre(b) - pre(a));
+      const others = cands.slice(1).map(x => x.fid);
+      r = cands[0]; if (others.length) r.otherFid = Math.max(...others);
     }
     if (r.km > lim * 1.05 || r.km < lim * 0.75) {
       const f = Math.min(1.6, Math.max(0.45, aim / r.km)), v2 = { ...r.v, sc: r.v.sc * f };
       try {
-        const r2 = await Core.runVariant(cl, { ...fine, method: r.method === 'wegpunkte' ? 'wegpunkte' : fine.method }, v2, r.dUsed, step); if (r2.km < lim * 0.4) throw new Error('zu kurz'); learn(r2);
+        const r2 = await Core.runVariant(cl, { ...fine, method: r.method === 'wegpunkte' ? 'wegpunkte' : fine.method, plainWaypoints: r.wpStyle !== 'meta' }, v2, r.dUsed, step); if (r2.km < lim * 0.4) throw new Error('zu kurz'); learn(r2);
         const fits = x => x.km <= lim * 1.05;
         if ((fits(r2) && !fits(r)) || (fits(r2) === fits(r) && Math.abs(r2.km - aim) < Math.abs(r.km - aim))) { r2.adjusted = true; r = r2; }
       } catch (e) { /* erste Version behalten */ }
@@ -1315,7 +1319,7 @@ function renderRes(c) {
         <div><div class="t">${t('routeN', { n: ++n })}${r === firstOk ? `<span class="tag best">${t('bestTag')}</span>` : ''}${r.tooLong ? `<span class="tag bad">${t('tooLong')}</span>` : ''}${r.tooHigh ? `<span class="tag bad">${t('tooHigh')}</span>` : ''}</div>
           <div class="s num">${fmt(r.km)} km · ↑ ${r.hm == null ? '–' : r.hm} m</div></div>
         <div class="ring" style="--p:${r.fid}" title="${t('fidTitle')}"><b class="num">${r.fid}%</b></div>
-        <div class="more2"><div class="facts"><span>${t('fidTitle')} ${r.fid} %</span><span>${t('f_avg', { m: r.avgM })}</span>${r.p90M != null ? `<span title="${t('f_p90title')}">${t('f_p90', { m: r.p90M })}</span>` : ''}<span>${t('f_rot', { r: (r.rot + 540) % 360 - 180 })}</span><span${r.matchErr ? ` title="${escapeHtml(trErr(r.matchErr))}"` : ''}>${r.method === 'abgleich' ? t('f_match') + (r.traceInfo && r.traceInfo.pieces > 1 ? t('f_stages', { n: r.traceInfo.pieces }) : '') + (r.traceInfo && r.traceInfo.tail ? t('f_tail', { p: r.traceInfo.tail }) : '') : (r.matchErr ? t('f_wp') + ' (' + escapeHtml(trErr(r.matchErr).slice(0, 60)) + ')' : t('f_wp'))}</span>${r.otherFid != null ? `<span>${t('f_other', { f: r.otherFid })}</span>` : ''}${r.adjusted ? `<span>${t('f_adj')}</span>` : ''}${r.spurs ? `<span>${r.spurs > 1 ? t('f_spursN', { n: r.spurs }) : t('f_spurs1')}</span>` : ''}</div>
+        <div class="more2"><div class="facts"><span>${t('fidTitle')} ${r.fid} %</span><span>${t('f_avg', { m: r.avgM })}</span>${r.p90M != null ? `<span title="${t('f_p90title')}">${t('f_p90', { m: r.p90M })}</span>` : ''}<span>${t('f_rot', { r: (r.rot + 540) % 360 - 180 })}</span><span${r.matchErr ? ` title="${escapeHtml(trErr(r.matchErr))}"` : ''}>${r.method === 'abgleich' ? t('f_match') + (r.traceInfo && r.traceInfo.pieces > 1 ? t('f_stages', { n: r.traceInfo.pieces }) : '') + (r.traceInfo && r.traceInfo.tail ? t('f_tail', { p: r.traceInfo.tail }) : '') : (t(r.wpStyle === 'meta' ? 'f_wpMeta' : 'f_wpPlain') + (r.matchErr ? ' (' + escapeHtml(trErr(r.matchErr).slice(0, 60)) + ')' : ''))}</span>${r.otherFid != null ? `<span>${t('f_other', { f: r.otherFid })}</span>` : ''}${r.adjusted ? `<span>${t('f_adj')}</span>` : ''}${r.spurs ? `<span>${r.spurs > 1 ? t('f_spursN', { n: r.spurs }) : t('f_spurs1')}</span>` : ''}</div>
           <button type="button" class="gpx" data-gpx="${results.indexOf(r)}">${DL}${t('gpx')}</button></div>
       </div>`).join('');
   $('res').querySelectorAll('.card[data-i]').forEach(b => {
