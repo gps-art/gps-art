@@ -229,7 +229,7 @@ button,input,select{font:inherit;color:inherit}
       <div class="grp">
         <h3 data-i18n="placement">Lage der Figur</h3>
         <label class="opt"><input type="radio" name="mode" value="A" checked><span><b data-i18n="modeA_b">Start liegt auf der Figur</b><span data-i18n="modeA_t"> – sauberste Zeichnung, Start = Ziel</span></span></label>
-        <label class="opt"><input type="radio" name="mode" value="B"><span><b data-i18n="modeB_b">Mit Anfahrt</b><span data-i18n="modeB_upto"> bis </span><input type="number" id="appr" min="0.5" max="30" step="0.5" style="width:70px;min-height:34px;border:1px solid var(--line);border-radius:8px;padding:2px 6px;background:var(--chipbg)"><span data-i18n="modeB_t"> km – Figur darf versetzt liegen</span></span></label>
+        <label class="opt"><input type="radio" name="mode" value="B"><span><b data-i18n="modeB_b">Figur im Umkreis</b><span data-i18n="modeB_upto"> – Einstieg bis </span><input type="number" id="appr" min="0.5" max="30" step="0.5" style="width:70px;min-height:34px;border:1px solid var(--line);border-radius:8px;padding:2px 6px;background:var(--chipbg)"><span data-i18n="modeB_t"> km vom Start. Die Route enthält nur die Figur, den Weg zum Einstieg planst du selbst.</span></span></label>
         <h3 data-i18n="calc">Berechnung</h3>
         <div class="kv wide"><label for="method" data-i18n="method">Methode</label><select id="method"><option value="auto" data-i18n="m_auto">Automatisch – beste von beiden</option><option value="abgleich" data-i18n="m_abgleich">Nur Kartenabgleich</option><option value="wegpunkte" data-i18n="m_wegpunkte">Nur Wegpunkte</option></select></div>
         <label class="opt"><input type="checkbox" id="spurs"><span data-i18n="spurs">Sackgassen &amp; Schlenker entfernen, die nichts zur Figur beitragen</span></label>
@@ -240,7 +240,7 @@ button,input,select{font:inherit;color:inherit}
         <div class="kv wide"><label for="srv" data-i18n="srv">Routing-Server (Valhalla)</label><input type="url" id="srv"></div>
         <div class="kv"><label for="chunk"><span data-i18n="chunk">Max. Punkte pro Server-Anfrage</span> <span style="display:block;font-size:11px;color:var(--mute)" data-i18n="chunkHint">technische Grenze, beeinflusst die Form nicht</span></label><input type="number" id="chunk" min="2" max="10"></div>
         <div class="kv"><label for="pause" data-i18n="pause">Pause zwischen Anfragen (ms)</label><input type="number" id="pause" min="0" max="5000" step="100"></div>
-        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17f</p>
+        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17g</p>
       </div>
     </details>
 
@@ -262,6 +262,9 @@ button,input,select{font:inherit;color:inherit}
     .facts{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mute);font-weight:600}
     .gpx{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;margin-top:10px;border:0;border-radius:12px;background:var(--brand);color:var(--brandInk);font-weight:800;font-size:15px;cursor:pointer}
     .gpx svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+    .gpx.sec{background:var(--soft);color:var(--ink);min-height:42px;margin-top:8px;font-weight:700;font-size:14px;border:1px solid var(--line)}
+    .gpx:disabled{opacity:.7;cursor:progress}
+    .tip{margin:8px 0 0;font-size:12.5px;line-height:1.45;color:var(--mute)}
     .card.fail{grid-template-columns:1fr;cursor:default}
     </style>
     <section class="blk" id="resSec" hidden>
@@ -402,8 +405,15 @@ const Core = (() => {
     if (s.closed && opt.mode !== 'B') m = startAt(m, opt.f || 0);
     let off;
     if (opt.mode === 'B') {
-      const a = (opt.dir || 0) * D2R; off = [Math.sin(a) * opt.dist * 1000, Math.cos(a) * opt.dist * 1000];
+      // Figur im Umkreis: ihr dem Start zugewandter Rand liegt opt.dist km vom Start entfernt
+      const a = (opt.dir || 0) * D2R, e = [Math.sin(a), Math.cos(a)];
+      const minP = Math.min(...m.map(([x, y]) => x * e[0] + y * e[1])), d = opt.dist * 1000 - minP;
+      off = [e[0] * d, e[1] * d];
       m = m.map(([x, y]) => [x + off[0], y + off[1]]);
+      for (let it = 0; it < 2; it++) {   // nachjustieren, damit der nächste Punkt wirklich opt.dist entfernt ist
+        const k = opt.dist * 1000 - Math.min(...m.map(([x, y]) => Math.hypot(x, y)));
+        m = m.map(([x, y]) => [x + e[0] * k, y + e[1] * k]); off = [off[0] + e[0] * k, off[1] + e[1] * k];
+      }
       if (s.closed) m = startAt(m, nearestFrac(m, [0, 0]));
     } else {
       off = [-m[0][0], -m[0][1]];
@@ -530,7 +540,7 @@ const Core = (() => {
         out.push({ rot, f, sc: i < 16 ? 1 : (i % 2 ? .88 : 1.1) });
       }
     }
-    if (mode === 'B') out.forEach((v, i) => { v.dir = dirs[i % 8]; v.distF = i % 2 ? 1 : 0.6; });
+    if (mode === 'B') out.forEach((v, i) => { v.dir = dirs[i % 8]; v.distF = [0.35, 0.9, 0.65][i % 3]; });
     return out;
   }
 
@@ -652,7 +662,7 @@ const Core = (() => {
   // Eine Variante komplett berechnen
   async function runVariant(cl, cfg, v, detour, onStep) {
     const sp = SPORTS[cfg.sport];
-    // Bei „Mit Anfahrt“ gilt die Länge für die Figur – die Anfahrt kommt obendrauf
+    // Bei „Figur im Umkreis“ gilt die Länge nur für die Figur; der Weg zum Einstieg ist nicht Teil der Route
     const shapeKm = Math.max(1, cfg.km * 0.88 / detour) * v.sc;
     const pl = place({ shape: cfg.shape, start: cfg.start, shapeKm, rot: v.rot, f: v.f, mode: cfg.mode, dir: v.dir, dist: cfg.approachKm * (v.distF || 0) });
     // grob = schnelle Vorauswahl der Ausrichtung (wenige Wegpunkte); Kartenabgleich bleibt unverändert
@@ -673,7 +683,7 @@ const Core = (() => {
     };
     if (cfg.method !== 'wegpunkte' && (cl.traceFails || 0) < 2) {
       try {
-        onStep && onStep(1, 2 + (cfg.mode === 'B' ? 2 : 0));
+        onStep && onStep(1, 2);
         const L = plen(pl.meters), denseM = resample(pl.meters, Math.max(40, L / 900)), dense = denseM.map(pl.proj.ll);
         let radius = Math.min(P.radius, Math.max(30, L / 150));
         const tol = Math.max(130, radius * 2.2), n = dense.length;
@@ -729,7 +739,7 @@ const Core = (() => {
       const metaAll = waypointMeta(wM), metaParts = chunks(metaAll, cfg.chunk);
       try {
         for (let i = 0; i < parts.length; i++) {
-          onStep && onStep(i + 1, parts.length + (cfg.mode === 'B' ? 2 : 0) + 1);
+          onStep && onStep(i + 1, parts.length + 1);
           let seg;
           const useMeta = !cfg.plainWaypoints && (cl.metaFails || 0) < 2;
           try { seg = await cl.route(parts[i], cost, useMeta ? metaParts[i] : null); }
@@ -747,18 +757,21 @@ const Core = (() => {
     if (cfg.spurs !== false && shapeRoute.length > 4) {
       const rm = removeSpurs(shapeRoute.map(pl.proj.xy), pl.meters); spurs = rm.removed; shapeRoute = rm.keep.map(i => shapeRoute[i]);
     }
-    let full = shapeRoute;
+    let full = shapeRoute, entry = null, entryKm = null;
     if (cfg.mode === 'B') {
-      onStep && onStep(parts.length + 1, parts.length + 3);
-      const a = await cl.route([cfg.start, wLL[0]], cost);
-      const b = await cl.route([wLL[wLL.length - 1], cfg.start], cost);
-      full = a.concat(shapeRoute.slice(1), b.slice(1));
+      // Einstieg = Routenpunkt am nächsten zum Start; geschlossene Runden beginnen dort
+      const S0 = pl.proj.xy(cfg.start), q = shapeRoute.map(pl.proj.xy);
+      let bi = 0, bd = Infinity; q.forEach((p, i) => { const dd = Math.hypot(p[0] - S0[0], p[1] - S0[1]); if (dd < bd) { bd = dd; bi = i; } });
+      const closed = Math.hypot(q[0][0] - q[q.length - 1][0], q[0][1] - q[q.length - 1][1]) < 150;
+      if (closed && bi > 0 && bi < shapeRoute.length - 1) full = shapeRoute.slice(bi).concat(shapeRoute.slice(1, bi + 1));
+      else if (!closed) bi = 0;
+      entry = full[0]; entryKm = Math.hypot(...((p => [p[0] - S0[0], p[1] - S0[1]])(pl.proj.xy(entry)))) / 1000;
     }
     const km = plenLL(full) / 1000;
     const fid = fidelity(shapeRoute.map(pl.proj.xy), pl.meters);
     let hm = null;
     if (!cfg.noHeights) { try { onStep && onStep('hm'); hm = gain(await cl.heights(full)); } catch (e) { hm = null; } }
-    return { coarse: !!cfg.coarse && method === 'wegpunkte', wpStyle: method === 'wegpunkte' ? (cfg.plainWaypoints ? 'plain' : 'meta') : null, method, matchErr, traceInfo, p90M: fid.p90M, spurs, v, rot: v.rot, route: full, shapeLL: pl.ll, km, hm, fid: fid.score, avgM: fid.avgM, shapeKm: plen(pl.meters) / 1000, routeShapeKm: plenLL(shapeRoute) / 1000 };
+    return { coarse: !!cfg.coarse && method === 'wegpunkte', wpStyle: method === 'wegpunkte' ? (cfg.plainWaypoints ? 'plain' : 'meta') : null, method, matchErr, traceInfo, p90M: fid.p90M, spurs, v, rot: v.rot, route: full, entry, entryKm, shapeLL: pl.ll, km, hm, fid: fid.score, avgM: fid.avgM, shapeKm: plen(pl.meters) / 1000, routeShapeKm: plenLL(shapeRoute) / 1000 };
   }
 
   async function addHeights(cl, r) { try { r.hm = gain(await cl.heights(r.route)); } catch (e) { r.hm = null; } return r; }
@@ -871,6 +884,13 @@ const Outline = (() => {
 // ===== I18N START =====
 const I18N = {
   de: {
+    apprName: 'Weg zum Einstieg',
+    apprFail: 'Kein Weg gefunden – bitte selbst planen',
+    apprLoading: 'Weg wird berechnet …',
+    apprGpx: 'Weg zum Einstieg (GPX)',
+    entryTip: 'Tipp: Aufzeichnung erst am Einstieg starten – dann zeigt Strava nur die Figur.',
+    entryKm: 'Einstieg {km} km Luftlinie',
+    entry: 'Einstieg',
     p_start: 'Berechnung startet …', f_wpPlain: 'Wegpunkte (klassisch)', f_wpMeta: 'Wegpunkte (Umkreis)', osm: '© OpenStreetMap-Mitwirkende', langName: 'Deutsch', lang: 'Sprache', panel: 'Einstellungen', grab: 'Bereich vergrößern oder verkleinern',
     searchPh: 'Startpunkt suchen', locate: 'Mein Standort', startChange: 'Startpunkt ändern', start: 'Start',
     legendShape: 'Wunschfigur', legendRoute: 'Route',
@@ -885,7 +905,7 @@ const I18N = {
     precision: 'Genauigkeit', prec_glatt: 'Glatt', prec_ausgewogen: 'Ausgewogen', prec_genau: 'Genau',
     precTxt_glatt: 'weniger Ecken, ruhige Linie', precTxt_ausgewogen: 'Mittelweg', precTxt_genau: 'Form zuerst, mehr Ecken',
     more: 'Weitere Optionen', placement: 'Lage der Figur', modeA_b: 'Start liegt auf der Figur', modeA_t: ' – sauberste Zeichnung, Start = Ziel',
-    modeB_b: 'Mit Anfahrt', modeB_upto: ' bis ', modeB_t: ' km – Figur darf versetzt liegen, die Anfahrt kommt zur Länge hinzu', figKm: 'Figur {km} km',
+    modeB_b: 'Figur im Umkreis', modeB_upto: ' – Einstieg bis ', modeB_t: ' km vom Start. Die Route enthält nur die Figur, den Weg zum Einstieg planst du selbst.', figKm: 'Figur {km} km',
     calc: 'Berechnung', method: 'Methode', m_auto: 'Automatisch – beste von beiden', m_abgleich: 'Nur Kartenabgleich', m_wegpunkte: 'Nur Wegpunkte',
     spurs: 'Sackgassen & Schlenker entfernen, die nichts zur Figur beitragen',
     depth: 'Suchtiefe', d_schnell: 'Schnell (empfohlen)', d_normal: 'Normal', d_gruendlich: 'Gründlich', nVar: 'Angezeigte Routen', rotFix: 'Feste Ausrichtung (Grad, leer = automatisch)',
@@ -907,6 +927,13 @@ const I18N = {
     f_spurs1: '1 Umweg entfernt', f_spursN: '{n} Umwege entfernt', gpx: 'GPX herunterladen',
   },
   en: {
+    apprName: 'Way to entry point',
+    apprFail: 'No way found – please plan it yourself',
+    apprLoading: 'Calculating …',
+    apprGpx: 'Way to the entry point (GPX)',
+    entryTip: 'Tip: start recording at the entry point – then Strava shows only the shape.',
+    entryKm: 'entry {km} km as the crow flies',
+    entry: 'Entry point',
     p_start: 'Starting calculation …', f_wpPlain: 'Waypoints (classic)', f_wpMeta: 'Waypoints (radius)', osm: '© OpenStreetMap contributors', langName: 'English', lang: 'Language', panel: 'Settings', grab: 'Expand or collapse panel',
     searchPh: 'Search start point', locate: 'My location', startChange: 'Change start point', start: 'Start',
     legendShape: 'Target shape', legendRoute: 'Route',
@@ -921,7 +948,7 @@ const I18N = {
     precision: 'Precision', prec_glatt: 'Smooth', prec_ausgewogen: 'Balanced', prec_genau: 'Precise',
     precTxt_glatt: 'fewer corners, calm line', precTxt_ausgewogen: 'middle ground', precTxt_genau: 'shape first, more corners',
     more: 'More options', placement: 'Shape position', modeA_b: 'Start is on the shape', modeA_t: ' – cleanest drawing, start = finish',
-    modeB_b: 'With approach', modeB_upto: ' up to ', modeB_t: ' km – shape may be offset, the approach is added to the distance', figKm: 'shape {km} km',
+    modeB_b: 'Shape nearby', modeB_upto: ' – entry point up to ', modeB_t: ' km from the start. The route contains only the shape; you plan the way to the entry point yourself.', figKm: 'shape {km} km',
     calc: 'Calculation', method: 'Method', m_auto: 'Automatic – best of both', m_abgleich: 'Map matching only', m_wegpunkte: 'Waypoints only',
     spurs: 'Remove dead ends and detours that add nothing to the shape',
     depth: 'Search depth', d_schnell: 'Fast (recommended)', d_normal: 'Normal', d_gruendlich: 'Thorough', nVar: 'Routes shown', rotFix: 'Fixed orientation (degrees, empty = automatic)',
@@ -943,6 +970,13 @@ const I18N = {
     f_spurs1: '1 detour removed', f_spursN: '{n} detours removed', gpx: 'Download GPX',
   },
   fr: {
+    apprName: 'Trajet vers le point d’entrée',
+    apprFail: 'Aucun trajet trouvé – à planifier toi-même',
+    apprLoading: 'Calcul en cours…',
+    apprGpx: 'Trajet vers le point d’entrée (GPX)',
+    entryTip: 'Astuce : lance l’enregistrement au point d’entrée – Strava n’affichera que la figure.',
+    entryKm: 'entrée à {km} km à vol d’oiseau',
+    entry: 'Point d’entrée',
     p_start: 'Démarrage du calcul…', f_wpPlain: 'Points de passage (classique)', f_wpMeta: 'Points de passage (rayon)', osm: '© les contributeurs d’OpenStreetMap', langName: 'Français', lang: 'Langue', panel: 'Réglages', grab: 'Agrandir ou réduire le panneau',
     searchPh: 'Chercher un départ', locate: 'Ma position', startChange: 'Changer le point de départ', start: 'Départ',
     legendShape: 'Forme souhaitée', legendRoute: 'Itinéraire',
@@ -957,7 +991,7 @@ const I18N = {
     precision: 'Précision', prec_glatt: 'Fluide', prec_ausgewogen: 'Équilibré', prec_genau: 'Précis',
     precTxt_glatt: 'moins d’angles, tracé calme', precTxt_ausgewogen: 'compromis', precTxt_genau: 'la forme d’abord, plus d’angles',
     more: 'Plus d’options', placement: 'Position de la figure', modeA_b: 'Le départ est sur la figure', modeA_t: ' – tracé le plus net, départ = arrivée',
-    modeB_b: 'Avec approche', modeB_upto: ' jusqu’à ', modeB_t: ' km – la figure peut être décalée, l’approche s’ajoute à la distance', figKm: 'figure {km} km',
+    modeB_b: 'Figure dans les environs', modeB_upto: ' – point d’entrée jusqu’à ', modeB_t: ' km du départ. L’itinéraire ne contient que la figure ; tu planifies toi-même le trajet jusqu’au point d’entrée.', figKm: 'figure {km} km',
     calc: 'Calcul', method: 'Méthode', m_auto: 'Automatique – le meilleur des deux', m_abgleich: 'Map-matching uniquement', m_wegpunkte: 'Points de passage uniquement',
     spurs: 'Supprimer les impasses et détours qui n’apportent rien à la figure',
     depth: 'Profondeur de recherche', d_schnell: 'Rapide (recommandé)', d_normal: 'Normale', d_gruendlich: 'Approfondie', nVar: 'Itinéraires affichés', rotFix: 'Orientation fixe (degrés, vide = automatique)',
@@ -979,6 +1013,13 @@ const I18N = {
     f_spurs1: '1 détour supprimé', f_spursN: '{n} détours supprimés', gpx: 'Télécharger le GPX',
   },
   it: {
+    apprName: 'Tragitto all’ingresso',
+    apprFail: 'Nessun tragitto trovato – pianificalo tu',
+    apprLoading: 'Calcolo in corso…',
+    apprGpx: 'Tragitto all’ingresso (GPX)',
+    entryTip: 'Consiglio: avvia la registrazione al punto d’ingresso – così Strava mostra solo la figura.',
+    entryKm: 'ingresso a {km} km in linea d’aria',
+    entry: 'Punto d’ingresso',
     p_start: 'Avvio del calcolo…', f_wpPlain: 'Waypoint (classico)', f_wpMeta: 'Waypoint (raggio)', osm: '© contributori di OpenStreetMap', langName: 'Italiano', lang: 'Lingua', panel: 'Impostazioni', grab: 'Espandi o riduci il pannello',
     searchPh: 'Cerca partenza', locate: 'La mia posizione', startChange: 'Cambia punto di partenza', start: 'Partenza',
     legendShape: 'Figura desiderata', legendRoute: 'Percorso',
@@ -993,7 +1034,7 @@ const I18N = {
     precision: 'Precisione', prec_glatt: 'Fluido', prec_ausgewogen: 'Bilanciato', prec_genau: 'Preciso',
     precTxt_glatt: 'meno angoli, linea tranquilla', precTxt_ausgewogen: 'via di mezzo', precTxt_genau: 'prima la forma, più angoli',
     more: 'Altre opzioni', placement: 'Posizione della figura', modeA_b: 'La partenza è sulla figura', modeA_t: ' – disegno più pulito, partenza = arrivo',
-    modeB_b: 'Con avvicinamento', modeB_upto: ' fino a ', modeB_t: ' km – la figura può essere spostata, l’avvicinamento si aggiunge alla distanza', figKm: 'figura {km} km',
+    modeB_b: 'Figura nei dintorni', modeB_upto: ' – ingresso fino a ', modeB_t: ' km dalla partenza. Il percorso contiene solo la figura; il tragitto fino all’ingresso lo pianifichi tu.', figKm: 'figura {km} km',
     calc: 'Calcolo', method: 'Metodo', m_auto: 'Automatico – il migliore dei due', m_abgleich: 'Solo map matching', m_wegpunkte: 'Solo waypoint',
     spurs: 'Rimuovi vicoli ciechi e deviazioni che non aggiungono nulla alla figura',
     depth: 'Profondità di ricerca', d_schnell: 'Veloce (consigliato)', d_normal: 'Normale', d_gruendlich: 'Approfondita', nVar: 'Percorsi mostrati', rotFix: 'Orientamento fisso (gradi, vuoto = automatico)',
@@ -1318,7 +1359,11 @@ function preview(onlyHint) {
   const shapeKm = Math.max(1, c.km * 0.88 / d) * v.sc;
   const pl = Core.place({ shape: c.shape, start: c.start, shapeKm, rot: v.rot, f: v.f, mode: c.mode, dir: v.dir, dist: c.approachKm * (v.distF || 0) });
   if (!onlyHint) previewLL = pl.ll;
-  if (!onlyHint) { const pv = L.polyline(pl.ll, { color: '#12343b', weight: 3, dashArray: '6 7', opacity: .75 }).addTo(shapeLayer); if (!inView(pv.getBounds())) fitTo(pv.getBounds()); }
+  if (!onlyHint) {
+    const pv = L.polyline(pl.ll, { color: '#12343b', weight: 3, dashArray: '6 7', opacity: .75 }).addTo(shapeLayer), bnd = pv.getBounds();
+    if (c.mode === 'B') { entryLine(c.start, pl.ll[0]).addTo(shapeLayer); bnd.extend(c.start); }
+    if (!inView(bnd)) fitTo(bnd);
+  }
   const bb = pl.meters.reduce((a, [x, y]) => [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)], [1e9, 1e9, -1e9, -1e9]);
   const w = (bb[2] - bb[0]) / 1000, h = (bb[3] - bb[1]) / 1000;
   const complex = ['dino', 'eigene'].includes(S.shape) || (S.shape === 'text' && (S.text || '').replace(/\s/g, '').length > 2);
@@ -1484,10 +1529,11 @@ function renderRes(c) {
     ? `<div class="card fail"><div><div class="t">${t('noRoute')}</div><div class="s">${escapeHtml(trErr(r.fail))}</div></div></div>`
     : `<div class="card" role="button" tabindex="0" data-i="${results.indexOf(r)}" aria-pressed="${results.indexOf(r) === sel}">${mini(r, c)}
         <div><div class="t">${t('routeN', { n: ++n })}${r === firstOk ? `<span class="tag best">${t('bestTag')}</span>` : ''}${r.tooLong ? `<span class="tag bad">${t('tooLong')}</span>` : ''}${r.tooHigh ? `<span class="tag bad">${t('tooHigh')}</span>` : ''}</div>
-          <div class="s num">${fmt(r.km)} km${c.mode === 'B' ? ' (' + t('figKm', { km: fmt(r.routeShapeKm) }) + ')' : ''} · ↑ ${r.hm == null ? '–' : r.hm} m</div></div>
+          <div class="s num">${fmt(r.km)} km · ↑ ${r.hm == null ? '–' : r.hm} m${c.mode === 'B' && r.entryKm != null ? ' · ' + t('entryKm', { km: fmt(r.entryKm) }) : ''}</div></div>
         <div class="ring" style="--p:${r.fid}" title="${t('fidTitle')}"><b class="num">${r.fid}%</b></div>
         <div class="more2"><div class="facts"><span>${t('fidTitle')} ${r.fid} %</span><span>${t('f_avg', { m: r.avgM })}</span>${r.p90M != null ? `<span title="${t('f_p90title')}">${t('f_p90', { m: r.p90M })}</span>` : ''}<span>${t('f_rot', { r: (r.rot + 540) % 360 - 180 })}</span><span${r.matchErr ? ` title="${escapeHtml(trErr(r.matchErr))}"` : ''}>${r.method === 'abgleich' ? t('f_match') + (r.traceInfo && r.traceInfo.pieces > 1 ? t('f_stages', { n: r.traceInfo.pieces }) : '') + (r.traceInfo && r.traceInfo.tail ? t('f_tail', { p: r.traceInfo.tail }) : '') : (t(r.wpStyle === 'meta' ? 'f_wpMeta' : 'f_wpPlain') + (r.matchErr ? ' (' + escapeHtml(trErr(r.matchErr).slice(0, 60)) + ')' : ''))}</span>${r.otherFid != null ? `<span>${t('f_other', { f: r.otherFid })}</span>` : ''}${r.adjusted ? `<span>${t('f_adj')}</span>` : ''}${r.spurs ? `<span>${r.spurs > 1 ? t('f_spursN', { n: r.spurs }) : t('f_spurs1')}</span>` : ''}</div>
-          <button type="button" class="gpx" data-gpx="${results.indexOf(r)}">${DL}${t('gpx')}</button></div>
+${c.mode === 'B' && r.entry ? `<p class="tip">${t('entryTip')}</p>` : ''}
+          <button type="button" class="gpx" data-gpx="${results.indexOf(r)}">${DL}${t('gpx')}</button>${c.mode === 'B' && r.entry ? `<button type="button" class="gpx sec" data-appr="${results.indexOf(r)}">${DL}${t('apprGpx')}</button>` : ''}</div>
       </div>`).join('');
   $('res').querySelectorAll('.card[data-i]').forEach(b => {
     const go = () => select(results[+b.dataset.i], c, true);
@@ -1495,11 +1541,22 @@ function renderRes(c) {
     b.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === b) { e.preventDefault(); go(); } };
   });
   $('res').querySelectorAll('[data-gpx]').forEach(b => b.onclick = () => gpxDownload(results[+b.dataset.gpx], c));
+  $('res').querySelectorAll('[data-appr]').forEach(b => b.onclick = () => approachGpx(results[+b.dataset.appr], c, b));
 }
 function escapeHtml(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
-function gpxDownload(r, c) {
-  const name = `${shapeLabel(c)} – ${t('sport_' + c.sport)} ${fmt(r.km)} km`;
-  const blob = new Blob([Core.gpx(name, r.route)], { type: 'application/gpx+xml' }), a = document.createElement('a');
+function gpxDownload(r, c) { saveGpx(`${shapeLabel(c)} – ${t('sport_' + c.sport)} ${fmt(r.km)} km`, r.route); }
+// Weg vom Start zum Einstieg – getrennte Datei, damit das Bild der Figur sauber bleibt (nur auf Wunsch, 1 Anfrage)
+async function approachGpx(r, c, btn) {
+  if (btn.disabled) return; const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = DL + t('apprLoading');
+  try {
+    const pts = await Core.client(S.srv, S.pause).route([c.start, r.entry], Core.costing(c.sport, c.km, c.hm));
+    saveGpx(`${t('apprName')} – ${shapeLabel(c)} ${fmt(Core.plenLL(pts) / 1000)} km`, pts); btn.innerHTML = old;
+  } catch (e) { btn.innerHTML = DL + t('apprFail'); setTimeout(() => { btn.innerHTML = old; }, 4000); }
+  btn.disabled = false;
+}
+function entryLine(a, b) { return L.polyline([a, b], { color: '#12343b', weight: 2.5, dashArray: '1 7', lineCap: 'round', opacity: .7, interactive: false }); }
+function saveGpx(name, pts) {
+  const blob = new Blob([Core.gpx(name, pts)], { type: 'application/gpx+xml' }), a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = name.replace(/[^\wäöüÄÖÜß ,.-]/g, '').replace(/\s+/g, '_') + '.gpx'; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
@@ -1507,9 +1564,14 @@ function select(r, c, fit) {
   sel = results.indexOf(r); routeLayer.clearLayers();
   L.polyline(r.shapeLL, { color: '#12343b', weight: 2.5, dashArray: '6 7', opacity: .55 }).addTo(routeLayer);
   L.polyline(r.route, { color: '#fff', weight: 8, opacity: .9 }).addTo(routeLayer);
-  const line = L.polyline(r.route, { color: '#ff6a2b', weight: 4.5, opacity: 1 }).addTo(routeLayer);
+  const line = L.polyline(r.route, { color: '#ff6a2b', weight: 4.5, opacity: 1 }).addTo(routeLayer), bnd = line.getBounds();
+  if (c.mode === 'B' && r.entry) {
+    entryLine(c.start, r.entry).addTo(routeLayer);
+    L.circleMarker(r.entry, { radius: 7, color: '#ff6a2b', weight: 3, fillColor: '#fff', fillOpacity: 1 }).addTo(routeLayer).bindTooltip(t('entry') + ' · ' + t('entryKm', { km: fmt(r.entryKm) }));
+    bnd.extend(c.start);
+  }
   shapeLayer.clearLayers();
-  if (fit) fitTo(line.getBounds());
+  if (fit) fitTo(bnd);
   renderRes(c);
 }
 
