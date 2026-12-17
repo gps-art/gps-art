@@ -133,6 +133,14 @@ button,input,select{font:inherit;color:inherit}
     .chip svg path{fill:none;stroke:var(--brand);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
     .chip[aria-pressed=true]{border-color:var(--acc);background:var(--accSoft)}
     .chip[aria-pressed=true] svg path{stroke:var(--acc)}
+    .chip{position:relative}
+    .fitb{position:absolute;top:4px;right:5px;font-size:10.5px;font-weight:800;line-height:1.5;padding:0 6px;border-radius:99px;background:var(--line);color:var(--ink)}
+    .fitb.best{background:var(--acc);color:#1a0d05}
+    .fitbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:8px;min-height:40px;padding:6px 10px;border:1.5px dashed var(--line);border-radius:12px;background:transparent;color:var(--brand);font-weight:700;font-size:13px;cursor:pointer}
+    .fitbtn span{text-align:center}
+    .fitbtn small{font-weight:600;color:var(--mute);white-space:nowrap}
+    .fitbtn.run{border-style:solid;border-color:var(--acc);color:var(--acc)}
+    .linkbtn{border:0;background:none;padding:0;color:var(--acc);font:inherit;font-weight:800;cursor:pointer;text-decoration:underline}
     .sub{margin-top:12px;padding:12px;border-radius:14px;background:var(--soft)}
     .field{width:100%;min-height:44px;border:1px solid var(--line);background:var(--chipbg);border-radius:12px;padding:8px 12px;font-size:16px}
     .opt{display:flex;gap:10px;align-items:flex-start;padding:6px 0;cursor:pointer;font-size:14px}
@@ -152,6 +160,8 @@ button,input,select{font:inherit;color:inherit}
     <section class="blk">
       <p class="lbl" data-i18n="figure">Figur</p>
       <div class="chips" id="chips"></div>
+      <button type="button" class="fitbtn" id="fitBtn"><span data-i18n="chk_btn">Passende Figur für meinen Startpunkt finden</span> <small data-i18n="chk_dur">ca. 30 s</small></button>
+      <p class="hint" id="fitNote" hidden></p>
       <div class="sub" id="textrow" hidden>
         <input type="text" class="field" id="txt" maxlength="12" data-i18n-ph="textPh" data-i18n-aria="textAria" placeholder="Text, z. B. HI oder 2027" aria-label="Text für die Strecke">
         <label class="opt"><input type="checkbox" id="loop" checked><span data-i18n="loop">Als Runde: unten als Strich zurück zum Start</span></label>
@@ -242,7 +252,7 @@ button,input,select{font:inherit;color:inherit}
         <div class="kv wide"><label for="brsrv" data-i18n="brsrv">Routing-Server (BRouter)</label><input type="url" id="brsrv"></div>
         <div class="kv"><label for="chunk"><span data-i18n="chunk">Max. Punkte pro Server-Anfrage</span> <span style="display:block;font-size:11px;color:var(--mute)" data-i18n="chunkHint">technische Grenze, beeinflusst die Form nicht</span></label><input type="number" id="chunk" min="2" max="10"></div>
         <div class="kv"><label for="pause" data-i18n="pause">Pause zwischen Anfragen (ms)</label><input type="number" id="pause" min="0" max="5000" step="100"></div>
-        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17n</p>
+        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17o</p>
       </div>
     </details>
 
@@ -983,6 +993,14 @@ const Outline = (() => {
 // ===== I18N START =====
 const I18N = {
   de: {
+    chk_title: 'geschätzte Formtreue an diesem Startpunkt',
+    chk_none: 'Prüfung nicht möglich – der Routing-Server antwortet nicht.',
+    chk_note: 'Grobe Schätzung für dieses Gebiet – die genaue Berechnung liegt meist etwas höher.',
+    chk_pick: '{f} wählen',
+    chk_best: 'Am besten passt hier: {f} (ca. {p} %).',
+    chk_p: 'Prüfe {f} … ({i}/{n})',
+    chk_dur: 'ca. 30 s',
+    chk_btn: 'Passende Figur für meinen Startpunkt finden',
     brNone: 'keine Route gefunden',
     brDown: 'nicht erreichbar',
     sum_brerr: ' (BRouter: {e})',
@@ -1036,6 +1054,14 @@ const I18N = {
     f_spurs1: '1 Umweg entfernt', f_spursN: '{n} Umwege entfernt', gpx: 'GPX herunterladen',
   },
   en: {
+    chk_title: 'estimated shape accuracy at this start point',
+    chk_none: 'Check not possible – the routing server is not responding.',
+    chk_note: 'Rough estimate for this area – the full calculation usually scores a little higher.',
+    chk_pick: 'Choose {f}',
+    chk_best: 'Best fit here: {f} (approx. {p} %).',
+    chk_p: 'Checking {f} … ({i}/{n})',
+    chk_dur: 'approx. 30 s',
+    chk_btn: 'Find the best shape for my start point',
     brNone: 'no route found',
     brDown: 'not reachable',
     sum_brerr: ' (BRouter: {e})',
@@ -1089,6 +1115,14 @@ const I18N = {
     f_spurs1: '1 detour removed', f_spursN: '{n} detours removed', gpx: 'Download GPX',
   },
   fr: {
+    chk_title: 'fidélité estimée à ce point de départ',
+    chk_none: 'Test impossible – le serveur de routage ne répond pas.',
+    chk_note: 'Estimation approximative pour cette zone – le calcul complet obtient souvent un peu plus.',
+    chk_pick: 'Choisir : {f}',
+    chk_best: 'Meilleur choix ici : {f} (env. {p} %).',
+    chk_p: 'Test : {f} … ({i}/{n})',
+    chk_dur: 'env. 30 s',
+    chk_btn: 'Trouver la figure idéale pour mon départ',
     brNone: 'aucun itinéraire trouvé',
     brDown: 'inaccessible',
     sum_brerr: ' (BRouter : {e})',
@@ -1142,6 +1176,14 @@ const I18N = {
     f_spurs1: '1 détour supprimé', f_spursN: '{n} détours supprimés', gpx: 'Télécharger le GPX',
   },
   it: {
+    chk_title: 'fedeltà stimata in questo punto di partenza',
+    chk_none: 'Verifica non possibile – il server di routing non risponde.',
+    chk_note: 'Stima approssimativa per questa zona – il calcolo completo di solito ottiene un po’ di più.',
+    chk_pick: 'Scegli {f}',
+    chk_best: 'Qui funziona meglio: {f} (ca. {p} %).',
+    chk_p: 'Verifico {f} … ({i}/{n})',
+    chk_dur: 'ca. 30 s',
+    chk_btn: 'Trova la figura migliore per la mia partenza',
     brNone: 'nessun percorso trovato',
     brDown: 'non raggiungibile',
     sum_brerr: ' (BRouter: {e})',
@@ -1438,12 +1480,17 @@ function miniPath(pts, W = 44, H = 32) {
   return 'M' + pts.map(([x, y]) => ((x - a[0]) * k + ox).toFixed(1) + ' ' + (H - ((y - a[1]) * k + oy)).toFixed(1)).join('L');
 }
 const PLUS = [[0, 1], [2, 1], [1, 1], [1, 2], [1, 0]];
+// Figur-Check: welche Vorlage passt am Startpunkt? (grobe Schätzung mit wenigen Anfragen)
+const FIT_SHAPES = ['herz', 'stern', 'katze', 'dino'];
+let fit = null, checking = false, checkStop = false;
+const fitKey = () => JSON.stringify([S.start.map(v => +(+v).toFixed(4)), S.km, S.sport, S.mode, S.appr]);
 function renderChips() {
   const defs = [...Object.entries(Core.SHAPES).map(([k, s]) => [k, s.name, s.pts]), ['text', 'Text', Core.textShape('Ab', false).pts], ['eigene', 'Eigene', S.custom ? S.custom.pts : PLUS]];
-  $('chips').innerHTML = defs.map(([k, n, p]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${k === S.shape}"><svg viewBox="0 0 44 32" aria-hidden="true"><path d="${miniPath(p)}"/></svg>${t('shape_' + k)}</button>`).join('');
+  const fo = fit && fit.key === fitKey();
+  $('chips').innerHTML = defs.map(([k, n, p]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${k === S.shape}"><svg viewBox="0 0 44 32" aria-hidden="true"><path d="${miniPath(p)}"/></svg>${t('shape_' + k)}${fo && fit.scores[k] != null ? `<span class="fitb${k === fit.best ? ' best' : ''}" title="${t('chk_title')}">${k === fit.best ? '★ ' : ''}${fit.scores[k]} %</span>` : ''}</button>`).join('');
 }
 renderChips();
-$('chips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; S.shape = b.dataset.k; syncUI(); save(); preview(); if (mobile() && (S.shape === 'eigene' || S.shape === 'text') && sheet !== 'full') setSheet('full'); };
+$('chips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; S.shape = b.dataset.k; syncUI(); save(); preview(); if (fit) renderFit(); if (mobile() && (S.shape === 'eigene' || S.shape === 'text') && sheet !== 'full') setSheet('full'); };
 $('txt').oninput = () => { S.text = $('txt').value; save(); preview(); };
 $('loop').onchange = () => { S.loop = $('loop').checked; save(); preview(); };
 function getShape() {
@@ -1451,6 +1498,46 @@ function getShape() {
   if (S.shape === 'eigene') return S.custom ? { name: S.custom.name, pts: S.custom.pts, smooth: false, closed: true } : null;
   return Core.SHAPES[S.shape];
 }
+
+function cfgFor(k) { return { shape: Core.SHAPES[k], start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, spurs: S.spurs !== false, precision: 'ausgewogen', method: 'wegpunkte', noHeights: true, coarse: true, plainWaypoints: true }; }
+async function figureCheck() {
+  if (checking) { checkStop = true; return; }
+  if (running) return;
+  checking = true; checkStop = false; $('fitBtn').classList.add('run'); $('fitNote').hidden = true;
+  const t0 = Date.now(), tick = () => { const s = Math.floor((Date.now() - t0) / 1000); $('statusTime').textContent = ' ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  tick(); const timer = setInterval(tick, 1000);
+  // BRouter braucht nur eine Anfrage pro Figur; fällt er aus, wird mit Valhalla weitergeprüft
+  let cl = S.engine === 'valhalla' ? Core.client(S.srv, S.pause) : Core.brClient(S.brsrv || def.brsrv, S.pause, S.sport), brFails = 0;
+  const scores = {}, V = 3, N = FIT_SHAPES.length * V, d = detour || Core.SPORTS[S.sport].detour; let n = 0;
+  for (const k of FIT_SHAPES) {
+    const c = cfgFor(k);
+    for (const v of Core.variants(V, c.shape, c.mode, null)) {
+      if (checkStop) break;
+      const msg = t('chk_p', { f: t('shape_' + k), i: ++n, n: N });
+      $('fitBtn').innerHTML = `<span>${escapeHtml(msg)}</span> <small>${escapeHtml(t('cancel'))}</small>`; status(msg);
+      try { const r = await Core.runVariant(cl, c, v, d); if (r.km >= c.km * 0.3) scores[k] = Math.max(scores[k] || 0, r.fid); }
+      catch (e) { if (cl.engine === 'brouter' && ++brFails >= 2) cl = Core.client(S.srv, S.pause); }
+    }
+    if (checkStop) break;
+  }
+  clearInterval(timer); $('statusTime').textContent = ''; status('');
+  checking = false; $('fitBtn').classList.remove('run');
+  const ks = Object.keys(scores);
+  fit = ks.length ? { key: fitKey(), scores, best: ks.sort((a, b) => scores[b] - scores[a])[0] } : null;
+  renderFit();
+  if (!ks.length && !checkStop) { $('fitNote').textContent = t('chk_none'); $('fitNote').hidden = false; }
+}
+function renderFit() {
+  $('fitBtn').innerHTML = `<span>${escapeHtml(t('chk_btn'))}</span> <small>${escapeHtml(t('chk_dur'))}</small>`;
+  if (fit && fit.key !== fitKey()) fit = null;
+  renderChips();
+  if (!fit) { $('fitNote').hidden = true; return; }
+  const f = t('shape_' + fit.best);
+  $('fitNote').innerHTML = escapeHtml(t('chk_best', { f, p: fit.scores[fit.best] })) + (S.shape !== fit.best ? ` <button type="button" class="linkbtn" id="fitPick">${escapeHtml(t('chk_pick', { f }))}</button>` : '') + `<span style="display:block;margin-top:2px">${escapeHtml(t('chk_note'))}</span>`;
+  $('fitNote').hidden = false;
+  const pk = $('fitPick'); if (pk) pk.onclick = () => { S.shape = fit.best; syncUI(); save(); preview(); renderFit(); };
+}
+$('fitBtn').onclick = figureCheck;
 
 // ---------- Sport & Limits ----------
 const BIKE = '<circle cx="6" cy="15" r="4"/><circle cx="18" cy="15" r="4"/><path d="M6 15l4-7h6l2 7M10 8L9 6H7M16 8l-3 7h-1"/>';
@@ -1496,6 +1583,7 @@ let detour = null, running = false, stop = false, results = [], sel = -1, previe
 function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, key: S.shape, textVal: S.text, spurs: S.spurs !== false, precision: 'ausgewogen', method: S.method === 'wegpunkte' ? 'wegpunkte' : 'abgleich', auto: S.method !== 'abgleich' && S.method !== 'wegpunkte' }; }
 const status = t => { $('status').hidden = !t; $('statusTxt').textContent = t || ''; };
 function preview(onlyHint) {
+  if (fit && fit.key !== fitKey()) renderFit();
   const c = cfg();
   if (!onlyHint) shapeLayer.clearLayers();
   if (!onlyHint && !running && results.length) { results = []; sel = -1; routeLayer.clearLayers(); $('resSec').hidden = true; $('prog').textContent = t('changed'); $('barI').style.width = '0'; }
@@ -1556,6 +1644,7 @@ function stopRunner() { cancelAnimationFrame(runner.raf); runner.raf = 0; if (ru
 // ---------- Berechnung ----------
 const setGo = (txt, run) => { $('goTxt').textContent = txt; $('go').classList.toggle('run', !!run); };
 $('go').onclick = async () => {
+  if (checking) return;
   if (running) { stop = true; setGo(t('cancelling'), true); return; }
   const c = cfg(); if (!c) { if (mobile()) setSheet('full'); return; }
   running = true; stop = false; results = []; sel = -1; routeLayer.clearLayers(); candLayer.clearLayers(); renderRes(c);
@@ -1815,7 +1904,7 @@ if (S.custom) { $('cinfo').textContent = t('cSaved'); const P = S.custom.pts; le
 
 // ---------- Sprache ----------
 function applyLang(first) {
-  applyStatic(); renderChips(); renderSports(); syncUI();
+  applyStatic(); renderChips(); renderSports(); syncUI(); if (fit) renderFit();
   startMk.unbindTooltip(); startMk.bindTooltip(t('start'));
   for (const [k, ly] of Object.entries(base)) { const old = ly.options.attribution, nw = t('osm') + (k === 'Standard' ? '' : k === 'Topo' ? ', SRTM | © OpenTopoMap' : ', CyclOSM');
     if (old !== nw) { ly.options.attribution = nw; if (map.hasLayer(ly)) { map.attributionControl.removeAttribution(old); map.attributionControl.addAttribution(nw); } } }
