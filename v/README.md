@@ -4,6 +4,7 @@ Jede Version hier bleibt unverändert, auch wenn die Hauptseite weiterentwickelt
 
 | Version | Link | Stand |
 |---|---|---|
+| 2026-12-23a | https://gps-art.github.io/gps-art/v/2026-12-23a/ | Neuer Routenfinder im Browser: lädt das Wegenetz (OpenFreeMap/OpenStreetMap) und fährt die Figur direkt darauf nach, ohne Wegpunkte. Figuren dürfen Proportionen leicht anpassen, Wege ohne Angaben werden gemieden, Wegarten je Route sichtbar. Bereich „Technik“ entfernt; Valhalla/BRouter nur noch als Reserve |
 | 2026-12-17o | https://gps-art.github.io/gps-art/v/2026-12-17o/ | Figur-Check: „Passende Figur für meinen Startpunkt finden“ – schätzt Herz, Stern, Katze und Dino am Startpunkt grob ab (12 Anfragen, ca. 30 s) und markiert den Tipp |
 | 2026-12-17n | https://gps-art.github.io/gps-art/v/2026-12-17n/ | Figur „Kreis“ durch „Katze“ ersetzt (Katzenkopf mit Ohren, gut erkennbar) |
 | 2026-12-17m | https://gps-art.github.io/gps-art/v/2026-12-17m/ | Suchtiefe einmalig auf „Schnell“ zurückgesetzt (gleiche Route im Test, 65 statt 90 Sekunden) |

@@ -5,8 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#12343b">
 <title>GPS-Art Planer</title>
+<link rel="icon" type="image/png" href="https://gps-art.github.io/gps-art/icon.png">
+<link rel="apple-touch-icon" href="https://gps-art.github.io/gps-art/icon.png">
+<meta name="apple-mobile-web-app-title" content="GPS-Art">
 <script>
-window.__errs=[];window.addEventListener('error',function(e){if(e.target&&(e.target.tagName==='IMG'||e.target.tagName==='LINK'))return;var m=(e.message||(e.target&&(e.target.src||e.target.href))||'Fehler');window.__errs.push(m);var b=document.getElementById('errbar');if(b){b.hidden=false;b.textContent='Fehler: '+window.__errs.slice(-3).join(' | ');}},true);
+window.__errs=[];window.addEventListener('error',function(e){if(e.target&&(e.target.tagName==='IMG'||e.target.tagName==='LINK'))return;var m=(e.message||(e.target&&(e.target.src||e.target.href))||'Fehler');window.__errs.push(m);var b=document.getElementById('errbar');if(b){b.hidden=false;b.textContent=(typeof t==='function'?t('err'):'Error')+': '+window.__errs.slice(-3).join(' | ');}},true);
 </script>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -139,6 +142,7 @@ button,input,select{font:inherit;color:inherit}
     .fitbtn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:8px;min-height:40px;padding:6px 10px;border:1.5px dashed var(--line);border-radius:12px;background:transparent;color:var(--brand);font-weight:700;font-size:13px;cursor:pointer}
     .fitbtn span{text-align:center}
     .fitbtn small{font-weight:600;color:var(--mute);white-space:nowrap}
+    .fitbtn:disabled{opacity:.45;cursor:default}
     .fitbtn.run{border-style:solid;border-color:var(--acc);color:var(--acc)}
     .linkbtn{border:0;background:none;padding:0;color:var(--acc);font:inherit;font-weight:800;cursor:pointer;text-decoration:underline}
     .sub{margin-top:12px;padding:12px;border-radius:14px;background:var(--soft)}
@@ -160,7 +164,7 @@ button,input,select{font:inherit;color:inherit}
     <section class="blk">
       <p class="lbl" data-i18n="figure">Figur</p>
       <div class="chips" id="chips"></div>
-      <button type="button" class="fitbtn" id="fitBtn"><span data-i18n="chk_btn">Passende Figur für meinen Startpunkt finden</span> <small data-i18n="chk_dur">ca. 30 s</small></button>
+      <button type="button" class="fitbtn" id="fitBtn"><span data-i18n="chk_btn">Passende Figur für meinen Startpunkt finden</span> <small data-i18n="chk_dur">ca. 20 s</small></button>
       <p class="hint" id="fitNote" hidden></p>
       <div class="sub" id="textrow" hidden>
         <input type="text" class="field" id="txt" maxlength="12" data-i18n-ph="textPh" data-i18n-aria="textAria" placeholder="Text, z. B. HI oder 2027" aria-label="Text für die Strecke">
@@ -238,21 +242,14 @@ button,input,select{font:inherit;color:inherit}
       <summary data-i18n="more">Weitere Optionen</summary>
       <div class="grp">
         <h3 data-i18n="placement">Lage der Figur</h3>
-        <label class="opt"><input type="radio" name="mode" value="A" checked><span><b data-i18n="modeA_b">Start liegt auf der Figur</b><span data-i18n="modeA_t"> – sauberste Zeichnung, Start = Ziel</span></span></label>
+        <label class="opt"><input type="radio" name="mode" value="A" checked><span><b data-i18n="modeA_b">Start liegt auf der Figur</b><span data-i18n="modeA_t"> – Start = Ziel</span></span></label>
         <label class="opt"><input type="radio" name="mode" value="B"><span><b data-i18n="modeB_b">Figur im Umkreis</b><span data-i18n="modeB_upto"> – Einstieg bis </span><input type="number" id="appr" min="0.5" max="30" step="0.5" style="width:70px;min-height:34px;border:1px solid var(--line);border-radius:8px;padding:2px 6px;background:var(--chipbg)"><span data-i18n="modeB_t"> km vom Start. Die Route enthält nur die Figur, den Weg zum Einstieg planst du selbst.</span></span></label>
         <h3 data-i18n="calc">Berechnung</h3>
-        <div class="kv wide"><label for="engine" data-i18n="engine">Routing-Dienst</label><select id="engine"><option value="auto" data-i18n="e_auto">Automatisch – beide vergleichen</option><option value="valhalla" data-i18n="e_valhalla">Nur Valhalla</option><option value="brouter" data-i18n="e_brouter">Nur BRouter</option></select></div>
-        <div class="kv wide"><label for="method" data-i18n="method">Methode</label><select id="method"><option value="auto" data-i18n="m_auto">Automatisch – beste von beiden</option><option value="abgleich" data-i18n="m_abgleich">Nur Kartenabgleich</option><option value="wegpunkte" data-i18n="m_wegpunkte">Nur Wegpunkte</option></select></div>
-        <label class="opt"><input type="checkbox" id="spurs"><span data-i18n="spurs">Abstecher entfernen – lieber gerade fahren, nur echte Spitzen der Figur bleiben</span></label>
-        <div class="kv"><label for="depth" data-i18n="depth">Suchtiefe</label><select id="depth"><option value="schnell" data-i18n="d_schnell">Schnell (empfohlen)</option><option value="normal" data-i18n="d_normal">Normal</option><option value="gruendlich" data-i18n="d_gruendlich">Gründlich</option></select></div>
-        <div class="kv"><label for="nVar" data-i18n="nVar">Angezeigte Routen</label><select id="nVar"><option>2</option><option>3</option><option>4</option><option>6</option></select></div>
+        <label class="opt"><input type="checkbox" id="flex"><span data-i18n="flexLbl">Figur darf sich anpassen – Proportionen ändern sich leicht, die typischen Merkmale bleiben</span></label>
+        <div class="kv"><label for="depth" data-i18n="depth">Suchtiefe</label><select id="depth"><option value="schnell" data-i18n="d_schnell">Schnell (empfohlen)</option><option value="gruendlich" data-i18n="d_gruendlich">Gründlich (dauert länger)</option></select></div>
+        <div class="kv"><label for="nVar" data-i18n="nVar">Angezeigte Routen</label><select id="nVar"><option>2</option><option>3</option><option>4</option></select></div>
         <div class="kv"><label for="rotFix" data-i18n="rotFix">Feste Ausrichtung (Grad, leer = automatisch)</label><input type="number" id="rotFix" min="-180" max="180" step="5" placeholder="auto"></div>
-        <h3 data-i18n="tech">Technik</h3>
-        <div class="kv wide"><label for="srv" data-i18n="srv">Routing-Server (Valhalla)</label><input type="url" id="srv"></div>
-        <div class="kv wide"><label for="brsrv" data-i18n="brsrv">Routing-Server (BRouter)</label><input type="url" id="brsrv"></div>
-        <div class="kv"><label for="chunk"><span data-i18n="chunk">Max. Punkte pro Server-Anfrage</span> <span style="display:block;font-size:11px;color:var(--mute)" data-i18n="chunkHint">technische Grenze, beeinflusst die Form nicht</span></label><input type="number" id="chunk" min="2" max="10"></div>
-        <div class="kv"><label for="pause" data-i18n="pause">Pause zwischen Anfragen (ms)</label><input type="number" id="pause" min="0" max="5000" step="100"></div>
-        <p class="fine"><span data-i18n="fine">Routing &amp; Höhen: Valhalla-Server der FOSSGIS (OpenStreetMap), Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.</span> Version 2026-12-17o</p>
+        <p class="fine"><span data-i18n="fine"></span> Version 2026-12-23a</p>
       </div>
     </details>
 
@@ -276,6 +273,7 @@ button,input,select{font:inherit;color:inherit}
     .gpx svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
     .gpx.sec{background:var(--soft);color:var(--ink);min-height:42px;margin-top:8px;font-weight:700;font-size:14px;border:1px solid var(--line)}
     .gpx:disabled{opacity:.7;cursor:progress}
+    .kinds{display:flex;gap:2px;height:8px;margin:9px 0 5px}.kinds i{border-radius:3px;min-width:0}.kinds i:nth-child(1){background:var(--brand)}.kinds i:nth-child(2){background:#7fa650}.kinds i:nth-child(3){background:#e3b341}
     .tip{margin:8px 0 0;font-size:12.5px;line-height:1.45;color:var(--mute)}
     .card.fail{grid-template-columns:1fr;cursor:default}
     </style>
@@ -307,7 +305,7 @@ button,input,select{font:inherit;color:inherit}
 <div id="errbar" hidden style="position:fixed;left:8px;right:8px;top:8px;z-index:9999;background:#b3261e;color:#fff;padding:10px 12px;border-radius:10px;font:14px/1.4 system-ui,sans-serif"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script>
+<script id="eng">
 // ===== CORE START =====
 const Core = (() => {
   // ---------- Formen (Einheitskoordinaten, y nach oben) ----------
@@ -315,14 +313,13 @@ const Core = (() => {
   const star = (() => { const a = []; for (let i = 0; i <= 10; i++) { const r = i % 2 ? 0.42 : 1, w = Math.PI / 2 + i * Math.PI / 5; a.push([r * Math.cos(w), r * Math.sin(w)]); } return a; })();
   // Katzenkopf: klare Silhouette mit zwei Ohren – bleibt auch bei Abweichungen gut erkennbar
   const cat = [[0,-1],[0.5,-0.9],[0.85,-0.6],[1.0,-0.15],[0.98,0.3],[0.85,0.62],[0.95,1.35],[0.45,0.88],[0,0.95],[-0.45,0.88],[-0.95,1.35],[-0.85,0.62],[-0.98,0.3],[-1.0,-0.15],[-0.85,-0.6],[-0.5,-0.9],[0,-1]];
-  const horse = [[2,0],[2.6,0],[2.8,2.4],[6.2,2.4],[6.4,0],[7,0],[7.1,2.8],[7.6,4],[8.6,5.6],[9.8,5.6],[10,6.3],[8.9,7.4],[8.7,8],[8.3,7.4],[7,5],[6.5,4.6],[3,4.5],[2,4.6],[1.2,4.2],[0.6,2.6],[1.2,3.2],[1.9,3.6],[2,0]];
   const dino = [[0,1.5],[2,2.6],[4,3.6],[6,4.2],[7.5,4],[8.8,5.5],[9.6,6.8],[10.6,7],[11.2,6.6],[10.4,6.2],[9.8,6],[8.6,3.6],[8.2,2.6],[8.2,0],[7.4,0],[7.3,1.8],[5,1.8],[4.9,0],[4.1,0],[4,2],[2.5,1.9],[0,1.5]];
 
   const SHAPES = {
-    herz:   { name: 'Herz',  pts: heart,  smooth: true,  closed: true },
-    stern:  { name: 'Stern', pts: star,   smooth: false, closed: true },
-    katze:  { name: 'Katze', pts: cat,    smooth: false, closed: true },
-    dino:   { name: 'Dino',  pts: dino,   smooth: false, closed: true },
+    herz:   { name: 'Herz',  pts: heart,  smooth: true,  closed: true, zones: { x: [-16, 0, 16], y: [-17, -6, 4.5, 12], lim: 0.3 } },
+    stern:  { name: 'Stern', pts: star,   smooth: false, closed: true, zones: { x: [-1, -0.32, 0.32, 1], y: [-0.81, -0.36, 0.32, 1], lim: 0.2 } },
+    katze:  { name: 'Katze', pts: cat,    smooth: false, closed: true, zones: { x: [-1, -0.45, 0.45, 1], y: [-1, 0, 0.88, 1.35], lim: 0.26 } },
+    dino:   { name: 'Dino',  pts: dino,   smooth: false, closed: true, zones: { x: [0, 4, 8.2, 11.2], y: [0, 1.85, 4.2, 7], lim: 0.3 } },
   };
 
   // Einstrich-Blockschrift: Raster 2 breit, 3 hoch, Zurückfahren erlaubt
@@ -380,18 +377,19 @@ const Core = (() => {
     return 8;
   }
   function textShape(str, loop) {
-    const s = str.toUpperCase().replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE').replace(/ß/g, 'SS');
-    const pts = []; let x = 0, prev = null, gapExtra = 0;
+    const s = str.toUpperCase().replace(/Ä/g, 'AE').replace(/Ö/g, 'OE').replace(/Ü/g, 'UE').replace(/ß/g, 'SS').replace(/[\u2764\u2661\u{1F493}-\u{1F49F}\u{1F9E1}\u{1F5A4}]\uFE0F?/gu, '♥').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const pts = [], kx = []; let x = 0, prev = null, gapExtra = 0;
     for (const ch of s) {
       if (ch === ' ') { if (prev) gapExtra += 2.4; continue; }   // Wortabstand
       const g = FONT[ch]; if (!g) continue;
       if (prev) x += pairAdvance(prev, g) + gapExtra;
-      for (const [gx, gy] of g) pts.push([x + gx, gy]);
+      for (const [gx, gy] of g) pts.push([x + gx, gy]); { const q = g.map(p => x + p[0]); kx.push(Math.min(...q), Math.max(...q)); }
       prev = g; gapExtra = 0;
     }
     if (pts.length < 2) return null;
     if (loop) { const end = pts[pts.length - 1]; pts.push([end[0], -0.9], [0, -0.9], [0, 0]); }
-    return { name: 'Text „' + str + '“', pts, smooth: false, closed: !!loop, text: true };
+    const knots = kx.filter((v, i) => i === 0 || v > kx[i - 1] + 0.2);
+    return { name: 'Text „' + str + '“', pts, smooth: false, closed: !!loop, text: true, zones: { x: knots.length > 1 ? knots : undefined, y: loop ? [-0.9, 0, 1.5, 3] : [0, 1.5, 3], lim: 0.26 } };
   }
 
   // ---------- Geometrie ----------
@@ -475,9 +473,7 @@ const Core = (() => {
   // Wegpunkte aus der platzierten Form
   // Genauigkeitsstufen: Suchradius/Glättung beim Kartenabgleich, Dichte der Wegpunkte
   const PREC = {
-    glatt:      { radius: 95, acc: 0.5, turn: 100, div: 24, minS: 260 },
     ausgewogen: { radius: 70, acc: 0.4, turn: 0,   div: 32, minS: 220 },   // Standard: Wegpunkt-Dichte wie bis 2026-12-13
-    genau:      { radius: 50, acc: 0.35, turn: 0,  div: 55, minS: 150 },
   };
   const prec = k => PREC[k] || PREC.ausgewogen;
   function waypoints(m, smooth, P) {
@@ -524,7 +520,7 @@ const Core = (() => {
     const mean = a => a.reduce((s, x) => s + x, 0) / a.length, p90 = a => { const s = a.slice().sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(s.length * 0.9))]; };
     const avg = (mean(a1) + mean(a2)) / 2;
     // gewohnte Skala (wie bis 2026-12-13): mittlere Abweichung bezogen auf 9 % der Figurdiagonale; Ausreißer als Zusatzangabe
-    return { score: Math.max(0, Math.round(100 * (1 - avg / (0.09 * diag)))), avgM: Math.round(avg), p90M: Math.round(Math.max(p90(a1), p90(a2))) };
+    return { score: Math.max(0, Math.round(100 * (1 - avg / (0.09 * diag)))), exact: Math.max(0, 100 * (1 - avg / (0.09 * diag))), avgM: Math.round(avg), p90M: Math.round(Math.max(p90(a1), p90(a2))) };
   }
 
   function gain(h) {
@@ -896,11 +892,508 @@ const Core = (() => {
       pts.map(p => '<trkpt lat="' + p[0].toFixed(6) + '" lon="' + p[1].toFixed(6) + '"/>').join('\n') + '\n</trkseg></trk>\n</gpx>\n';
   }
 
-  return { PREC, waypointMeta, addHeights, removeSpurs, SHAPES, SPORTS, textShape, place, waypoints, fidelity, gain, decode, encode, costing, variants, client, brClient, brProfile, runVariant, pairAdvance, FONT, rank, gpx, plen, plenLL, proj, chunks };
+  return { resampleM: resample, PREC, waypointMeta, addHeights, removeSpurs, SHAPES, SPORTS, textShape, place, waypoints, fidelity, gain, decode, encode, costing, variants, client, brClient, brProfile, runVariant, pairAdvance, FONT, rank, gpx, plen, plenLL, proj, chunks };
 })();
 // ===== CORE END =====
 
+// ===== NET START =====
+// Eigener Routenfinder: lädt das Wegenetz (OpenStreetMap, Vektorkacheln von OpenFreeMap, Schema OpenMapTiles) in den Browser
+// und fährt die Figur direkt darauf nach – ohne Wegpunkte, also ohne „kurz hin und wieder zurück“.
+const Net = (() => {
+  const D2R = Math.PI / 180, EXT = 4096, Z = 14, WORLD = EXT * 2 ** Z, CIRC = 40075016.686;
+  const lonX = lon => (lon + 180) / 360 * WORLD, latY = lat => (1 - Math.asinh(Math.tan(lat * D2R)) / Math.PI) / 2 * WORLD;
+  const xLon = x => x / WORLD * 360 - 180, yLat = y => Math.atan(Math.sinh(Math.PI * (1 - 2 * y / WORLD))) / D2R;
 
+  // ---------- Vektorkachel lesen (nur Ebene „transportation“, nur Linien) ----------
+  const TD = new TextDecoder();
+  function reader(b) {
+    let p = 0;
+    const u = () => { let r = 0, s = 1, x; do { x = b[p++]; r += (x & 127) * s; s *= 128; } while (x > 127); return r; };
+    const skip = w => { if (w === 0) u(); else if (w === 2) { const n = u(); p += n; } else if (w === 5) p += 4; else if (w === 1) p += 8; else throw new Error('Kachel nicht lesbar'); };
+    return { u, skip, get p() { return p; }, set p(v) { p = v; }, sub: () => { const n = u(), s = b.subarray(p, p + n); p += n; return s; } };
+  }
+  function value(b) {
+    const r = reader(b); let v = null;
+    while (r.p < b.length) { const t = r.u(), f = t >> 3;
+      if (f === 1) v = TD.decode(r.sub()); else if (f === 4 || f === 5) v = r.u(); else if (f === 6) { const n = r.u(); v = n % 2 ? -(n + 1) / 2 : n / 2; } else if (f === 7) v = !!r.u(); else r.skip(t & 7); }
+    return v;
+  }
+  // Ergebnis: Liste {a: Merkmale, l: [[x, y, …] …]} in ganzzahligen Weltkoordinaten (Zoom 14 × 4096)
+  function decodeTile(buf, z, tx, ty) {
+    const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf), r = reader(b), out = [], mul = 2 ** (Z - z);
+    while (r.p < b.length) {
+      const t = r.u(); if (t >> 3 !== 3) { r.skip(t & 7); continue; }
+      const L = r.sub(), q = reader(L), keys = [], vals = [], feats = []; let name = '', ext = 4096;
+      while (q.p < L.length) { const k = q.u(), f = k >> 3; if (f === 1) { name = TD.decode(q.sub()); if (name !== 'transportation') break; } else if (f === 2) feats.push(q.sub()); else if (f === 3) keys.push(TD.decode(q.sub())); else if (f === 4) vals.push(q.sub()); else if (f === 5) ext = q.u(); else q.skip(k & 7); }
+      if (name !== 'transportation') continue;
+      const vc = new Array(vals.length), gv = i => vc[i] === undefined ? (vc[i] = value(vals[i])) : vc[i], sc = 4096 / ext;
+      for (const F of feats) {
+        const w = reader(F); let type = 0, tags = null, geo = null;
+        while (w.p < F.length) { const k = w.u(), f = k >> 3; if (f === 2) tags = w.sub(); else if (f === 3) type = w.u(); else if (f === 4) geo = w.sub(); else w.skip(k & 7); }
+        if (type !== 2 || !geo) continue;
+        const a = {}; if (tags) { const g = reader(tags); while (g.p < tags.length) { const k = keys[g.u()]; a[k] = gv(g.u()); } }
+        const g = reader(geo), lines = []; let x = 0, y = 0, cur = null;
+        while (g.p < geo.length) { const c = g.u(), id = c & 7, n = c >> 3; if (id === 7) continue;
+          for (let i = 0; i < n; i++) { const dx = g.u(), dy = g.u(); x += dx % 2 ? -(dx + 1) / 2 : dx / 2; y += dy % 2 ? -(dy + 1) / 2 : dy / 2;
+            if (id === 1) { cur = []; lines.push(cur); } cur.push(x * sc, y * sc); } }
+        // auf die eigene Kachel zuschneiden (Nachbarkacheln überlappen sonst)
+        const l = []; for (const p of lines) for (const c of clip(p)) l.push(c.map((v, i) => Math.round((v + (i % 2 ? ty : tx) * EXT) * mul)));
+        if (l.length) out.push({ a, l });
+      }
+    }
+    return out;
+  }
+  function clip(p) {
+    const out = []; let cur = null;
+    for (let i = 2; i < p.length; i += 2) {
+      const x1 = p[i - 2], y1 = p[i - 1], x2 = p[i], y2 = p[i + 1], dx = x2 - x1, dy = y2 - y1; let t0 = 0, t1 = 1, ok = true;
+      for (const [d, s] of [[-dx, x1], [dx, EXT - x1], [-dy, y1], [dy, EXT - y1]]) {
+        if (d === 0) { if (s < 0) { ok = false; break; } continue; }
+        const t = s / d; if (d < 0) { if (t > t1) { ok = false; break; } if (t > t0) t0 = t; } else { if (t < t0) { ok = false; break; } if (t < t1) t1 = t; }
+      }
+      if (!ok) { cur = null; continue; }
+      if (!cur || t0 > 0) { cur = [x1 + t0 * dx, y1 + t0 * dy]; out.push(cur); }
+      cur.push(x1 + t1 * dx, y1 + t1 * dy); if (t1 < 1) cur = null;
+    }
+    return out.filter(q => q.length >= 4);
+  }
+
+  // ---------- Welche Wege sind für die Sportart erlaubt, und wie angenehm sind sie? ----------
+  // Rückgabe 0 = nicht benutzen, sonst Gewicht (1 = gern, größer = meiden)
+  const YES = new Set(['yes', 'designated', 'permissive', 'official', 'destination']), NO = new Set(['no', 'private', 'use_sidepath', 'customers', 'dismount']);
+  function weight(a, sport) {
+    const c = a.class, s = a.subclass || '', foot = sport === 'laufen' || sport === 'wandern', own = foot ? a.foot : a.bicycle;
+    if (!c || c.includes('construction') || ['motorway', 'trunk', 'raceway', 'busway', 'bus_guideway', 'aerialway', 'ferry', 'rail', 'transit', 'pier'].includes(c)) return 0;
+    if (a.expressway === 1 || a.expressway === true) return 0;
+    if (a.indoor) return 0;
+    if (own && NO.has(own)) return 0;
+    if (a.access === 'no' || a.access === false) { if (!own || !YES.has(own)) return 0; }
+    if (a.service === 'driveway' || a.service === 'parking_aisle' || a.service === 'drive_through' || a.service === 'emergency_access') return 0;
+    const road = { primary: 2.6, secondary: 1.9, tertiary: 1.35, minor: 1, service: 1.15, track: 1, path: 1 }[c];
+    if (!road) return 0;
+    if (c === 'path') {
+      if (['platform', 'corridor', 'via_ferrata', 'elevator'].includes(s)) return 0;
+      // Schmale Pfade ohne Belag-/Radangabe sind oft alt oder zugewachsen (Auswertung: 86 % der unbefestigten Pfade Naturboden oder schlecht)
+      const pav = a.surface === 'paved', rough = !pav && s === 'path';
+      if (foot) return s === 'steps' ? 1.5 : s === 'bridleway' ? 1.3 : sport === 'laufen' && rough ? 1.6 : rough && !a.surface ? 1.12 : 1;
+      if (s === 'steps') return 0;
+      if (s === 'cycleway') return 1;
+      if (s === 'footway' || s === 'pedestrian' || s === 'bridleway') return own && YES.has(own) ? 1.05 : 0;
+      // highway=path: fürs Rad erlaubt, solange nicht verboten; reine Fußwege nicht
+      if (a.foot === 'designated' && !(own && YES.has(own))) return 0;
+      if (sport === 'rennrad') return a.surface === 'paved' ? 1.2 : 0;
+      if (sport === 'gravel') return a.mtb_scale && parseInt(a.mtb_scale, 10) >= 2 ? 0 : pav ? 1 : own && YES.has(own) ? 1.2 : 3.5;
+      return a.mtb_scale && parseInt(a.mtb_scale, 10) >= 4 ? 0 : 1;
+    }
+    if (c === 'track') { if (sport === 'rennrad') return a.surface === 'paved' ? 1.15 : 0; return a.surface || (own && YES.has(own)) ? 1 : sport === 'gravel' ? 2.2 : sport === 'laufen' ? 1.4 : 1.05; }
+    if (sport === 'rennrad') return a.surface === 'unpaved' ? 0 : { primary: 2, secondary: 1.4, tertiary: 1.05 }[c] || 1;
+    return road;
+  }
+
+  // Wegart für die Anzeige: 0 = Straße/Asphalt, 1 = Wald-/Feldweg, 2 = Pfad oder Weg ohne nähere Angaben
+  const kind = a => a.surface === 'paved' || (a.class !== 'track' && a.class !== 'path' && a.surface !== 'unpaved') || a.subclass === 'cycleway' || a.subclass === 'pedestrian' || (a.subclass === 'footway' && a.surface !== 'unpaved') ? 0 : a.class === 'path' && a.subclass === 'path' ? 2 : a.class === 'track' && !a.surface && !YES.has(a.bicycle) ? 2 : 1;
+
+  // ---------- Netz bauen: Linien -> Kreuzungen -> gleichmäßige Stützpunkte ----------
+  function build(feats, sport, step) {
+    // 1. Teilstücke sammeln
+    let n = 0; const W = [], use = [];
+    for (const f of feats) { const w = weight(f.a, sport); if (!w) continue; for (const l of f.l) { use.push([f, l, w]); n += l.length / 2 - 1; } }
+    const ax = new Int32Array(n), ay = new Int32Array(n), bx = new Int32Array(n), by = new Int32Array(n), lvl = new Int16Array(n), wt = new Float32Array(n), kd = new Uint8Array(n), ow = new Int8Array(n), endA = new Uint8Array(n), endB = new Uint8Array(n);
+    const bike = !(sport === 'laufen' || sport === 'wandern'); let k = 0;
+    for (const [f, l, w] of use) {
+      const a = f.a, knd = kind(a), br = a.brunnel === 'bridge' ? 1 : a.brunnel === 'tunnel' ? -1 : 0, lay = br ? (+a.layer || br) : 0, o = bike ? (+a.oneway || 0) : 0;
+      for (let i = 2; i < l.length; i += 2) {
+        if (l[i] === l[i - 2] && l[i + 1] === l[i - 1]) continue;
+        ax[k] = l[i - 2]; ay[k] = l[i - 1]; bx[k] = l[i]; by[k] = l[i + 1]; lvl[k] = lay; wt[k] = w; kd[k] = knd; ow[k] = o; endA[k] = i === 2 ? 1 : 0; endB[k] = i === l.length - 2 ? 1 : 0; k++;
+      }
+    }
+    n = k; if (!n) return null;
+    // 2. Kreuzungen: Kacheln sind leicht vereinfacht, Kreuzungspunkte fehlen daher teils -> geometrisch ergänzen
+    const G = 256, cells = new Map(), splits = new Map(), TOL = 2.2;
+    const put = (c, i) => { const a = cells.get(c); if (a) a.push(i); else cells.set(c, [i]); };
+    for (let i = 0; i < n; i++) {
+      const x0 = Math.floor((Math.min(ax[i], bx[i]) - 3) / G), x1 = Math.floor((Math.max(ax[i], bx[i]) + 3) / G), y0 = Math.floor((Math.min(ay[i], by[i]) - 3) / G), y1 = Math.floor((Math.max(ay[i], by[i]) + 3) / G);
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) put(x * 1048576 + y, i);
+    }
+    const addSplit = (i, t, x, y) => { const a = splits.get(i); if (a) a.push([t, x, y]); else splits.set(i, [[t, x, y]]); };
+    // Punkt (Ende einer Linie) auf fremdem Teilstück?
+    const onSeg = (px, py, j) => { const dx = bx[j] - ax[j], dy = by[j] - ay[j], L2 = dx * dx + dy * dy, t = ((px - ax[j]) * dx + (py - ay[j]) * dy) / L2; if (t <= 0 || t >= 1) return -1; const ex = px - ax[j] - t * dx, ey = py - ay[j] - t * dy; return ex * ex + ey * ey <= TOL * TOL ? t : -1; };
+    for (const [c, list] of cells) {
+      const cx = Math.floor(c / 1048576), cy = c - cx * 1048576;
+      for (let p = 0; p < list.length; p++) for (let q = p + 1; q < list.length; q++) {
+        const i = list[p], j = list[q];
+        const minx = Math.max(Math.min(ax[i], bx[i]), Math.min(ax[j], bx[j])) - 3, maxx = Math.min(Math.max(ax[i], bx[i]), Math.max(ax[j], bx[j])) + 3; if (minx > maxx) continue;
+        const miny = Math.max(Math.min(ay[i], by[i]), Math.min(ay[j], by[j])) - 3, maxy = Math.min(Math.max(ay[i], by[i]), Math.max(ay[j], by[j])) + 3; if (miny > maxy) continue;
+        // gemeinsamer Endpunkt: schon verbunden
+        if ((ax[i] === ax[j] && ay[i] === ay[j]) || (ax[i] === bx[j] && ay[i] === by[j]) || (bx[i] === ax[j] && by[i] === ay[j]) || (bx[i] === bx[j] && by[i] === by[j])) continue;
+        let t, done = false; const own = (x, y) => Math.floor(x / G) === cx && Math.floor(y / G) === cy;
+        if ((t = onSeg(ax[i], ay[i], j)) >= 0) { done = true; if (own(ax[i], ay[i]) && (lvl[i] === lvl[j] || endA[i])) addSplit(j, t, ax[i], ay[i]); }
+        if ((t = onSeg(bx[i], by[i], j)) >= 0) { done = true; if (own(bx[i], by[i]) && (lvl[i] === lvl[j] || endB[i])) addSplit(j, t, bx[i], by[i]); }
+        if ((t = onSeg(ax[j], ay[j], i)) >= 0) { done = true; if (own(ax[j], ay[j]) && (lvl[i] === lvl[j] || endA[j])) addSplit(i, t, ax[j], ay[j]); }
+        if ((t = onSeg(bx[j], by[j], i)) >= 0) { done = true; if (own(bx[j], by[j]) && (lvl[i] === lvl[j] || endB[j])) addSplit(i, t, bx[j], by[j]); }
+        if (done || lvl[i] !== lvl[j]) continue;      // Brücke/Tunnel: keine Verbindung
+        const d1x = bx[i] - ax[i], d1y = by[i] - ay[i], d2x = bx[j] - ax[j], d2y = by[j] - ay[j], den = d1x * d2y - d1y * d2x; if (!den) continue;
+        const s = ((ax[j] - ax[i]) * d2y - (ay[j] - ay[i]) * d2x) / den, u = ((ax[j] - ax[i]) * d1y - (ay[j] - ay[i]) * d1x) / den;
+        if (s <= 0 || s >= 1 || u <= 0 || u >= 1) continue;
+        const x = Math.round(ax[i] + s * d1x), y = Math.round(ay[i] + s * d1y); if (own(x, y)) { addSplit(i, s, x, y); addSplit(j, u, x, y); }
+      }
+    }
+    // 3. Knoten und Kanten
+    const id = new Map(), vx = [], vy = []; const vert = (x, y) => { const q = x * 134217728 + y; let v = id.get(q); if (v === undefined) { v = vx.length; id.set(q, v); vx.push(x); vy.push(y); } return v; };
+    const eu = [], ev = [], ew = [], eo = [], ek = [], seen = new Set();
+    const edge = (u, v, w, o, kk) => { if (u === v) return; const q = Math.min(u, v) * 67108864 + Math.max(u, v); if (seen.has(q)) return; seen.add(q); eu.push(u); ev.push(v); ew.push(w); eo.push(o); ek.push(kk || 0); };
+    for (let i = 0; i < n; i++) {
+      let u = vert(ax[i], ay[i]); const sp = splits.get(i);
+      if (sp) { sp.sort((a, b) => a[0] - b[0]); for (const [, x, y] of sp) { const v = vert(x, y); edge(u, v, wt[i], ow[i], kd[i]); u = v; } }
+      edge(u, vert(bx[i], by[i]), wt[i], ow[i], kd[i]);
+    }
+    // 4. Lose Enden an Kachelrändern zusammenführen (Rundung bis ~1 m)
+    const V = vx.length, deg = new Int32Array(V); for (let e = 0; e < eu.length; e++) { deg[eu[e]]++; deg[ev[e]]++; }
+    { const H = new Map(), key = (x, y) => Math.floor(x / 4) * 134217728 + Math.floor(y / 4);
+      for (let v = 0; v < V; v++) { const q = key(vx[v], vy[v]); const a = H.get(q); if (a) a.push(v); else H.set(q, [v]); }
+      for (let v = 0; v < V; v++) { if (deg[v] !== 1) continue; let best = -1, bd = 14;
+        for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (const w of H.get(key(vx[v] + 4 * dx, vy[v] + 4 * dy)) || []) { if (w === v) continue; const d = (vx[w] - vx[v]) ** 2 + (vy[w] - vy[v]) ** 2; if (d < bd) { bd = d; best = w; } }
+        if (best >= 0) edge(v, best, 1, 0); } }
+    // 5. Größte zusammenhängende Komponente
+    const par = new Int32Array(V).map((_, i) => i), find = a => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+    for (let e = 0; e < eu.length; e++) { const a = find(eu[e]), b = find(ev[e]); if (a !== b) par[a] = b; }
+    const lenC = new Float64Array(V); for (let e = 0; e < eu.length; e++) lenC[find(eu[e])] += Math.hypot(vx[eu[e]] - vx[ev[e]], vy[eu[e]] - vy[ev[e]]);
+    let main = 0; for (let v = 0; v < V; v++) if (lenC[v] > lenC[main]) main = v;
+    // 6. Ketten zwischen Kreuzungen in Stützpunkte ~step m zerlegen; Zwischengeometrie wird je Teilstück mitgeführt
+    const adj = Array.from({ length: V }, () => null); const E = [];
+    for (let e = 0; e < eu.length; e++) { if (find(eu[e]) !== main) continue; E.push(e); (adj[eu[e]] || (adj[eu[e]] = [])).push(e); (adj[ev[e]] || (adj[ev[e]] = [])).push(e); }
+    const mpu = y => CIRC * Math.cos(yLat(y) * D2R) / WORLD;
+    const node = v => { const a = adj[v]; if (a.length !== 2) return true; const e = a[0], f = a[1]; if (ew[e] !== ew[f] || ek[e] !== ek[f]) return true; if (eo[e] || eo[f]) { const oe = ev[e] === v ? eo[e] : -eo[e], of = eu[f] === v ? eo[f] : -eo[f]; if (oe !== of) return true; } return false; };
+    const px = [], py = [], pid = new Map(), pt = v => { let p = pid.get(v); if (p === undefined) { p = px.length; pid.set(v, p); px.push(vx[v]); py.push(vy[v]); } return p; };
+    const au = [], av = [], al = [], aw = [], ag = [], ak = [];           // Bögen paarweise: 2k hin, 2k+1 zurück; aw = 0 -> verboten (Einbahn)
+    const arc = (u, v, len, w, o, g, kk) => { au.push(u, v); av.push(v, u); al.push(len, len); aw.push(o < 0 ? 0 : w, o > 0 ? 0 : w); ag.push(g, null); ak.push(kk); };
+    const doneE = new Set();
+    const walk = (v0, e0) => {
+      const ch = [v0]; let v = v0, e = e0; const o = eu[e0] === v0 ? eo[e0] : -eo[e0];
+      for (;;) { doneE.add(e); v = eu[e] === v ? ev[e] : eu[e]; ch.push(v); if (v === v0 || node(v)) break; e = adj[v][0] === e ? adj[v][1] : adj[v][0]; if (doneE.has(e)) break; }
+      const cum = [0]; for (let i = 1; i < ch.length; i++) cum.push(cum[i - 1] + Math.hypot(vx[ch[i]] - vx[ch[i - 1]], vy[ch[i]] - vy[ch[i - 1]]) * mpu(vy[ch[i]]));
+      const L = cum[cum.length - 1], m = Math.max(ch[0] === v ? 2 : 1, Math.round(L / step)); let u = pt(ch[0]), i = 1, g = [];
+      for (let s = 1; s <= m; s++) {
+        const T = L * s / m; g = []; while (i < ch.length - 1 && cum[i] < T) { g.push(vx[ch[i]], vy[ch[i]]); i++; }
+        let w; if (s === m) w = pt(v); else { const a = ch[i - 1], b = ch[i], f = (T - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1); w = px.length; px.push(vx[a] + (vx[b] - vx[a]) * f); py.push(vy[a] + (vy[b] - vy[a]) * f); }
+        arc(u, w, Math.max(0.5, L / m), ew[e0], o, g.length ? g : null, ek[e0]); u = w;
+      }
+    };
+    for (let v = 0; v < V; v++) if (adj[v] && node(v)) for (const e of adj[v]) if (!doneE.has(e)) walk(v, e);
+    for (const e of E) if (!doneE.has(e)) walk(eu[e], e);          // reine Ringe
+    // 7. kompakt ablegen, Meter um den Mittelpunkt
+    const P = px.length, A = au.length, off = new Int32Array(P + 1), out = new Int32Array(A); for (let a = 0; a < A; a++) off[au[a] + 1]++; for (let p = 0; p < P; p++) off[p + 1] += off[p]; const fill = off.slice(); for (let a = 0; a < A; a++) out[fill[au[a]]++] = a;
+    let km = 0; for (let a = 0; a < A; a += 2) km += al[a];
+    return { P, A, wx: Float64Array.from(px), wy: Float64Array.from(py), au: Int32Array.from(au), av: Int32Array.from(av), al: Float32Array.from(al), aw: Float32Array.from(aw), ak: Uint8Array.from(ak), ag, off, out, km: km / 1000 };
+  }
+  // Koordinaten in Metern relativ zu c (gleiche Projektion wie Core.proj)
+  function localize(net, c) {
+    const kx = 111320 * Math.cos(c[0] * D2R), ky = 110574, { P, A } = net, X = new Float64Array(P), Y = new Float64Array(P), hx = new Float32Array(A), hy = new Float32Array(A);
+    for (let i = 0; i < P; i++) { X[i] = (xLon(net.wx[i]) - c[1]) * kx; Y[i] = (yLat(net.wy[i]) - c[0]) * ky; }
+    for (let a = 0; a < A; a++) { const u = net.au[a], v = net.av[a], dx = X[v] - X[u], dy = Y[v] - Y[u], l = Math.hypot(dx, dy) || 1; hx[a] = dx / l; hy[a] = dy / l; }
+    // Raster der Punkte (für Fenster um die Figur)
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i < P; i++) { x0 = Math.min(x0, X[i]); y0 = Math.min(y0, Y[i]); x1 = Math.max(x1, X[i]); y1 = Math.max(y1, Y[i]); }
+    net.c = c; net.X = X; net.Y = Y; net.hx = hx; net.hy = hy; net.box = [x0, y0, x1, y1]; return net;
+  }
+  function nearestPoint(net, x, y) { let b = -1, bd = Infinity; for (let i = 0; i < net.P; i++) { const d = (net.X[i] - x) ** 2 + (net.Y[i] - y) ** 2; if (d < bd) { bd = d; b = i; } } return [b, Math.sqrt(bd)]; }
+
+  // ---------- Vorauswahl: Wie gut liegen Wege parallel zur Figur? ----------
+  const BINS = 8;
+  function raster(net, cell) {
+    const [x0, y0, x1, y1] = net.box, W = Math.ceil((x1 - x0) / cell) + 1, H = Math.ceil((y1 - y0) / cell) + 1, D = [];
+    for (let b = 0; b < BINS; b++) D.push(new Float32Array(W * H).fill(1e6));
+    for (let a = 0; a < net.A; a += 2) {
+      if (net.aw[a] > 2.2 && net.aw[a + 1] > 2.2) continue;       // Hauptstraßen zählen nicht als gute Linie
+      const v = net.av[a], u = net.au[a], th = (Math.atan2(net.hy[a], net.hx[a]) / Math.PI + 2) % 1 * BINS, b0 = Math.floor(th) % BINS, fr = th - Math.floor(th);
+      const cx = Math.floor(((net.X[u] + net.X[v]) / 2 - x0) / cell), cy = Math.floor(((net.Y[u] + net.Y[v]) / 2 - y0) / cell), i = cy * W + cx;
+      D[b0][i] = Math.min(D[b0][i], fr < 0.75 ? 0 : cell); const b1 = (b0 + 1) % BINS; D[b1][i] = Math.min(D[b1][i], fr > 0.25 ? 0 : cell);
+    }
+    const d1 = cell, d2 = cell * 1.4142;
+    for (const d of D) {
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; let m = d[i]; if (x) m = Math.min(m, d[i - 1] + d1); if (y) { m = Math.min(m, d[i - W] + d1); if (x) m = Math.min(m, d[i - W - 1] + d2); if (x < W - 1) m = Math.min(m, d[i - W + 1] + d2); } d[i] = m; }
+      for (let y = H - 1; y >= 0; y--) for (let x = W - 1; x >= 0; x--) { const i = y * W + x; let m = d[i]; if (x < W - 1) m = Math.min(m, d[i + 1] + d1); if (y < H - 1) { m = Math.min(m, d[i + W] + d1); if (x) m = Math.min(m, d[i + W - 1] + d2); if (x < W - 1) m = Math.min(m, d[i + W + 1] + d2); } d[i] = m; }
+    }
+    return { D, W, H, x0, y0, cell };
+  }
+  // mittlere quadratische Abweichung in Einheiten von sig (kleiner = besser)
+  function quick(R, S, n, ox, oy, sig) {
+    let s = 0; const cap = 7;
+    for (let i = 0; i < n; i++) { const cx = (S[3 * i] + ox - R.x0) / R.cell | 0, cy = (S[3 * i + 1] + oy - R.y0) / R.cell | 0; if (cx < 0 || cy < 0 || cx >= R.W || cy >= R.H || S[3 * i] + ox < R.x0 || S[3 * i + 1] + oy < R.y0) { s += cap; continue; } const d = R.D[S[3 * i + 2]][cy * R.W + cx] / sig; s += Math.min(cap, d < 1 ? d * d : 2 * d - 1); }
+    return s / n;
+  }
+
+  // ---------- Figur auf dem Netz nachfahren ----------
+  // Dynamische Programmierung über (Wegstück, Fortschritt auf der Figur). Kosten: Abstand zur Figur (quadratisch, für Route und Figur),
+  // gefahrene Länge, Abbiegen, Wenden. Dadurch entstehen möglichst direkte, ruhige Linien nah an der Figur.
+  function follow(net, shp, o) {
+    const { X, Y, av, al, aw, hx, hy, off, out } = net, N = shp.length - 1, is = 1 / o.sigma, dz = o.dz || 0, R2 = o.R * o.R, al0 = o.alpha, turn = o.turn, ut = o.uturn, beam = o.beam || Infinity;
+    if (!net._c || net._c.length !== net.A) { net._c = new Float64Array(net.A); net._st = new Int32Array(net.A); net._rec = new Int32Array(net.A); net._gen = 0; }
+    const cost = net._c, st = net._st, recOf = net._rec; let recA = new Int32Array(1 << 16), recP = new Int32Array(1 << 16), recN = 0;
+    const rec = (a, p) => { if (recN === recA.length) { const q = new Int32Array(recN * 2); q.set(recA); recA = q; const r = new Int32Array(recN * 2); r.set(recP); recP = r; } recA[recN] = a; recP[recN] = p; return recN++; };
+    // Halde
+    let hk = new Float64Array(4096), hv = new Int32Array(4096), hn = 0;
+    const push = (k, v) => { if (hn === hk.length) { const a = new Float64Array(hn * 2); a.set(hk); hk = a; const b = new Int32Array(hn * 2); b.set(hv); hv = b; } let i = hn++; while (i) { const p = (i - 1) >> 1; if (hk[p] <= k) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; } hk[i] = k; hv[i] = v; };
+    const pop = () => { const v = hv[0], k = hk[--hn], w = hv[hn]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= hn) break; if (c + 1 < hn && hk[c + 1] < hk[c]) c++; if (hk[c] >= k) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; } hk[i] = k; hv[i] = w; return v; };
+    let prevA = [], prevC = [], prevR = [], endBest = null; const lay = new Int32Array(N + 2);
+    const p0 = o.start, endP = o.end;
+    for (let j = 0; j <= N; j++) {
+      const sx = shp[j][0], sy = shp[j][1], hs = j ? Math.hypot(sx - shp[j - 1][0], sy - shp[j - 1][1]) : 0, g = ++net._gen; hn = 0;
+      lay[j] = recN; const f = p => { const dx = X[p] - sx, dy = Y[p] - sy, d2 = dx * dx + dy * dy; if (d2 > R2) return -1; const q = Math.sqrt(d2) * is - dz; return q <= 0 ? 0 : q < 1 ? q * q : 2 * q - 1; };   // ganz nah: frei (ruhige Linie), nah: quadratisch, fern: linear
+      const relax = (a, c, par) => { if (st[a] === g && cost[a] <= c) return; st[a] = g; cost[a] = c; recOf[a] = -2 - par; push(c, a); };
+      if (j === 0) { for (let q = off[p0]; q < off[p0 + 1]; q++) { const a = out[q]; if (!aw[a]) continue; const d = f(av[a]); if (d >= 0) relax(a, al[a] * (al0 * aw[a] + d), -1); } }
+      else for (let q = 0; q < prevA.length; q++) { const a = prevA[q], d = f(av[a]); if (d < 0) continue; relax(a, prevC[q] + hs * d, prevR[q]); }
+      const nA = [], nC = [], nR = []; let lim = Infinity;
+      while (hn) {
+        const k = hk[0], a = pop(); if (st[a] !== g || cost[a] !== k || recOf[a] >= 0) continue; if (k > lim) break;
+        if (lim === Infinity) lim = k + beam;
+        const r = rec(a, -2 - recOf[a]); recOf[a] = r; nA.push(a); nC.push(k); nR.push(r);
+        const v = av[a], rv = a ^ 1;
+        for (let q = off[v]; q < off[v + 1]; q++) { const b = out[q]; if (!aw[b]) continue; const w = av[b], d = f(w); if (d < 0) continue;
+          const x = (1 - hx[a] * hx[b] - hy[a] * hy[b]) * 0.5, tc = b === rv ? ut : x > 0.8 ? turn * x + (ut - turn) * (x - 0.8) * 5 : turn * x, c = k + tc + al[b] * (al0 * aw[b] + d);
+          if (st[b] === g && (recOf[b] >= 0 || cost[b] <= c)) continue; relax(b, c, r); }
+      }
+      if (!nA.length) return { fail: j / N };
+      prevA = nA; prevC = nC; prevR = nR;
+      if (j === N) for (let q = 0; q < nA.length; q++) { if (endP != null && av[nA[q]] !== endP) continue; if (!endBest || nC[q] < endBest[0]) endBest = [nC[q], nR[q]]; }
+    }
+    if (!endBest) return { fail: 1 };
+    const arcs = [], near = new Float64Array(2 * N + 2), nd = new Float64Array(N + 1).fill(Infinity); let last = -1, j = N;
+    for (let r = endBest[1]; r >= 0; r = recP[r]) { while (r < lay[j]) j--; const a = recA[r], p = av[a], d = (X[p] - shp[j][0]) ** 2 + (Y[p] - shp[j][1]) ** 2; if (d < nd[j]) { nd[j] = d; near[2 * j] = X[p]; near[2 * j + 1] = Y[p]; } if (a !== last) arcs.push(a); last = a; }
+    arcs.reverse(); return { cost: endBest[0], arcs, near };
+  }
+  // Bögen -> Punktliste [lat, lon] mit voller Geometrie
+  function geometry(net, arcs) {
+    const p = []; const add = (x, y) => { const n = p.length; if (n && p[n - 1][0] === x && p[n - 1][1] === y) return; p.push([x, y]); };
+    if (arcs.length) add(net.wx[net.au[arcs[0]]], net.wy[net.au[arcs[0]]]);
+    for (const a of arcs) { const g = net.ag[a & ~1]; if (g) { if (a & 1) for (let i = g.length - 2; i >= 0; i -= 2) add(g[i], g[i + 1]); else for (let i = 0; i < g.length; i += 2) add(g[i], g[i + 1]); } add(net.wx[net.av[a]], net.wy[net.av[a]]); }
+    return p.map(([x, y]) => [yLat(y), xLon(x)]);
+  }
+  // Winzige Abstecher glätten: Führt die Route nach höchstens 160 m wieder auf 8 m an sich selbst vorbei (z. B. Querung zwischen
+  // Radweg und Fahrbahn über die nächste Einmündung), wird das Stück dazwischen ausgelassen.
+  function tidy(ll, c) {
+    const kx = 111320 * Math.cos(c[0] * D2R), ky = 110574, q = [], n0 = ll.length; for (let i = 0; i < n0; i++) { if (i) { const a = ll[i - 1], b = ll[i], L = Math.hypot((b[1] - a[1]) * kx, (b[0] - a[0]) * ky), m = Math.floor(L / 10); for (let k = 1; k < m; k++) q.push([a[0] + (b[0] - a[0]) * k / m, a[1] + (b[1] - a[1]) * k / m, 1]); } q.push([ll[i][0], ll[i][1], 0]); }
+    const cum = [0]; for (let i = 1; i < q.length; i++) cum.push(cum[i - 1] + Math.hypot((q[i][1] - q[i - 1][1]) * kx, (q[i][0] - q[i - 1][0]) * ky));
+    const out = []; for (let i = 0; i < q.length; i++) { out.push(q[i]); let hit = 0; for (let j = i + 1; j < q.length && cum[j] - cum[i] <= 160; j++) if (cum[j] - cum[i] >= 30 && Math.hypot((q[j][1] - q[i][1]) * kx, (q[j][0] - q[i][0]) * ky) <= 8) hit = j; if (hit) { q[i][2] = 0; q[hit][2] = 0; i = hit - 1; } }
+    return out.filter(p => !p[2]).map(p => [p[0], p[1]]);
+  }
+  // ---------- Suche: Lage, Drehung und Größe der Figur, die am besten zum Wegenetz passt ----------
+  const C0 = typeof Core !== 'undefined' ? Core : require('./core.js');
+  const lenP = p => { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
+  const TUNE = { sigma: 0.0125, alpha: 1.0, turn: 450, uturn: 500, uturnC: 3000, R: 0.07, gap: 160, rt: 18, df: 0.7, up: 2, dz: 0.4, flex: 0.3, prior: 0.02 };
+  // Jede Figur hat dehnbare Zonen (Raster aus x-/y-Knoten). Reihenfolge und Merkmale (Kerbe, Spitzen, Ohren, Beine) bleiben erhalten,
+  // aber jede Zone darf in Grenzen länger oder kürzer werden. So passt sich die Figur dem Wegenetz an und bleibt erkennbar.
+  function prep(shape) {
+    if (shape._g) return shape._g;
+    const u = shape.pts, bb = boxOf(u), z = shape.zones || {}, eq = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+    const kx = (z.x || eq(bb[0], bb[2], 3)).slice(), ky = (z.y || eq(bb[1], bb[3], 3)).slice(); kx[0] = bb[0]; kx[kx.length - 1] = bb[2]; ky[0] = bb[1]; ky[ky.length - 1] = bb[3];
+    const q = [u[0]]; for (let i = 1; i < u.length; i++) { const [x1, y1] = u[i - 1], [x2, y2] = u[i], t = []; for (const k of kx) if ((k - x1) * (k - x2) < 0) t.push((k - x1) / (x2 - x1)); for (const k of ky) if ((k - y1) * (k - y2) < 0) t.push((k - y1) / (y2 - y1)); t.sort((a, b) => a - b); for (const f of t) q.push([x1 + (x2 - x1) * f, y1 + (y2 - y1) * f]); q.push([x2, y2]); }
+    return shape._g = { q, kx, ky, nx: kx.length - 1, ny: ky.length - 1, lim: z.lim || (shape.flex === false ? 0.001 : 0.2) };
+  }
+  const seg = (k, v, i) => Math.max(0, Math.min(k[i + 1] - k[i], v - k[i]));     // Anteil von v in Zone i
+  const warp = (k, g, v) => { let s = 0; for (let i = 0; i < g.length; i++) s += seg(k, v, i) * Math.exp(g[i]); return s; };
+  // Figur in Metern um ihren Mittelpunkt: rot in Grad (im Uhrzeigersinn), gx/gy = Dehnung je Zone (log), km = Umfang. Punkte: [x, y, Original-x, Original-y]
+  function pose(shape, km, rot, gx, gy) {
+    const G = prep(shape), zx = gx || new Array(G.nx).fill(0), zy = gy || new Array(G.ny).fill(0), q = G.q.map(([x, y]) => [warp(G.kx, zx, x), warp(G.ky, zy, y), x, y]), b = boxOf(q), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, k = km * 1000 / lenP(q), t = -(rot || 0) * D2R, cs = Math.cos(t) * k, sn = Math.sin(t) * k;
+    return q.map(([x, y, u, w]) => [(x - cx) * cs - (y - cy) * sn, (x - cx) * sn + (y - cy) * cs, u, w]);
+  }
+  const boxOf = m => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of m) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; };
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  function startAt(m, d) { // geschlossene Figur bei Bogenlänge d beginnen lassen
+    let acc = 0; for (let i = 1; i < m.length; i++) { const l = Math.hypot(m[i][0] - m[i - 1][0], m[i][1] - m[i - 1][1]); if (acc + l >= d) { const q = mix(m[i - 1], m[i], l ? (d - acc) / l : 0); return [q, ...m.slice(i, m.length - 1), ...m.slice(0, i), q]; } acc += l; } return m.slice(); }
+  function sample(m, step) { const out = [m[0]]; let need = step; for (let i = 1; i < m.length; i++) { const L = Math.hypot(m[i][0] - m[i - 1][0], m[i][1] - m[i - 1][1]); while (need <= L) { out.push(mix(m[i - 1], m[i], need / L)); need += step; } need -= L; } const e = m[m.length - 1], l = out[out.length - 1]; if (Math.hypot(e[0] - l[0], e[1] - l[1]) > 1e-6) out.push(e); return out; }
+  function fracAt(m, x, y) { let b = Infinity, bf = 0, acc = 0; for (let i = 1; i < m.length; i++) { const ax = m[i - 1][0], ay = m[i - 1][1], dx = m[i][0] - ax, dy = m[i][1] - ay, l2 = dx * dx + dy * dy, l = Math.sqrt(l2), t = l2 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2)) : 0, d = (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2; if (d < b) { b = d; bf = acc + t * l; } acc += l; } return bf / acc; }
+  // Wie weit bleibt die Route an der schlechtesten Stelle von der Figur weg (abgeschnittene Spitzen, Beulen)? 96-%-Wert, beide Richtungen
+  function miss(pts, m, L) {
+    const a = C0.resampleM(m, L / 150), b = C0.resampleM(pts, lenP(pts) / 260), far = (p, q) => { const d = p.map(([x, y]) => { let v = Infinity; for (let i = 1; i < q.length; i++) { const ax = q[i - 1][0], ay = q[i - 1][1], dx = q[i][0] - ax, dy = q[i][1] - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)) : 0, e = (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2; if (e < v) v = e; } return v; }).sort((x, y) => x - y); return Math.sqrt(d[Math.floor(d.length * 0.96)]); };
+    return Math.max(far(a, b), far(b, a));
+  }
+  // Lineares Gleichungssystem (symmetrisch, klein)
+  function solve(A, b) { const n = b.length; for (let i = 0; i < n; i++) { let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r; [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]]; const d = A[i][i] || 1e-12; for (let r = i + 1; r < n; r++) { const f = A[r][i] / d; if (!f) continue; for (let c = i; c < n; c++) A[r][c] -= f * A[i][c]; b[r] -= f * b[i]; } } for (let i = n - 1; i >= 0; i--) { for (let c = i + 1; c < n; c++) b[i] -= A[i][c] * b[c]; b[i] /= A[i][i] || 1e-12; } return b; }
+
+  // o: { shape, km (Limit), mode, reach (km, nur Umkreis), rotFix, want, budget (ms), onStep, detour }
+  function* planG(net, o) {
+    const t0 = Date.now(), now = () => Date.now() - t0, budget = o.budget || 8000, T = { ...TUNE, ...(o.tune || {}) }, shape = o.shape, closed = !!shape.closed, B = o.mode === 'B', G = prep(shape), LIM = Math.min(G.lim, T.flex);
+    const [p0] = nearestPoint(net, 0, 0), A0 = [net.X[p0], net.Y[p0]], fixed = o.rotFix != null;
+    const R = net._ras || (net._ras = raster(net, 40));
+    const aim = o.km * 0.97; let ratio = o.detour || 1.22;          // Route/Figur, wird mitgelernt
+    const flat = a => [new Array(G.nx).fill(a), new Array(G.ny).fill(-a)], maxRot = 36;
+    // 1. Vorauswahl über alle Lagen (entfällt, wenn schon Lagen vorgegeben sind)
+    const cands = [], rots = []; if (fixed) rots.push(+o.rotFix); else if (shape.text) for (let r = -32; r <= 32; r += 4) rots.push(r); else for (let r = -180; r < 180; r += 5) rots.push(r);
+    const km0 = Math.max(1, aim / ratio), NS = 180, asp = LIM > 0.05 ? [0, 0.6 * LIM, -0.6 * LIM] : [0];
+    if (!o.init) for (const e of asp) for (const sc of fixed ? [1, 0.94, 0.88, 0.82] : [1, 0.92]) for (const rot of rots) {
+      const [gx, gy] = flat(e), m = pose(shape, km0 * sc, rot, gx, gy), L = lenP(m), S = C0.resampleM(m, L / NS), n = S.length - 1, F = new Float64Array(3 * n), bb = boxOf(m), diag = Math.hypot(bb[2] - bb[0], bb[3] - bb[1]), sig = T.sigma * diag;
+      for (let i = 0; i < n; i++) { const th = (Math.atan2(S[i + 1][1] - S[i][1], S[i + 1][0] - S[i][0]) / Math.PI + 2) % 1 * BINS; F[3 * i] = (S[i][0] + S[i + 1][0]) / 2; F[3 * i + 1] = (S[i][1] + S[i + 1][1]) / 2; F[3 * i + 2] = Math.floor(th) % BINS; }
+      const up = shape.text ? Math.abs(rot) / 90 * 0.25 : (1 - Math.cos(rot * D2R)) / 2 * 0.12;   // aufrecht ist etwas besser lesbar
+      const test = (ox, oy, f) => { const q = quick(R, F, n, ox, oy, sig) * (1 + up) + (1 - sc) * 0.5 + (e ? 0.04 : 0); cands.push({ q, sc, rot, ox, oy, f, diag, e }); };
+      if (!B) { if (closed) for (let i = 0; i < n; i += 2) test(A0[0] - S[i][0], A0[1] - S[i][1], i / n); else test(A0[0] - S[0][0], A0[1] - S[0][1], 0); }
+      else { const reach = o.reach * 1000, lim = reach + diag / 2, g = Math.max(250, lim / 14); for (let ox = -lim; ox <= lim; ox += g) for (let oy = -lim; oy <= lim; oy += g) { let md = Infinity; for (let i = 0; i < n; i += 4) md = Math.min(md, (S[i][0] + ox) ** 2 + (S[i][1] + oy) ** 2); if (md <= reach * reach) test(ox, oy, 0); } }
+    }
+    cands.sort((a, b) => a.q - b.q);
+    const pick = [], K = o.K || 26; for (const c of cands) { if (pick.length >= K) break; if (pick.some(p => Math.abs(((p.rot - c.rot + 540) % 360) - 180) < 13 && Math.hypot(p.ox - c.ox, p.oy - c.oy) < 0.09 * c.diag)) continue; pick.push(c); }
+    // 2. genau nachfahren
+    let evals = 0; const evalPose = (v, fine) => {
+      evals++; let m = pose(shape, v.km, v.rot, v.gx, v.gy); const L = lenP(m), bb = boxOf(m), diag = Math.hypot(bb[2] - bb[0], bb[3] - bb[1]); let s0 = p0, e0 = p0;
+      if (!B) { if (closed) m = startAt(m, ((v.f % 1) + 1) % 1 * L); const [x, y] = m[0]; m = m.map(q => [q[0] - x + A0[0], q[1] - y + A0[1], q[2], q[3]]); if (!closed) e0 = null; }
+      else { m = m.map(q => [q[0] + v.ox, q[1] + v.oy, q[2], q[3]]); if (closed) { // Einstieg: startnaher Punkt der Figur, an dem auch ein Weg liegt
+          const S = sample(m, L / 120); let bi = 0, bv = Infinity; S.forEach((q, i) => { const d = Math.hypot(q[0], q[1]), w = d + 4 * nearRas(R, q); if (w < bv) { bv = w; bi = i; } }); m = startAt(m, bi * L / 120); }
+        s0 = nearestPoint(net, m[0][0], m[0][1])[0]; e0 = closed ? s0 : null; }
+      const shp = sample(m, Math.max(fine === true ? 30 : 55, L / (fine === true ? 560 : fine === 0 ? 190 : 280))); let r = null;
+      for (const [k, bm] of fine === 0 ? (o.loose ? [[1, 60], [2, 250]] : [[0.7, 60], [1.3, 250]]) : [[1, 60], [1, 250], [1.8, 250], [3, 400]]) { r = follow(net, shp, { sigma: T.sigma * diag, R: Math.max(320, T.R * diag) * k, dz: T.dz, alpha: T.alpha, turn: T.turn, uturn: shape.text ? T.uturn : T.uturnC, start: s0, end: e0, beam: bm * T.sigma * diag }); if (r.fail == null) break; }
+      if (r.fail != null || !r.arcs.length) return null;
+      let len = 0; const pts = [[net.X[net.au[r.arcs[0]]], net.Y[net.au[r.arcs[0]]]]]; for (const a of r.arcs) { len += net.al[a]; pts.push([net.X[net.av[a]], net.Y[net.av[a]]]); }
+      const fd = C0.fidelity(pts, m), rt = len / L, gap = miss(pts, m, L) / diag, g = [...v.gx, ...v.gy]; let df = 0; for (const x of g) df += (x / 0.2) ** 2; df /= g.length; let far = 0; if (B) { let q = Infinity; for (const p of shp) q = Math.min(q, p[0] * p[0] + p[1] * p[1]); far = 40 * Math.max(0, Math.sqrt(q) / (o.reach * 1000) - 1); }   // Einstieg muss im Umkreis bleiben
+      return { v, arcs: r.arcs, pts, shp, near: r.near, shapeM: m, km: len / 1000, shapeKm: L / 1000, ratio: rt, fid: fd.score, fidX: fd.exact, avgM: fd.avgM, p90M: fd.p90M, diag, gap, flex: df,
+        q: fd.exact - far - T.gap * Math.max(0, gap - 0.025) - T.rt * Math.max(0, rt - 1.12) - T.df * df - (shape.text ? Math.abs(v.rot) * 0.06 : (1 - Math.cos(v.rot * D2R)) * T.up) };
+    };
+    // Figur an die gefahrene Linie anschmiegen: Lage, Drehung und Dehnung der Zonen per Ausgleichsrechnung neu bestimmen
+    const adapt = (r, soft) => {
+      const S = r.shp, nx = G.nx, ny = G.ny, n = 3 + nx + ny, th = -(r.v.rot || 0) * D2R, cs = Math.cos(th), sn = Math.sin(th), sig = T.sigma * r.diag, A = Array.from({ length: n }, () => new Float64Array(n)), b = new Float64Array(n);
+      const zx = r.v.gx, zy = r.v.gy; let q0 = G.q.map(([x, y]) => [warp(G.kx, zx, x), warp(G.ky, zy, y)]); const k0 = r.v.km * 1000 / lenP(q0), ax = zx.map(g => k0 * Math.exp(g)), ay = zy.map(g => k0 * Math.exp(g));
+      const loc = (u, w) => { let x = 0, y = 0; for (let i = 0; i < nx; i++) x += seg(G.kx, u, i) * ax[i]; for (let i = 0; i < ny; i++) y += seg(G.ky, w, i) * ay[i]; return [x, y]; };
+      const l0 = loc(S[0][2], S[0][3]), tx = S[0][0] - (l0[0] * cs - l0[1] * sn), ty = S[0][1] - (l0[0] * sn + l0[1] * cs), row = new Float64Array(n);
+      const add = (w, e) => { for (let i = 0; i < n; i++) { if (!row[i]) continue; b[i] += w * row[i] * e; for (let c = 0; c < n; c++) A[i][c] += w * row[i] * row[c]; } };
+      const N = S.length; for (let j = 0; j < N; j++) {
+        const p = S[Math.max(0, j - 1)], q = S[Math.min(N - 1, j + 1)], dl = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, hx = (q[0] - p[0]) / dl, hy = (q[1] - p[1]) / dl, [u, w] = [S[j][2], S[j][3]], [lx, ly] = loc(u, w), ex = r.near[2 * j] - S[j][0], ey = r.near[2 * j + 1] - S[j][1]; if (!r.near[2 * j] && !r.near[2 * j + 1]) continue;
+        const rb = 1 / (1 + (ex * ex + ey * ey) / (9 * sig * sig)), wj = (!B && !closed && j === 0) ? 1e4 : 1;
+        for (const [dx, dy, wt] of [[-hy, hx, 1], [hx, hy, 0.15]]) { row[0] = dx; row[1] = dy; row[2] = dx * (-lx * sn - ly * cs) / r.diag + dy * (lx * cs - ly * sn) / r.diag;     // Drehung in Einheiten der Diagonale
+          for (let i = 0; i < nx; i++) { const s = seg(G.kx, u, i) * k0; row[3 + i] = s * (dx * cs + dy * sn); } for (let i = 0; i < ny; i++) { const s = seg(G.ky, w, i) * k0; row[3 + nx + i] = s * (-dx * sn + dy * cs); }
+          add(wt * rb * wj / (sig * sig), dx * ex + dy * ey); }
+      }
+      // Neigung zur Ausgangsform: Dehnung nahe 1, Drehung nur in kleinen Schritten
+      const pr = N * (soft || T.prior); for (let i = 0; i < nx; i++) { A[3 + i][3 + i] += pr / 0.04; b[3 + i] += pr / 0.04 * (1 - ax[i] / k0); } for (let i = 0; i < ny; i++) { A[3 + nx + i][3 + nx + i] += pr / 0.04; b[3 + nx + i] += pr / 0.04 * (1 - ay[i] / k0); }
+      const rmax = shape.text ? maxRot : 1e9; A[2][2] += N * 0.02 / (0.1 * 0.1) / 100; if (fixed) A[2][2] += 1e12;
+      const d = solve(A.map(x => Array.from(x)), Array.from(b)), dth = Math.max(-0.12, Math.min(0.12, d[2] / r.diag));
+      const nx1 = ax.map((a, i) => Math.max(0.3, a / k0 + d[3 + i])), ny1 = ay.map((a, i) => Math.max(0.3, a / k0 + d[3 + nx + i])); let gx = nx1.map(Math.log), gy = ny1.map(Math.log); const mean = [...gx, ...gy].reduce((a, c) => a + c, 0) / (nx + ny); const cl = g => Math.max(-LIM, Math.min(LIM, g - mean)); gx = gx.map(cl); gy = gy.map(cl);
+      const rot = Math.max(-rmax, Math.min(rmax, r.v.rot - dth / D2R)), v = { ...r.v, rot, gx, gy };
+      // Lage: Mittelpunkt der neuen Figur in der Welt
+      const t2 = -rot * D2R, W = G.q.map(([x, y]) => [warp(G.kx, gx, x), warp(G.ky, gy, y)]), bw = boxOf(W), sc = v.km * 1000 / lenP(W), a1 = gx.map(g => sc * Math.exp(g)), b1 = gy.map(g => sc * Math.exp(g));
+      let sx = 0, sy = 0; for (let j = 0; j < N; j++) { let x = 0, y = 0; for (let i = 0; i < nx; i++) x += seg(G.kx, S[j][2], i) * a1[i]; for (let i = 0; i < ny; i++) y += seg(G.ky, S[j][3], i) * b1[i]; sx += S[j][0] + d[0] * 0 - (x * Math.cos(t2) - y * Math.sin(t2)); sy += S[j][1] - (x * Math.sin(t2) + y * Math.cos(t2)); }
+      // Schwerpunkt der Zuordnung (robust) bestimmt die Verschiebung
+      let ex = 0, ey = 0, ws = 0; for (let j = 0; j < N; j++) { const x = r.near[2 * j] - S[j][0], y = r.near[2 * j + 1] - S[j][1], w = 1 / (1 + (x * x + y * y) / (9 * sig * sig)); if (!r.near[2 * j] && !r.near[2 * j + 1]) continue; ex += w * x; ey += w * y; ws += w; }
+      const ox = sx / N + ex / (ws || 1), oy = sy / N + ey / (ws || 1), mx = (bw[0] + bw[2]) / 2 * sc, my = (bw[1] + bw[3]) / 2 * sc; v.ox = ox + mx * Math.cos(t2) - my * Math.sin(t2); v.oy = oy + mx * Math.sin(t2) + my * Math.cos(t2);
+      if (!B && closed) { const m = pose(shape, v.km, rot, gx, gy); v.f = fracAt(m, A0[0] - v.ox, A0[1] - v.oy); }
+      return v;
+    };
+    // Größe so wählen, dass die Route das Limit gut ausnutzt, aber nicht überschreitet
+    const fit = (v, r, fine) => { for (let i = 0; i < 6 && r; i++) { const k = r.km / o.km; if (k <= 1 && k >= 0.9) break; const v2 = { ...v, km: v.km * Math.min(1.5, aim / r.km * (i > 2 && k > 1 ? 0.93 : 1)) }, r2 = evalPose(v2, fine); if (!r2) break; if (r.km > o.km || (r2.km <= o.km && r2.q > r.q - 0.3)) { v = v2; r = r2; } else break; } return r; };
+    const over = r => 60 * Math.max(0, r.km / o.km - 1), val = r => r.q - over(r);
+    const better = (r, x) => { if (!x) return r; if (x.km > o.km) x = fit(x.v, x, x.lv) || x; return val(x) > val(r) + 0.02 ? x : r; };
+    const pool = []; let n = 0;
+    if (o.init) for (const v0 of o.init) { let v = { ...v0, f: v0.f || 0 }, r = evalPose(v, false); if (r && r.km > o.km) r = fit(v, r, false); if (r) pool.push(r); o.onStep && o.onStep('search', ++n, o.init.length, pool.reduce((m, x) => Math.max(m, x.fid), 0), r); yield; }
+    if (!o.init) for (const c of [...pick, ...pick, ...pick]) { if (n >= pick.length && pool.length >= 2) break; const again = n >= pick.length ? Math.floor(n / pick.length) : 0; if (now() > budget * (pool.length >= 3 ? 0.4 : pool.length ? 0.8 : 2.5)) break; const [gx, gy] = flat(c.e), v = { km: Math.max(1, aim / ratio) * c.sc * [1, 0.8, 0.6][again], rot: c.rot, gx, gy, f: c.f, ox: c.ox, oy: c.oy }; let r = evalPose(v, again ? false : 0); n++;
+      if (r) { ratio += (r.ratio - ratio) / Math.min(6, pool.length + 1); if (r.km > o.km) r = fit(v, r, 0); if (T.flex > 0.01 && val(r) > 45) { const x = evalPose(adapt(r), 0); if (x && val(x) > val(r)) r = x; } pool.push(r); }
+      o.onStep && o.onStep('search', n, pick.length, pool.reduce((m, x) => Math.max(m, x.fid), 0), r); yield; }
+    pool.sort((a, b) => val(b) - val(a));
+    // 3. beste Lagen verbessern: Figur anschmiegen, neu nachfahren, wiederholen – mit kleinen Stößen, um aus Sackgassen herauszukommen
+    const want = o.want || 2, tops = []; for (const r of pool) { if (tops.length >= Math.max(3, want)) break; if (tops.some(t => Math.abs(((t.v.rot - r.v.rot + 540) % 360) - 180) < 20 && Math.hypot(t.v.ox - r.v.ox, t.v.oy - r.v.oy) < 0.12 * r.diag)) continue; tops.push(r); }
+    for (const r of pool) { if (tops.length >= want) break; if (!tops.includes(r) && !tops.some(t => Math.abs(((t.v.rot - r.v.rot + 540) % 360) - 180) < 8 && Math.hypot(t.v.ox - r.v.ox, t.v.oy - r.v.oy) < 0.05 * r.diag)) tops.push(r); }
+    let sd = 7; const rnd = () => { sd = (sd * 16807) % 2147483647; return sd / 1073741823.5 - 1; };
+    const done = []; let ti = 0;
+    for (let r of tops) {
+      ti++; r = evalPose(r.v, false) || r; r = fit(r.v, r, false) || r; const end = budget * ((o.init ? 0.15 : 0.4) + (o.init ? 0.85 : 0.6) * ti / tops.length); let idle = 0, cur = r;
+      while (now() < end && idle < 14) {
+        yield;
+        let x = evalPose(adapt(cur, idle > 2 ? T.prior * (1 + rnd() * 0.7) : 0), false); if (x && x.km > o.km) x = fit(x.v, x, false);
+        if (x && val(x) > val(cur) + 0.05) { cur = x; if (val(cur) > val(r)) { r = cur; idle = 0; } continue; }
+        if (val(cur) > val(r)) r = cur; idle++; if (now() >= end) break;
+        const h = Math.min(1, 0.35 + 0.1 * idle), jig = g => Math.max(-LIM, Math.min(LIM, g + rnd() * 0.12 * h * (LIM / 0.2))), v = { ...r.v, rot: fixed ? r.v.rot : r.v.rot + rnd() * 6 * h, km: r.v.km * (1 + rnd() * 0.05 * h), gx: r.v.gx.map(jig), gy: r.v.gy.map(jig), f: (r.v.f || 0) + rnd() * 0.02 * h, ox: r.v.ox + rnd() * 0.03 * h * r.diag, oy: r.v.oy + rnd() * 0.03 * h * r.diag }; if (shape.text) v.rot = Math.max(-maxRot, Math.min(maxRot, v.rot));
+        const y = evalPose(v, false); if (y) { cur = y.km > o.km ? fit(y.v, y, false) || y : y; if (val(cur) > val(r)) { r = cur; idle = 0; } } else cur = r;
+      }
+      let g = evalPose(r.v, true); if (g && g.km > o.km) g = fit(r.v, g, true); if (g && g.km <= o.km * 1.02 && val(g) >= val(r) - 1) r = g;
+      r.route = tidy(geometry(net, r.arcs), net.c); r.km = C0.plenLL(r.route) / 1000; const kl = [0, 0, 0]; for (const a of r.arcs) kl[net.ak[a >> 1]] += net.al[a]; const ks = kl[0] + kl[1] + kl[2]; r.kinds = kl.map(x => x / ks);
+      done.push(r); o.onStep && o.onStep('polish', ti, tops.length, Math.max(...done.map(x => x.fid)), r);
+    }
+    done.sort((a, b) => val(b) - val(a)); if (done.some(r => r.km <= o.km * 1.01)) for (let i = done.length - 1; i >= 0; i--) if (done[i].km > o.km * 1.01) done.splice(i, 1);
+    // fast gleiche Routen nur einmal zeigen
+    const uniq = []; for (const r of done) { const own = new Set(r.arcs.map(a => a >> 1)); if (uniq.some(u => { let same = 0, all = 0; for (const a of u.arcs) { all += net.al[a]; if (own.has(a >> 1)) same += net.al[a]; } return same > 0.8 * all; })) continue; uniq.push(r); }
+    return { list: uniq.slice(0, want), ms: now(), tested: cands.length, evals };
+  }
+  const plan = (net, o) => { const g = planG(net, o); let x; do x = g.next(); while (!x.done); return x.value; };
+  const nearRas = (R, q) => { const cx = (q[0] - R.x0) / R.cell | 0, cy = (q[1] - R.y0) / R.cell | 0; if (cx < 0 || cy < 0 || cx >= R.W || cy >= R.H) return 1e6; let m = Infinity; for (const d of R.D) m = Math.min(m, d[cy * R.W + cx]); return m; };
+
+  return { tidy, decodeTile, weight, build, localize, nearestPoint, raster, quick, follow, geometry, plan, planG, pose, prep, kind, TUNE, lonX, latY, xLon, yLat, Z, EXT, WORLD, BINS };
+})();
+// ===== NET END =====
+
+// ===== ENGINE START =====
+// Ablauf im Hintergrund (Web Worker, notfalls im Hauptfaden): Kacheln laden -> Netz bauen -> Routen suchen
+const Engine = (() => {
+  const D2R = Math.PI / 180, SRC = 'https://tiles.openfreemap.org/planet';
+  const PAR = 4, CAP = { A: 150, B: 230 }, CAP2 = 260;        // Regeln von OpenFreeMap: höchstens 4 Abrufe gleichzeitig, 3.000 Kacheln / 50 MB je Ladevorgang
+  const cache = new Map(), nets = new Map(); let tpl = null;
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  async function get(url, ms) { const c = new AbortController(), h = setTimeout(() => c.abort(), ms || 15000); try { return await fetch(url, { signal: c.signal }); } finally { clearTimeout(h); } }
+  async function template() {
+    if (tpl) return tpl; let err;
+    for (let i = 0; i < 2; i++) { try { const r = await get(SRC); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(); if (!j.tiles || !j.tiles[0]) throw new Error('TileJSON'); return tpl = j.tiles[0]; } catch (e) { err = e; await wait(700); } }
+    throw err;
+  }
+  async function unzip(buf) { const b = new Uint8Array(buf); if (b[0] !== 0x1f || b[1] !== 0x8b) return b; const s = new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))); return new Uint8Array(await s.arrayBuffer()); }
+  const tileW = (z, lat) => 40075016.686 * Math.cos(lat * D2R) / 2 ** z;
+  // Kacheln, die ein Kreis (Meter) bzw. ein Korridor um Linien berührt; nächstgelegene zuerst
+  function tilesDisc(z, c, rad, cap) {
+    const n = 2 ** z, fx = (c[1] + 180) / 360 * n, fy = Net.latY(c[0]) / Net.WORLD * n, w = tileW(z, c[0]), k = Math.ceil(rad / w) + 1, out = [];
+    for (let x = Math.floor(fx) - k; x <= Math.floor(fx) + k; x++) for (let y = Math.floor(fy) - k; y <= Math.floor(fy) + k; y++) { const dx = Math.max(x - fx, 0, fx - x - 1), dy = Math.max(y - fy, 0, fy - y - 1), d = Math.hypot(dx, dy) * w; if (d <= rad && y >= 0 && y < n) out.push([d, (x + n) % n, y]); }
+    out.sort((a, b) => a[0] - b[0]); return { list: out.slice(0, cap).map(t => [z, t[1], t[2]]), total: out.length };
+  }
+  function tilesAlong(z, lines, margin, cap) {
+    const n = 2 ** z, seen = new Set(), out = [];
+    for (const { ll } of lines) { const add = [], w = tileW(z, ll[0][0]), m = margin / w;
+      for (let i = 1; i < ll.length; i++) { const L = Core.plenLL([ll[i - 1], ll[i]]), s = Math.max(1, Math.ceil(L / 400)); for (let j = 0; j <= s; j++) { const la = ll[i - 1][0] + (ll[i][0] - ll[i - 1][0]) * j / s, lo = ll[i - 1][1] + (ll[i][1] - ll[i - 1][1]) * j / s, fx = (lo + 180) / 360 * n, fy = Net.latY(la) / Net.WORLD * n;
+          for (let x = Math.floor(fx - m); x <= Math.floor(fx + m); x++) for (let y = Math.floor(fy - m); y <= Math.floor(fy + m); y++) { const k = x + '/' + y; if (!seen.has(k)) { seen.add(k); add.push([z, x, y]); } } } }
+      if (out.length && out.length + add.length > cap) break; out.push(...add); }
+    return out;
+  }
+  async function load(tiles, on, alive) {
+    const url = await template(), need = tiles.filter(t => !cache.has(t.join('/'))); let done = 0, bad = 0, q = 0; on && on(0, need.length);
+    const one = async () => { while (q < need.length) { if (!alive()) throw new Error('stop'); const t = need[q++], k = t.join('/'); let ok = false;
+        for (let i = 0; i < 3 && !ok; i++) { try { const r = await get(url.replace('{z}', t[0]).replace('{x}', t[1]).replace('{y}', t[2])); if (r.status === 204 || r.status === 404) { cache.set(k, []); ok = true; break; } if (!r.ok) throw new Error('HTTP ' + r.status); const b = await unzip(await r.arrayBuffer()); cache.set(k, b.length ? Net.decodeTile(b, t[0], t[1], t[2]) : []); ok = true; } catch (e) { if (i < 2) await wait(500 * (i + 1)); } }
+        if (!ok) { bad++; if (bad > 4 && bad > need.length * 0.08) throw new Error('Kartendaten nicht erreichbar'); } done++; on && on(done, need.length); } };
+    await Promise.all(Array.from({ length: Math.min(PAR, need.length) }, one));
+    while (cache.size > 900) cache.delete(cache.keys().next().value);
+    const f = []; for (const t of tiles) for (const x of cache.get(t.join('/')) || []) f.push(x); return f;
+  }
+  const stepFor = km => Math.max(24, Math.min(70, km * 2));
+  function makeNet(feats, sport, km, c, key) { const old = nets.get(key); if (old) { Net.localize(old, c); return old; } const n = Net.build(feats, sport, stepFor(km)); if (!n || n.km < 15) throw new Error('Wegenetz zu dünn'); Net.localize(n, c); nets.set(key, n); while (nets.size > 3) nets.delete(nets.keys().next().value); return n; }
+  // größte Ausdehnung der Figur in Metern, wenn die Route km lang werden darf
+  function extent(shape, km) { const m = Net.pose(shape, km * 0.97 / 1.12, 0); let a = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of m) a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)]; return Math.hypot(a[2] - a[0], a[3] - a[1]); }
+  async function run(gen, alive) { let t = Date.now(); for (;;) { const x = gen.next(); if (x.done) return x.value; if (Date.now() - t > 40) { await new Promise(r => setTimeout(r, 0)); t = Date.now(); if (!alive()) throw new Error('stop'); } } }
+  // Netz für ein Gebiet: kleine Figuren direkt fein, große zuerst grob
+  async function area(o, on, alive) {
+    const zf = o.sport === 'rennrad' ? 13 : 14, ext = Math.max(...o.shapes.map(s => extent(s, o.km))), rad = (o.mode === 'B' ? o.reach * 1000 + ext : ext) * 0.96, cap = CAP[o.mode] || CAP.A, d = tilesDisc(zf, o.start, rad, cap), big = d.total > cap * 1.45;
+    if (!big) { const f = await load(d.list, on, alive); return { big, net: makeNet(f, o.sport, o.km, o.start, ['f', o.sport, stepFor(o.km), o.start, d.list.length].join()) }; }
+    let z = zf - 1; while (z > 11 && tilesDisc(z, o.start, rad, 1e9).total > CAP.A * 0.85) z--; const g = tilesDisc(z, o.start, rad, CAP.A), f = await load(g.list, on, alive);
+    return { big, zf, net: makeNet(f, o.sport, o.km, o.start, ['g', z, o.sport, stepFor(o.km), o.start, g.list.length].join()) };
+  }
+  // o: { shape, start, sport, km, mode, reach, rotFix, want, budget, flex }
+  async function route(o, post, alive) {
+    const P = Core.proj(o.start), out = r => { const shapeLL = r.shapeM.map(P.ll), e = r.route[0]; return { engine: 'netz', route: r.route, shapeLL, km: r.km, hm: null, fid: r.fid, avgM: r.avgM, p90M: r.p90M, rot: r.v.rot, kinds: r.kinds, flex: r.flex, shapeKm: r.shapeKm, routeShapeKm: r.km, entry: o.mode === 'B' ? e : null, entryKm: o.mode === 'B' ? Core.plenLL([o.start, e]) / 1000 : null, v: { rot: r.v.rot } }; };
+    const tl = (d, n) => post({ s: 'tiles', d, n }); let a = await area({ ...o, shapes: [o.shape] }, tl, alive);
+    const ghost = r => r && r.pts.filter((_, i) => i % 3 === 0).map(P.ll), base = { shape: o.shape, km: o.km, mode: o.mode, reach: o.reach, rotFix: o.rotFix, tune: o.flex === false ? { flex: 0.001 } : {} };
+    const st = (s, i, n, f, r) => post({ s, i, n, f, ll: s === 'search' ? ghost(r) : null });
+    let list;
+    if (!a.big) list = (await run(Net.planG(a.net, { ...base, want: o.want, budget: o.budget, onStep: st }), alive)).list;
+    else {
+      const c = (await run(Net.planG(a.net, { ...base, loose: true, want: 3, budget: o.budget * 0.5, onStep: st }), alive)).list; if (!c.length) throw new Error('Keine Route');
+      const tiles = tilesAlong(a.zf, c.map(r => ({ ll: r.shapeM.map(P.ll) })), Math.max(900, 0.05 * c[0].diag), CAP2), f = await load(tiles, tl, alive), net = Net.localize(Net.build(f, o.sport, stepFor(o.km)), o.start);
+      // nur Lagen, deren Umgebung vollständig geladen ist
+      const have = new Set(tiles.map(t => t[1] + '/' + t[2])), n = 2 ** a.zf, inside = r => r.shapeM.map(P.ll).every(q => have.has(Math.floor((q[1] + 180) / 360 * n) + '/' + Math.floor(Net.latY(q[0]) / Net.WORLD * n)));
+      list = (await run(Net.planG(net, { ...base, init: c.filter(inside).map(r => r.v), want: Math.min(o.want, 2), budget: o.budget * 0.6, onStep: (s, i, n, f, r) => post({ s: 'polish', i, n, f }) }), alive)).list; if (!list.length) list = c;
+    }
+    if (!list.length) throw new Error('Keine Route'); return list.map(out);
+  }
+  // Figur-Check: jede Vorlage kurz auf dem geladenen Netz ausprobieren
+  async function check(o, post, alive) {
+    const a = await area(o, (d, n) => post({ s: 'tiles', d, n }), alive), scores = {}; let i = 0;
+    for (const k of o.keys) { post({ s: 'check', k, i: ++i, n: o.keys.length }); const r = (await run(Net.planG(a.net, { shape: o.shapes[i - 1], km: o.km, mode: o.mode, reach: o.reach, want: 1, K: 12, budget: o.budget }), alive)).list[0]; if (r) scores[k] = r.fid; }
+    return scores;
+  }
+  return { route, check, tilesDisc, tilesAlong, extent, SRC };
+})();
+// ===== ENGINE END =====
+
+</script>
+<script>
 // ===== OUTLINE START =====
 const Outline = (() => {
   // mask: Uint8Array w*h (1 = Figur). Behält nur die größte zusammenhängende Fläche (8er-Nachbarschaft)
@@ -989,28 +1482,32 @@ const Outline = (() => {
 })();
 // ===== OUTLINE END =====
 
-
 // ===== I18N START =====
 const I18N = {
   de: {
+    legendShape: 'Wunschfigur', legendRoute: 'Route',
+    p_tiles: 'Lade Wegenetz {i} von {n}',
+    p_fallback: 'Kartendaten nicht nutzbar – rechne über den Routing-Server …',
+    p_heights: 'Höhenmeter werden ergänzt …',
+    flexLbl: 'Figur darf sich anpassen – Proportionen ändern sich leicht, die typischen Merkmale bleiben',
+    f_kinds: '{a} % Straße/Asphalt · {b} % Wald- und Feldweg · {c} % Pfad oder ohne Angabe',
+    f_kindsTip: 'Pfade und Wege ohne Angabe können schmal oder zugewachsen sein – am besten vorher in Komoot oder Strava ansehen.',
+    sum_done: 'Fertig in {s} s.',
+    sum_server: ' Über den Routing-Server berechnet, weil die Kartendaten nicht nutzbar waren.',
+    err: 'Fehler',
+    chk_dur: 'ca. 20 s',
+    chk_none: 'Prüfung nicht möglich – die Kartendaten sind gerade nicht erreichbar.',
+    chk_note: 'Schnelle Schätzung – die Berechnung danach wird meist etwas besser.',
+    d_gruendlich: 'Gründlich (dauert länger)',
+    modeA_t: ' – Start = Ziel',
+    fine: 'Wegenetz: OpenFreeMap © OpenMapTiles, Daten von OpenStreetMap; je Gebiet werden einige MB geladen. Höhen: Valhalla (FOSSGIS). Reserve: Valhalla und BRouter. Ortssuche: Nominatim/Photon. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.',
     chk_title: 'geschätzte Formtreue an diesem Startpunkt',
-    chk_none: 'Prüfung nicht möglich – der Routing-Server antwortet nicht.',
-    chk_note: 'Grobe Schätzung für dieses Gebiet – die genaue Berechnung liegt meist etwas höher.',
     chk_pick: '{f} wählen',
     chk_best: 'Am besten passt hier: {f} (ca. {p} %).',
     chk_p: 'Prüfe {f} … ({i}/{n})',
-    chk_dur: 'ca. 30 s',
     chk_btn: 'Passende Figur für meinen Startpunkt finden',
     brNone: 'keine Route gefunden',
     brDown: 'nicht erreichbar',
-    sum_brerr: ' (BRouter: {e})',
-    sum_br: ' · davon BRouter {b}×',
-    f_engine: 'Dienst: {e}',
-    brsrv: 'Routing-Server (BRouter)',
-    e_brouter: 'Nur BRouter',
-    e_valhalla: 'Nur Valhalla',
-    e_auto: 'Automatisch – beide vergleichen',
-    engine: 'Routing-Dienst',
     apprName: 'Weg zum Einstieg',
     apprFail: 'Kein Weg gefunden – bitte selbst planen',
     apprLoading: 'Weg wird berechnet …',
@@ -1018,9 +1515,8 @@ const I18N = {
     entryTip: 'Tipp: Aufzeichnung erst am Einstieg starten – dann zeigt Strava nur die Figur.',
     entryKm: 'Einstieg {km} km Luftlinie',
     entry: 'Einstieg',
-    p_start: 'Berechnung startet …', f_wpPlain: 'Wegpunkte (klassisch)', f_wpMeta: 'Wegpunkte (Umkreis)', osm: '© OpenStreetMap-Mitwirkende', langName: 'Deutsch', lang: 'Sprache', panel: 'Einstellungen', grab: 'Bereich vergrößern oder verkleinern',
+    p_start: 'Berechnung startet …', osm: '© OpenStreetMap-Mitwirkende', langName: 'Deutsch', lang: 'Sprache', panel: 'Einstellungen', grab: 'Bereich vergrößern oder verkleinern',
     searchPh: 'Startpunkt suchen', locate: 'Mein Standort', startChange: 'Startpunkt ändern', start: 'Start',
-    legendShape: 'Wunschfigur', legendRoute: 'Route',
     figure: 'Figur', shape_herz: 'Herz', shape_stern: 'Stern', shape_katze: 'Katze', shape_dino: 'Dino', shape_text: 'Text', shape_eigene: 'Eigene',
     textPh: 'Text, z. B. HI oder 2027', textAria: 'Text für die Strecke', loop: 'Als Runde: unten als Strich zurück zum Start', textHint: '2–5 Zeichen wirken am besten. Auch ♥ geht.',
     dropTitle: 'Bild hierher ziehen', dropSub: 'oder tippen · Einfügen mit Strg+V', emoPh: 'oder Emoji, z. B. 🦖', emoAria: 'Emoji oder Zeichen', cprevAria: 'Erkannter Umriss',
@@ -1029,49 +1525,47 @@ const I18N = {
     cBadFile: 'Bitte eine Bilddatei wählen (PNG, JPG, SVG, WebP …).', cReadErr: 'Das Bild konnte nicht gelesen werden.', cSaved: 'Gespeicherte Figur geladen. Neues Bild oder Emoji ersetzt sie.', customName: 'Eigene Figur',
     sport: 'Sportart', sport_gravel: 'Gravel', sport_mtb: 'MTB', sport_rennrad: 'Rennrad', sport_laufen: 'Laufen', sport_wandern: 'Wandern',
     maxLen: 'Maximale Länge', maxHm: 'Max. Höhenmeter',
-    precision: 'Genauigkeit', prec_glatt: 'Glatt', prec_ausgewogen: 'Ausgewogen', prec_genau: 'Genau',
-    precTxt_glatt: 'weniger Ecken, ruhige Linie', precTxt_ausgewogen: 'Mittelweg', precTxt_genau: 'Form zuerst, mehr Ecken',
-    more: 'Weitere Optionen', placement: 'Lage der Figur', modeA_b: 'Start liegt auf der Figur', modeA_t: ' – sauberste Zeichnung, Start = Ziel',
-    modeB_b: 'Figur im Umkreis', modeB_upto: ' – Einstieg bis ', modeB_t: ' km vom Start. Die Route enthält nur die Figur, den Weg zum Einstieg planst du selbst.', figKm: 'Figur {km} km',
-    calc: 'Berechnung', method: 'Methode', m_auto: 'Automatisch – beste von beiden', m_abgleich: 'Nur Kartenabgleich', m_wegpunkte: 'Nur Wegpunkte',
-    spurs: 'Abstecher entfernen – lieber gerade fahren, nur echte Spitzen der Figur bleiben',
-    depth: 'Suchtiefe', d_schnell: 'Schnell (empfohlen)', d_normal: 'Normal', d_gruendlich: 'Gründlich', nVar: 'Angezeigte Routen', rotFix: 'Feste Ausrichtung (Grad, leer = automatisch)',
-    tech: 'Technik', srv: 'Routing-Server (Valhalla)', chunk: 'Max. Punkte pro Server-Anfrage', chunkHint: 'technische Grenze, beeinflusst die Form nicht', pause: 'Pause zwischen Anfragen (ms)',
-    fine: 'Routing & Höhen: Valhalla-Server der FOSSGIS und BRouter (brouter.de), beide mit OpenStreetMap-Daten; Ortssuche: Nominatim/Photon – bitte fair nutzen. Kartendaten © OpenStreetMap-Mitwirkende. Route vor der Fahrt prüfen: Sperrungen und Privatwege kennt die Karte nicht immer.',
+    more: 'Weitere Optionen', placement: 'Lage der Figur', modeA_b: 'Start liegt auf der Figur', 
+    modeB_b: 'Figur im Umkreis', modeB_upto: ' – Einstieg bis ', modeB_t: ' km vom Start. Die Route enthält nur die Figur, den Weg zum Einstieg planst du selbst.', 
+    calc: 'Berechnung', 
+    depth: 'Suchtiefe', d_schnell: 'Schnell (empfohlen)', nVar: 'Angezeigte Routen', rotFix: 'Feste Ausrichtung (Grad, leer = automatisch)',
     results: 'Deine Routen', bestFirst: 'beste zuerst', importHint: 'Import: Strava (Web: Routen → GPX importieren), Komoot oder Garmin Connect.',
     go: 'Route zeichnen', goAgain: 'Neu zeichnen', cancel: 'Abbrechen', cancelling: 'Wird abgebrochen …',
     mapFail: 'Die Karte konnte nicht geladen werden. Meist wird die Datei dann nur in einer Vorschau geöffnet (Dateien-App, Mail, Messenger). Öffne sie über einen Link im Browser (Safari/Chrome) oder am Computer.',
     searching: 'Suche …', searchDown: 'Suche nicht erreichbar – tippe stattdessen auf die Karte.', noHits: 'Nichts gefunden.', geoDenied: 'Standort nicht freigegeben – suche einen Ort oder tippe auf die Karte.',
     hintPick: 'Wähle oben ein Bild oder Emoji.', hintLetter: 'Gib mindestens einen Buchstaben ein.',
     sizeHint: 'Figur ca. {w} × {h} km · Ausrichtung wird automatisch gesucht.', sizeTip: ' Tipp: ab 30–40 km werden Details gut erkennbar.', changed: 'Einstellungen geändert – neu zeichnen.',
-    p_search: 'Suche Ausrichtung {i} von {n}', p_best: ' · beste bisher {f} %', p_fine: 'Feinsuche {i} von {n}', p_polish: 'Feinschliff {i} von {n}', p_cmp: 'Vergleiche Methoden {i} von {n}',
-    sum_ok: '{n} Routen aus {m} geprüften Lagen.', sum_stop: 'Abgebrochen – {n} Route(n) fertig.', sum_none: 'Keine Route berechnet – siehe Hinweis oben.',
-    sum_wp: ' · Methode: Wegpunkte', sum_mix: ' · Kartenabgleich {a}×, Wegpunkte {w}×', sum_merr: ' (Abgleich: {e})',
+    p_search: 'Suche Ausrichtung {i} von {n}', p_best: ' · beste bisher {f} %', p_polish: 'Feinschliff {i} von {n}', 
+    sum_stop: 'Abgebrochen – {n} Route(n) fertig.', sum_none: 'Keine Route berechnet – siehe Hinweis oben.',
     tooShort: 'Route viel zu kurz ({km} km) – verworfen', incomplete: 'Abgleich unvollständig ({p} % der Figur)',
     noRoute: 'Keine Route möglich', routeN: 'Route {n}', bestTag: 'Beste Wahl', tooLong: 'zu lang', tooHigh: 'zu viele hm', fidTitle: 'Formtreue',
-    f_avg: 'Ø {m} m neben der Figur', f_p90: '90 % unter {m} m', f_p90title: '90 % der Strecke liegen näher an der Figur', f_rot: 'Ausrichtung {r}°',
-    f_match: 'Kartenabgleich', f_stages: ' in {n} Etappen', f_tail: ', Rest {p} % per Wegpunkte', f_wp: 'Wegpunkte', f_other: 'andere Methode: {f} %', f_adj: 'Größe angepasst',
-    f_spurs1: '1 Umweg entfernt', f_spursN: '{n} Umwege entfernt', gpx: 'GPX herunterladen',
+    f_avg: 'Ø {m} m neben der Figur', f_p90: '90 % unter {m} m', f_p90title: '90 % der Strecke liegen näher an der Figur', 
+gpx: 'GPX herunterladen',
   },
   en: {
+    legendShape: 'Target shape', legendRoute: 'Route',
+    p_tiles: 'Loading path network {i} of {n}',
+    p_fallback: 'Map data not usable – using the routing server …',
+    p_heights: 'Adding elevation …',
+    flexLbl: 'Shape may adapt – proportions change slightly, the typical features stay',
+    f_kinds: '{a} % road/asphalt · {b} % forest and farm track · {c} % trail or unspecified',
+    f_kindsTip: 'Trails and unspecified paths can be narrow or overgrown – have a look in Komoot or Strava first.',
+    sum_done: 'Done in {s} s.',
+    sum_server: ' Calculated by the routing server because the map data was not usable.',
+    err: 'Error',
+    chk_dur: 'approx. 20 s',
+    chk_none: 'Check not possible – the map data is not reachable right now.',
+    chk_note: 'Quick estimate – the full calculation usually scores a little higher.',
+    d_gruendlich: 'Thorough (takes longer)',
+    modeA_t: ' – start = finish',
+    fine: 'Path network: OpenFreeMap © OpenMapTiles, data from OpenStreetMap; a few MB are loaded per area. Elevation: Valhalla (FOSSGIS). Backup: Valhalla and BRouter. Place search: Nominatim/Photon. Check the route before you go: the map does not always know about closures and private roads.',
     chk_title: 'estimated shape accuracy at this start point',
-    chk_none: 'Check not possible – the routing server is not responding.',
-    chk_note: 'Rough estimate for this area – the full calculation usually scores a little higher.',
     chk_pick: 'Choose {f}',
     chk_best: 'Best fit here: {f} (approx. {p} %).',
     chk_p: 'Checking {f} … ({i}/{n})',
-    chk_dur: 'approx. 30 s',
     chk_btn: 'Find the best shape for my start point',
     brNone: 'no route found',
     brDown: 'not reachable',
-    sum_brerr: ' (BRouter: {e})',
-    sum_br: ' · of which BRouter {b}×',
-    f_engine: 'Service: {e}',
-    brsrv: 'Routing server (BRouter)',
-    e_brouter: 'BRouter only',
-    e_valhalla: 'Valhalla only',
-    e_auto: 'Automatic – compare both',
-    engine: 'Routing service',
     apprName: 'Way to entry point',
     apprFail: 'No way found – please plan it yourself',
     apprLoading: 'Calculating …',
@@ -1079,9 +1573,8 @@ const I18N = {
     entryTip: 'Tip: start recording at the entry point – then Strava shows only the shape.',
     entryKm: 'entry {km} km as the crow flies',
     entry: 'Entry point',
-    p_start: 'Starting calculation …', f_wpPlain: 'Waypoints (classic)', f_wpMeta: 'Waypoints (radius)', osm: '© OpenStreetMap contributors', langName: 'English', lang: 'Language', panel: 'Settings', grab: 'Expand or collapse panel',
+    p_start: 'Starting calculation …', osm: '© OpenStreetMap contributors', langName: 'English', lang: 'Language', panel: 'Settings', grab: 'Expand or collapse panel',
     searchPh: 'Search start point', locate: 'My location', startChange: 'Change start point', start: 'Start',
-    legendShape: 'Target shape', legendRoute: 'Route',
     figure: 'Shape', shape_herz: 'Heart', shape_stern: 'Star', shape_katze: 'Cat', shape_dino: 'Dino', shape_text: 'Text', shape_eigene: 'Custom',
     textPh: 'Text, e.g. HI or 2027', textAria: 'Text for the route', loop: 'As a loop: return to start along an underline', textHint: '2–5 characters work best. ♥ works too.',
     dropTitle: 'Drag an image here', dropSub: 'or tap · paste with Ctrl+V', emoPh: 'or emoji, e.g. 🦖', emoAria: 'Emoji or character', cprevAria: 'Detected outline',
@@ -1090,49 +1583,47 @@ const I18N = {
     cBadFile: 'Please choose an image file (PNG, JPG, SVG, WebP …).', cReadErr: 'The image could not be read.', cSaved: 'Saved shape loaded. A new image or emoji replaces it.', customName: 'Custom shape',
     sport: 'Sport', sport_gravel: 'Gravel', sport_mtb: 'MTB', sport_rennrad: 'Road', sport_laufen: 'Running', sport_wandern: 'Hiking',
     maxLen: 'Maximum distance', maxHm: 'Max. elevation gain (m)',
-    precision: 'Precision', prec_glatt: 'Smooth', prec_ausgewogen: 'Balanced', prec_genau: 'Precise',
-    precTxt_glatt: 'fewer corners, calm line', precTxt_ausgewogen: 'middle ground', precTxt_genau: 'shape first, more corners',
-    more: 'More options', placement: 'Shape position', modeA_b: 'Start is on the shape', modeA_t: ' – cleanest drawing, start = finish',
-    modeB_b: 'Shape nearby', modeB_upto: ' – entry point up to ', modeB_t: ' km from the start. The route contains only the shape; you plan the way to the entry point yourself.', figKm: 'shape {km} km',
-    calc: 'Calculation', method: 'Method', m_auto: 'Automatic – best of both', m_abgleich: 'Map matching only', m_wegpunkte: 'Waypoints only',
-    spurs: 'Remove detours – ride straighter, keep only real tips of the shape',
-    depth: 'Search depth', d_schnell: 'Fast (recommended)', d_normal: 'Normal', d_gruendlich: 'Thorough', nVar: 'Routes shown', rotFix: 'Fixed orientation (degrees, empty = automatic)',
-    tech: 'Technical', srv: 'Routing server (Valhalla)', chunk: 'Max. points per server request', chunkHint: 'technical limit, does not affect the shape', pause: 'Pause between requests (ms)',
-    fine: 'Routing & elevation: FOSSGIS Valhalla server and BRouter (brouter.de), both using OpenStreetMap data; place search: Nominatim/Photon – please use fairly. Map data © OpenStreetMap contributors. Check the route before you go: the map does not always know about closures and private roads.',
+    more: 'More options', placement: 'Shape position', modeA_b: 'Start is on the shape', 
+    modeB_b: 'Shape nearby', modeB_upto: ' – entry point up to ', modeB_t: ' km from the start. The route contains only the shape; you plan the way to the entry point yourself.', 
+    calc: 'Calculation', 
+    depth: 'Search depth', d_schnell: 'Fast (recommended)', nVar: 'Routes shown', rotFix: 'Fixed orientation (degrees, empty = automatic)',
     results: 'Your routes', bestFirst: 'best first', importHint: 'Import: Strava (web: Routes → import GPX), Komoot or Garmin Connect.',
     go: 'Draw route', goAgain: 'Draw again', cancel: 'Cancel', cancelling: 'Cancelling …',
     mapFail: 'The map could not be loaded. This usually happens when the file is only opened in a preview (Files app, mail, messenger). Open it via a link in your browser (Safari/Chrome) or on a computer.',
     searching: 'Searching …', searchDown: 'Search unavailable – tap the map instead.', noHits: 'Nothing found.', geoDenied: 'Location not allowed – search for a place or tap the map.',
     hintPick: 'Choose an image or emoji above.', hintLetter: 'Enter at least one letter.',
     sizeHint: 'Shape approx. {w} × {h} km · orientation is found automatically.', sizeTip: ' Tip: details become clear from about 30–40 km.', changed: 'Settings changed – draw again.',
-    p_search: 'Finding orientation {i} of {n}', p_best: ' · best so far {f} %', p_fine: 'Fine-tuning {i} of {n}', p_polish: 'Finishing {i} of {n}', p_cmp: 'Comparing methods {i} of {n}',
-    sum_ok: '{n} routes from {m} tested positions.', sum_stop: 'Cancelled – {n} route(s) done.', sum_none: 'No route calculated – see note above.',
-    sum_wp: ' · method: waypoints', sum_mix: ' · map matching {a}×, waypoints {w}×', sum_merr: ' (matching: {e})',
+    p_search: 'Finding orientation {i} of {n}', p_best: ' · best so far {f} %', p_polish: 'Finishing {i} of {n}', 
+    sum_stop: 'Cancelled – {n} route(s) done.', sum_none: 'No route calculated – see note above.',
     tooShort: 'Route far too short ({km} km) – discarded', incomplete: 'Matching incomplete ({p} % of the shape)',
     noRoute: 'No route possible', routeN: 'Route {n}', bestTag: 'Best choice', tooLong: 'too long', tooHigh: 'too much climbing', fidTitle: 'Shape accuracy',
-    f_avg: 'avg. {m} m off the shape', f_p90: '90 % within {m} m', f_p90title: '90 % of the route is closer to the shape than this', f_rot: 'Orientation {r}°',
-    f_match: 'Map matching', f_stages: ' in {n} stages', f_tail: ', remaining {p} % by waypoints', f_wp: 'Waypoints', f_other: 'other method: {f} %', f_adj: 'Size adjusted',
-    f_spurs1: '1 detour removed', f_spursN: '{n} detours removed', gpx: 'Download GPX',
+    f_avg: 'avg. {m} m off the shape', f_p90: '90 % within {m} m', f_p90title: '90 % of the route is closer to the shape than this', 
+gpx: 'Download GPX',
   },
   fr: {
+    legendShape: 'Forme souhaitée', legendRoute: 'Itinéraire',
+    p_tiles: 'Chargement du réseau {i} sur {n}',
+    p_fallback: 'Données cartographiques inutilisables – calcul via le serveur de routage …',
+    p_heights: 'Ajout du dénivelé …',
+    flexLbl: 'La figure peut s’adapter – les proportions changent un peu, les traits typiques restent',
+    f_kinds: '{a} % route/asphalte · {b} % chemin forestier ou agricole · {c} % sentier ou non précisé',
+    f_kindsTip: 'Les sentiers et chemins non précisés peuvent être étroits ou envahis – à vérifier avant dans Komoot ou Strava.',
+    sum_done: 'Terminé en {s} s.',
+    sum_server: ' Calculé par le serveur de routage, les données cartographiques étant inutilisables.',
+    err: 'Erreur',
+    chk_dur: 'env. 20 s',
+    chk_none: 'Test impossible – les données cartographiques sont inaccessibles pour le moment.',
+    chk_note: 'Estimation rapide – le calcul complet obtient souvent un peu plus.',
+    d_gruendlich: 'Approfondi (plus long)',
+    modeA_t: ' – départ = arrivée',
+    fine: 'Réseau : OpenFreeMap © OpenMapTiles, données OpenStreetMap ; quelques Mo sont chargés par zone. Dénivelé : Valhalla (FOSSGIS). Secours : Valhalla et BRouter. Recherche de lieux : Nominatim/Photon. Vérifiez l’itinéraire avant de partir : la carte ne connaît pas toujours les fermetures et chemins privés.',
     chk_title: 'fidélité estimée à ce point de départ',
-    chk_none: 'Test impossible – le serveur de routage ne répond pas.',
-    chk_note: 'Estimation approximative pour cette zone – le calcul complet obtient souvent un peu plus.',
     chk_pick: 'Choisir : {f}',
     chk_best: 'Meilleur choix ici : {f} (env. {p} %).',
     chk_p: 'Test : {f} … ({i}/{n})',
-    chk_dur: 'env. 30 s',
     chk_btn: 'Trouver la figure idéale pour mon départ',
     brNone: 'aucun itinéraire trouvé',
     brDown: 'inaccessible',
-    sum_brerr: ' (BRouter : {e})',
-    sum_br: ' · dont BRouter {b}×',
-    f_engine: 'Service : {e}',
-    brsrv: 'Serveur de routage (BRouter)',
-    e_brouter: 'BRouter uniquement',
-    e_valhalla: 'Valhalla uniquement',
-    e_auto: 'Automatique – comparer les deux',
-    engine: 'Service de routage',
     apprName: 'Trajet vers le point d’entrée',
     apprFail: 'Aucun trajet trouvé – à planifier toi-même',
     apprLoading: 'Calcul en cours…',
@@ -1140,9 +1631,8 @@ const I18N = {
     entryTip: 'Astuce : lance l’enregistrement au point d’entrée – Strava n’affichera que la figure.',
     entryKm: 'entrée à {km} km à vol d’oiseau',
     entry: 'Point d’entrée',
-    p_start: 'Démarrage du calcul…', f_wpPlain: 'Points de passage (classique)', f_wpMeta: 'Points de passage (rayon)', osm: '© les contributeurs d’OpenStreetMap', langName: 'Français', lang: 'Langue', panel: 'Réglages', grab: 'Agrandir ou réduire le panneau',
+    p_start: 'Démarrage du calcul…', osm: '© les contributeurs d’OpenStreetMap', langName: 'Français', lang: 'Langue', panel: 'Réglages', grab: 'Agrandir ou réduire le panneau',
     searchPh: 'Chercher un départ', locate: 'Ma position', startChange: 'Changer le point de départ', start: 'Départ',
-    legendShape: 'Forme souhaitée', legendRoute: 'Itinéraire',
     figure: 'Figure', shape_herz: 'Cœur', shape_stern: 'Étoile', shape_katze: 'Chat', shape_dino: 'Dino', shape_text: 'Texte', shape_eigene: 'Personnalisée',
     textPh: 'Texte, p. ex. HI ou 2027', textAria: 'Texte pour l’itinéraire', loop: 'En boucle : retour au départ par un trait en dessous', textHint: '2 à 5 caractères donnent le meilleur résultat. ♥ fonctionne aussi.',
     dropTitle: 'Glissez une image ici', dropSub: 'ou touchez · coller avec Ctrl+V', emoPh: 'ou émoji, p. ex. 🦖', emoAria: 'Émoji ou caractère', cprevAria: 'Contour détecté',
@@ -1151,49 +1641,47 @@ const I18N = {
     cBadFile: 'Veuillez choisir un fichier image (PNG, JPG, SVG, WebP…).', cReadErr: 'Impossible de lire l’image.', cSaved: 'Forme enregistrée chargée. Une nouvelle image ou un émoji la remplace.', customName: 'Forme personnalisée',
     sport: 'Sport', sport_gravel: 'Gravel', sport_mtb: 'VTT', sport_rennrad: 'Route', sport_laufen: 'Course', sport_wandern: 'Rando',
     maxLen: 'Distance maximale', maxHm: 'Dénivelé max. (m)',
-    precision: 'Précision', prec_glatt: 'Fluide', prec_ausgewogen: 'Équilibré', prec_genau: 'Précis',
-    precTxt_glatt: 'moins d’angles, tracé calme', precTxt_ausgewogen: 'compromis', precTxt_genau: 'la forme d’abord, plus d’angles',
-    more: 'Plus d’options', placement: 'Position de la figure', modeA_b: 'Le départ est sur la figure', modeA_t: ' – tracé le plus net, départ = arrivée',
-    modeB_b: 'Figure dans les environs', modeB_upto: ' – point d’entrée jusqu’à ', modeB_t: ' km du départ. L’itinéraire ne contient que la figure ; tu planifies toi-même le trajet jusqu’au point d’entrée.', figKm: 'figure {km} km',
-    calc: 'Calcul', method: 'Méthode', m_auto: 'Automatique – le meilleur des deux', m_abgleich: 'Map-matching uniquement', m_wegpunkte: 'Points de passage uniquement',
-    spurs: 'Supprimer les détours – rouler plus droit, ne garder que les vraies pointes de la figure',
-    depth: 'Profondeur de recherche', d_schnell: 'Rapide (recommandé)', d_normal: 'Normale', d_gruendlich: 'Approfondie', nVar: 'Itinéraires affichés', rotFix: 'Orientation fixe (degrés, vide = automatique)',
-    tech: 'Technique', srv: 'Serveur de routage (Valhalla)', chunk: 'Points max. par requête', chunkHint: 'limite technique, sans effet sur la forme', pause: 'Pause entre les requêtes (ms)',
-    fine: 'Routage et altitude : serveur Valhalla de FOSSGIS et BRouter (brouter.de), tous deux avec les données OpenStreetMap ; recherche de lieux : Nominatim/Photon – merci d’en faire un usage raisonnable. Données cartographiques © contributeurs OpenStreetMap. Vérifie l’itinéraire avant de partir : la carte ne connaît pas toujours les fermetures et chemins privés.',
+    more: 'Plus d’options', placement: 'Position de la figure', modeA_b: 'Le départ est sur la figure', 
+    modeB_b: 'Figure dans les environs', modeB_upto: ' – point d’entrée jusqu’à ', modeB_t: ' km du départ. L’itinéraire ne contient que la figure ; tu planifies toi-même le trajet jusqu’au point d’entrée.', 
+    calc: 'Calcul', 
+    depth: 'Profondeur de recherche', d_schnell: 'Rapide (recommandé)', nVar: 'Itinéraires affichés', rotFix: 'Orientation fixe (degrés, vide = automatique)',
     results: 'Vos itinéraires', bestFirst: 'les meilleurs d’abord', importHint: 'Import : Strava (web : Itinéraires → importer un GPX), Komoot ou Garmin Connect.',
     go: 'Tracer l’itinéraire', goAgain: 'Retracer', cancel: 'Annuler', cancelling: 'Annulation…',
     mapFail: 'La carte n’a pas pu être chargée. Cela arrive souvent quand le fichier est seulement ouvert en aperçu (app Fichiers, e-mail, messagerie). Ouvrez-le via un lien dans votre navigateur (Safari/Chrome) ou sur un ordinateur.',
     searching: 'Recherche…', searchDown: 'Recherche indisponible – touchez plutôt la carte.', noHits: 'Aucun résultat.', geoDenied: 'Position non autorisée – recherchez un lieu ou touchez la carte.',
     hintPick: 'Choisissez une image ou un émoji ci-dessus.', hintLetter: 'Saisissez au moins une lettre.',
     sizeHint: 'Figure env. {w} × {h} km · l’orientation est trouvée automatiquement.', sizeTip: ' Astuce : les détails deviennent lisibles à partir de 30–40 km.', changed: 'Paramètres modifiés – retracez.',
-    p_search: 'Recherche d’orientation {i} sur {n}', p_best: ' · meilleure jusqu’ici {f} %', p_fine: 'Affinage {i} sur {n}', p_polish: 'Finition {i} sur {n}', p_cmp: 'Comparaison des méthodes {i} sur {n}',
-    sum_ok: '{n} itinéraires sur {m} positions testées.', sum_stop: 'Annulé – {n} itinéraire(s) prêt(s).', sum_none: 'Aucun itinéraire calculé – voir la remarque ci-dessus.',
-    sum_wp: ' · méthode : points de passage', sum_mix: ' · map-matching {a}×, points de passage {w}×', sum_merr: ' (map-matching : {e})',
+    p_search: 'Recherche d’orientation {i} sur {n}', p_best: ' · meilleure jusqu’ici {f} %', p_polish: 'Finition {i} sur {n}', 
+    sum_stop: 'Annulé – {n} itinéraire(s) prêt(s).', sum_none: 'Aucun itinéraire calculé – voir la remarque ci-dessus.',
     tooShort: 'Itinéraire beaucoup trop court ({km} km) – écarté', incomplete: 'Map-matching incomplet ({p} % de la figure)',
     noRoute: 'Aucun itinéraire possible', routeN: 'Itinéraire {n}', bestTag: 'Meilleur choix', tooLong: 'trop long', tooHigh: 'trop de dénivelé', fidTitle: 'Fidélité à la forme',
-    f_avg: 'moy. {m} m hors de la figure', f_p90: '90 % à moins de {m} m', f_p90title: '90 % de l’itinéraire est plus proche de la figure', f_rot: 'Orientation {r}°',
-    f_match: 'Map-matching', f_stages: ' en {n} étapes', f_tail: ', reste {p} % par points de passage', f_wp: 'Points de passage', f_other: 'autre méthode : {f} %', f_adj: 'Taille ajustée',
-    f_spurs1: '1 détour supprimé', f_spursN: '{n} détours supprimés', gpx: 'Télécharger le GPX',
+    f_avg: 'moy. {m} m hors de la figure', f_p90: '90 % à moins de {m} m', f_p90title: '90 % de l’itinéraire est plus proche de la figure', 
+gpx: 'Télécharger le GPX',
   },
   it: {
+    legendShape: 'Figura desiderata', legendRoute: 'Percorso',
+    p_tiles: 'Carico la rete {i} di {n}',
+    p_fallback: 'Dati cartografici non utilizzabili – calcolo tramite il server di routing …',
+    p_heights: 'Aggiungo il dislivello …',
+    flexLbl: 'La figura può adattarsi – le proporzioni cambiano un po’, i tratti tipici restano',
+    f_kinds: '{a} % strada/asfalto · {b} % strada forestale o sterrata · {c} % sentiero o non specificato',
+    f_kindsTip: 'I sentieri e i percorsi non specificati possono essere stretti o invasi dalla vegetazione – meglio controllarli prima su Komoot o Strava.',
+    sum_done: 'Pronto in {s} s.',
+    sum_server: ' Calcolato dal server di routing perché i dati cartografici non erano utilizzabili.',
+    err: 'Errore',
+    chk_dur: 'ca. 20 s',
+    chk_none: 'Verifica non possibile – i dati cartografici non sono raggiungibili al momento.',
+    chk_note: 'Stima rapida – il calcolo completo di solito ottiene un po’ di più.',
+    d_gruendlich: 'Approfondito (più lento)',
+    modeA_t: ' – partenza = arrivo',
+    fine: 'Rete: OpenFreeMap © OpenMapTiles, dati OpenStreetMap; per ogni zona vengono caricati alcuni MB. Dislivello: Valhalla (FOSSGIS). Riserva: Valhalla e BRouter. Ricerca luoghi: Nominatim/Photon. Controlla il percorso prima di partire: la mappa non conosce sempre chiusure e strade private.',
     chk_title: 'fedeltà stimata in questo punto di partenza',
-    chk_none: 'Verifica non possibile – il server di routing non risponde.',
-    chk_note: 'Stima approssimativa per questa zona – il calcolo completo di solito ottiene un po’ di più.',
     chk_pick: 'Scegli {f}',
     chk_best: 'Qui funziona meglio: {f} (ca. {p} %).',
     chk_p: 'Verifico {f} … ({i}/{n})',
-    chk_dur: 'ca. 30 s',
     chk_btn: 'Trova la figura migliore per la mia partenza',
     brNone: 'nessun percorso trovato',
     brDown: 'non raggiungibile',
-    sum_brerr: ' (BRouter: {e})',
-    sum_br: ' · di cui BRouter {b}×',
-    f_engine: 'Servizio: {e}',
-    brsrv: 'Server di routing (BRouter)',
-    e_brouter: 'Solo BRouter',
-    e_valhalla: 'Solo Valhalla',
-    e_auto: 'Automatico – confronta entrambi',
-    engine: 'Servizio di routing',
     apprName: 'Tragitto all’ingresso',
     apprFail: 'Nessun tragitto trovato – pianificalo tu',
     apprLoading: 'Calcolo in corso…',
@@ -1201,9 +1689,8 @@ const I18N = {
     entryTip: 'Consiglio: avvia la registrazione al punto d’ingresso – così Strava mostra solo la figura.',
     entryKm: 'ingresso a {km} km in linea d’aria',
     entry: 'Punto d’ingresso',
-    p_start: 'Avvio del calcolo…', f_wpPlain: 'Waypoint (classico)', f_wpMeta: 'Waypoint (raggio)', osm: '© contributori di OpenStreetMap', langName: 'Italiano', lang: 'Lingua', panel: 'Impostazioni', grab: 'Espandi o riduci il pannello',
+    p_start: 'Avvio del calcolo…', osm: '© contributori di OpenStreetMap', langName: 'Italiano', lang: 'Lingua', panel: 'Impostazioni', grab: 'Espandi o riduci il pannello',
     searchPh: 'Cerca partenza', locate: 'La mia posizione', startChange: 'Cambia punto di partenza', start: 'Partenza',
-    legendShape: 'Figura desiderata', legendRoute: 'Percorso',
     figure: 'Figura', shape_herz: 'Cuore', shape_stern: 'Stella', shape_katze: 'Gatto', shape_dino: 'Dino', shape_text: 'Testo', shape_eigene: 'Personalizzata',
     textPh: 'Testo, es. HI o 2027', textAria: 'Testo per il percorso', loop: 'Ad anello: ritorno al via con una linea sotto', textHint: '2–5 caratteri rendono meglio. Funziona anche ♥.',
     dropTitle: 'Trascina qui un’immagine', dropSub: 'oppure tocca · incolla con Ctrl+V', emoPh: 'o emoji, es. 🦖', emoAria: 'Emoji o carattere', cprevAria: 'Contorno rilevato',
@@ -1212,29 +1699,22 @@ const I18N = {
     cBadFile: 'Scegli un file immagine (PNG, JPG, SVG, WebP …).', cReadErr: 'Impossibile leggere l’immagine.', cSaved: 'Figura salvata caricata. Una nuova immagine o emoji la sostituisce.', customName: 'Figura personalizzata',
     sport: 'Sport', sport_gravel: 'Gravel', sport_mtb: 'MTB', sport_rennrad: 'Strada', sport_laufen: 'Corsa', sport_wandern: 'Trekking',
     maxLen: 'Distanza massima', maxHm: 'Dislivello max. (m)',
-    precision: 'Precisione', prec_glatt: 'Fluido', prec_ausgewogen: 'Bilanciato', prec_genau: 'Preciso',
-    precTxt_glatt: 'meno angoli, linea tranquilla', precTxt_ausgewogen: 'via di mezzo', precTxt_genau: 'prima la forma, più angoli',
-    more: 'Altre opzioni', placement: 'Posizione della figura', modeA_b: 'La partenza è sulla figura', modeA_t: ' – disegno più pulito, partenza = arrivo',
-    modeB_b: 'Figura nei dintorni', modeB_upto: ' – ingresso fino a ', modeB_t: ' km dalla partenza. Il percorso contiene solo la figura; il tragitto fino all’ingresso lo pianifichi tu.', figKm: 'figura {km} km',
-    calc: 'Calcolo', method: 'Metodo', m_auto: 'Automatico – il migliore dei due', m_abgleich: 'Solo map matching', m_wegpunkte: 'Solo waypoint',
-    spurs: 'Rimuovi deviazioni – percorso più dritto, restano solo le vere punte della figura',
-    depth: 'Profondità di ricerca', d_schnell: 'Veloce (consigliato)', d_normal: 'Normale', d_gruendlich: 'Approfondita', nVar: 'Percorsi mostrati', rotFix: 'Orientamento fisso (gradi, vuoto = automatico)',
-    tech: 'Tecnica', srv: 'Server di routing (Valhalla)', chunk: 'Punti max. per richiesta', chunkHint: 'limite tecnico, non influisce sulla forma', pause: 'Pausa tra le richieste (ms)',
-    fine: 'Routing e quote: server Valhalla di FOSSGIS e BRouter (brouter.de), entrambi con dati OpenStreetMap; ricerca luoghi: Nominatim/Photon – usare con moderazione. Dati cartografici © contributori di OpenStreetMap. Controlla il percorso prima di partire: la mappa non conosce sempre chiusure e strade private.',
+    more: 'Altre opzioni', placement: 'Posizione della figura', modeA_b: 'La partenza è sulla figura', 
+    modeB_b: 'Figura nei dintorni', modeB_upto: ' – ingresso fino a ', modeB_t: ' km dalla partenza. Il percorso contiene solo la figura; il tragitto fino all’ingresso lo pianifichi tu.', 
+    calc: 'Calcolo', 
+    depth: 'Profondità di ricerca', d_schnell: 'Veloce (consigliato)', nVar: 'Percorsi mostrati', rotFix: 'Orientamento fisso (gradi, vuoto = automatico)',
     results: 'I tuoi percorsi', bestFirst: 'prima i migliori', importHint: 'Importa: Strava (web: Percorsi → importa GPX), Komoot o Garmin Connect.',
     go: 'Disegna percorso', goAgain: 'Ridisegna', cancel: 'Annulla', cancelling: 'Annullamento…',
     mapFail: 'Impossibile caricare la mappa. Di solito succede quando il file viene aperto solo in anteprima (app File, e-mail, messaggistica). Aprilo tramite un link nel browser (Safari/Chrome) o su un computer.',
     searching: 'Ricerca…', searchDown: 'Ricerca non disponibile – tocca la mappa.', noHits: 'Nessun risultato.', geoDenied: 'Posizione non consentita – cerca un luogo o tocca la mappa.',
     hintPick: 'Scegli un’immagine o un emoji sopra.', hintLetter: 'Inserisci almeno una lettera.',
     sizeHint: 'Figura circa {w} × {h} km · l’orientamento viene cercato automaticamente.', sizeTip: ' Suggerimento: i dettagli si vedono bene da 30–40 km.', changed: 'Impostazioni modificate – ridisegna.',
-    p_search: 'Ricerca orientamento {i} di {n}', p_best: ' · migliore finora {f} %', p_fine: 'Rifinitura {i} di {n}', p_polish: 'Finitura {i} di {n}', p_cmp: 'Confronto metodi {i} di {n}',
-    sum_ok: '{n} percorsi da {m} posizioni provate.', sum_stop: 'Annullato – {n} percorso/i pronto/i.', sum_none: 'Nessun percorso calcolato – vedi nota sopra.',
-    sum_wp: ' · metodo: waypoint', sum_mix: ' · map matching {a}×, waypoint {w}×', sum_merr: ' (map matching: {e})',
+    p_search: 'Ricerca orientamento {i} di {n}', p_best: ' · migliore finora {f} %', p_polish: 'Finitura {i} di {n}', 
+    sum_stop: 'Annullato – {n} percorso/i pronto/i.', sum_none: 'Nessun percorso calcolato – vedi nota sopra.',
     tooShort: 'Percorso troppo corto ({km} km) – scartato', incomplete: 'Map matching incompleto ({p} % della figura)',
     noRoute: 'Nessun percorso possibile', routeN: 'Percorso {n}', bestTag: 'Scelta migliore', tooLong: 'troppo lungo', tooHigh: 'troppo dislivello', fidTitle: 'Fedeltà alla forma',
-    f_avg: 'media {m} m fuori dalla figura', f_p90: '90 % entro {m} m', f_p90title: 'il 90 % del percorso è più vicino alla figura', f_rot: 'Orientamento {r}°',
-    f_match: 'Map matching', f_stages: ' in {n} tappe', f_tail: ', resto {p} % con waypoint', f_wp: 'Waypoint', f_other: 'altro metodo: {f} %', f_adj: 'Dimensione adattata',
-    f_spurs1: '1 deviazione rimossa', f_spursN: '{n} deviazioni rimosse', gpx: 'Scarica GPX',
+    f_avg: 'media {m} m fuori dalla figura', f_p90: '90 % entro {m} m', f_p90title: 'il 90 % del percorso è più vicino alla figura', 
+gpx: 'Scarica GPX',
   },
 };
 const LANGS = ['de', 'en', 'fr', 'it'];
@@ -1365,7 +1845,6 @@ const FIG = (() => {
   return { get, html: k => `<svg viewBox="0 0 48 40" aria-hidden="true">${get(k).svg}</svg>` };
 })();
 
-
 </script>
 <script>
 if (typeof L === 'undefined') {
@@ -1375,17 +1854,13 @@ if (typeof L !== 'undefined') {
 const $ = id => document.getElementById(id);
 const mobile = () => window.matchMedia('(max-width:760px)').matches;
 const KEY = 'gpsart.v1';
-const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, rotFix: null, custom: null, cdet: 60, spurs: true, method: 'auto', precision: 'genau', depth: 'schnell', n: 2, srv: 'https://valhalla1.openstreetmap.de', chunk: 10, pause: 1050, engine: 'auto', brsrv: 'https://brouter.de' };
+const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, rotFix: null, custom: null, cdet: 60, flex: true, depth: 'schnell', n: 2, v: 10 };
+// Reserve, falls die Kartendaten nicht ladbar sind: öffentliche Routing-Server (Valhalla liefert außerdem die Höhen)
+const SRV = { valhalla: 'https://valhalla1.openstreetmap.de', brouter: 'https://brouter.de', pause: 1050, chunk: 10 };
 let S = { ...def };
-try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
-if (!(S.chunk >= 2 && S.chunk <= 10)) S.chunk = 10;
-if (S.shape === 'kreis') S.shape = 'katze';   // Kreis wurde durch die Katze ersetzt
+try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in def) if (o[k] !== undefined) S[k] = o[k]; S.v = o.v || 0; S.lang = o.lang; } catch (e) {}
 if (!['herz', 'stern', 'katze', 'dino', 'text', 'eigene'].includes(S.shape)) S.shape = 'herz';
-if (!S.v || S.v < 5) { S.method = 'auto'; S.precision = S.precision || 'genau'; S.depth = 'schnell'; if (!(S.pause >= 1050)) S.pause = 1050; }
-if (!S.v || S.v < 6) { S.n = 2; S.v = 6; }   // neuer Standard: 2 Routen
-if (S.v < 7) { S.mode = 'A'; S.precision = 'ausgewogen'; if (S.depth !== 'normal' && S.depth !== 'gruendlich') S.depth = 'schnell'; S.v = 7; }   // Anfahrt einmalig zurücksetzen
-if (S.v < 8) { S.engine = 'auto'; S.brsrv = S.brsrv || def.brsrv; S.v = 8; }   // zweiter Routing-Dienst
-if (S.v < 9) { S.depth = 'schnell'; S.v = 9; }   // Suchtiefe einmalig auf Schnell: gleiche Route, deutlich kürzere Rechenzeit
+if (S.v < 10) { S.depth = 'schnell'; S.n = Math.min(4, Math.max(2, S.n || 2)); S.flex = true; S.v = 10; }   // neuer Routenfinder: alte Technik-Einstellungen entfallen
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 S.lang = LANG;
 const fmt = n => new Intl.NumberFormat(LANG, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
@@ -1393,9 +1868,25 @@ const fmt = n => new Intl.NumberFormat(LANG, { minimumFractionDigits: 1, maximum
 const shapeLabel = c => c.key === 'text' ? '„' + (c.textVal || '').trim() + '“' : c.key === 'eigene' ? (t('customName') + (S.custom && S.custom.name ? ' ' + S.custom.name : '')) : t('shape_' + c.key);
 let lastSum = null, lastC = null;
 const updateHint = () => preview(true);
-const sumText = () => { if (!lastSum) return ''; const { stop, okN, m, how: [wp, nA, me] } = lastSum;
-  const how = okN ? (wp ? t('sum_wp') : t('sum_mix', { a: nA, w: okN - nA }) + (nA === 0 && me ? t('sum_merr', { e: trErr(me).slice(0, 80) }) : '')) : '';
-  return (stop ? t('sum_stop', { n: okN }) : okN ? t('sum_ok', { n: okN, m }) : t('sum_none')) + how + (lastSum.nB ? t('sum_br', { b: lastSum.nB }) : '') + (lastSum.brErr ? t('sum_brerr', { e: trErr(lastSum.brErr).slice(0, 80) }) : ''); };
+const sumText = () => { if (!lastSum) return ''; const { stop, okN, s, server } = lastSum; return (stop ? t('sum_stop', { n: okN }) : okN ? t('sum_done', { n: okN, s }) : t('sum_none')) + (server && okN ? t('sum_server') : ''); };
+
+// ---------- Rechenkern im Hintergrund ----------
+const planner = (() => {
+  const MAIN = 'let cur=0;onmessage=async e=>{const{id,cmd,o}=e.data;if(cmd==="stop"){cur=0;return}cur=id;try{const r=await Engine[cmd](o,m=>postMessage({id,m}),()=>cur===id);postMessage({id,r})}catch(x){postMessage({id,e:String(x&&x.message||x)})}}';
+  let w = null, broken = false, ids = 0, job = null;
+  const local = j => Engine[j.cmd](j.o, m => { if (j.live) j.on(m); }, () => j.live).then(j.ok, j.no);   // Notlösung ohne Worker
+  const fail = () => { broken = true; w = null; if (job) { const j = job; job = null; local(j); } };
+  function boot() {
+    if (w || broken) return;
+    try { w = new Worker(URL.createObjectURL(new Blob([$('eng').textContent, '\n', MAIN], { type: 'text/javascript' })));
+      w.onmessage = e => { const d = e.data; if (!job || d.id !== job.id) return; if (d.m) return job.on(d.m); const j = job; job = null; if (d.e != null) j.no(new Error(d.e)); else j.ok(d.r); };
+      w.onerror = fail; } catch (e) { broken = true; w = null; }
+  }
+  return {
+    call(cmd, o, on) { boot(); return new Promise((ok, no) => { const j = { cmd, o, on, ok, no, id: ++ids, live: true }; if (!w) return local(j); job = j; try { w.postMessage({ id: j.id, cmd, o }); } catch (e) { fail(); } }); },
+    stop() { if (w) w.postMessage({ cmd: 'stop' }); if (job) { const j = job; job = null; j.live = false; j.no(new Error('stop')); } }
+  };
+})();
 
 // ---------- Bottom-Sheet (Handy) ----------
 const panel = $('panel');
@@ -1421,7 +1912,7 @@ const base = {
   'Rad (CyclOSM)': L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', { maxZoom: 20, attribution: t('osm') + ', CyclOSM' }),
   'Topo': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: t('osm') + ', SRTM | © OpenTopoMap' }),
 };
-base['Standard'].addTo(map); L.control.layers(base, null, { position: 'topright' }).addTo(map);
+base['Standard'].addTo(map); map.attributionControl.addAttribution('Routing: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>'); L.control.layers(base, null, { position: 'topright' }).addTo(map);
 { let ok = 0, bad = 0, switched = false;
   base['Standard'].on('tileload', () => ok++);
   base['Standard'].on('tileerror', () => { bad++; if (!ok && bad >= 3 && !switched) { switched = true; map.removeLayer(base['Standard']); base['Topo'].addTo(map); } }); }
@@ -1448,11 +1939,11 @@ $('searchForm').addEventListener('submit', async e => {
   const ul = $('hits'); ul.innerHTML = ''; const hintLi = k => { const li = document.createElement('li'); li.className = 'hint'; li.textContent = t(k); ul.append(li); }; hintLi('searching');
   let hits = null;
   try {
-    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=de&q=' + encodeURIComponent(q));
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=' + LANG + '&q=' + encodeURIComponent(q));
     const j = await r.json(); if (Array.isArray(j) && j.length) hits = j.map(h => ({ name: h.display_name, short: h.display_name.split(',').slice(0, 2).join(','), ll: [+h.lat, +h.lon] }));
   } catch (err) {}
   if (!hits) try {
-    const r = await fetch('https://photon.komoot.io/api/?limit=5&lang=de&q=' + encodeURIComponent(q));
+    const r = await fetch('https://photon.komoot.io/api/?limit=5' + (LANG === 'it' ? '' : '&lang=' + LANG) + '&q=' + encodeURIComponent(q));
     const j = await r.json();
     hits = (j.features || []).map(f => { const p = f.properties || {}, nm = [p.name, p.street && (p.street + (p.housenumber ? ' ' + p.housenumber : '')), p.postcode, p.city, p.country].filter(Boolean).join(', ');
       return { name: nm, short: [p.name || p.street, p.city].filter(Boolean).join(', '), ll: [f.geometry.coordinates[1], f.geometry.coordinates[0]] }; });
@@ -1480,9 +1971,9 @@ function miniPath(pts, W = 44, H = 32) {
   return 'M' + pts.map(([x, y]) => ((x - a[0]) * k + ox).toFixed(1) + ' ' + (H - ((y - a[1]) * k + oy)).toFixed(1)).join('L');
 }
 const PLUS = [[0, 1], [2, 1], [1, 1], [1, 2], [1, 0]];
-// Figur-Check: welche Vorlage passt am Startpunkt? (grobe Schätzung mit wenigen Anfragen)
+// Figur-Check: welche Vorlage passt am Startpunkt? (kurzer Probelauf auf dem geladenen Wegenetz)
 const FIT_SHAPES = ['herz', 'stern', 'katze', 'dino'];
-let fit = null, checking = false, checkStop = false;
+let fit = null, checking = null;
 const fitKey = () => JSON.stringify([S.start.map(v => +(+v).toFixed(4)), S.km, S.sport, S.mode, S.appr]);
 function renderChips() {
   const defs = [...Object.entries(Core.SHAPES).map(([k, s]) => [k, s.name, s.pts]), ['text', 'Text', Core.textShape('Ab', false).pts], ['eigene', 'Eigene', S.custom ? S.custom.pts : PLUS]];
@@ -1499,33 +1990,21 @@ function getShape() {
   return Core.SHAPES[S.shape];
 }
 
-function cfgFor(k) { return { shape: Core.SHAPES[k], start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, spurs: S.spurs !== false, precision: 'ausgewogen', method: 'wegpunkte', noHeights: true, coarse: true, plainWaypoints: true }; }
 async function figureCheck() {
-  if (checking) { checkStop = true; return; }
+  if (checking) { planner.stop(); return; }
   if (running) return;
-  checking = true; checkStop = false; $('fitBtn').classList.add('run'); $('fitNote').hidden = true;
-  const t0 = Date.now(), tick = () => { const s = Math.floor((Date.now() - t0) / 1000); $('statusTime').textContent = ' ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-  tick(); const timer = setInterval(tick, 1000);
-  // BRouter braucht nur eine Anfrage pro Figur; fällt er aus, wird mit Valhalla weitergeprüft
-  let cl = S.engine === 'valhalla' ? Core.client(S.srv, S.pause) : Core.brClient(S.brsrv || def.brsrv, S.pause, S.sport), brFails = 0;
-  const scores = {}, V = 3, N = FIT_SHAPES.length * V, d = detour || Core.SPORTS[S.sport].detour; let n = 0;
-  for (const k of FIT_SHAPES) {
-    const c = cfgFor(k);
-    for (const v of Core.variants(V, c.shape, c.mode, null)) {
-      if (checkStop) break;
-      const msg = t('chk_p', { f: t('shape_' + k), i: ++n, n: N });
-      $('fitBtn').innerHTML = `<span>${escapeHtml(msg)}</span> <small>${escapeHtml(t('cancel'))}</small>`; status(msg);
-      try { const r = await Core.runVariant(cl, c, v, d); if (r.km >= c.km * 0.3) scores[k] = Math.max(scores[k] || 0, r.fid); }
-      catch (e) { if (cl.engine === 'brouter' && ++brFails >= 2) cl = Core.client(S.srv, S.pause); }
-    }
-    if (checkStop) break;
-  }
-  clearInterval(timer); $('statusTime').textContent = ''; status('');
-  checking = false; $('fitBtn').classList.remove('run');
-  const ks = Object.keys(scores);
-  fit = ks.length ? { key: fitKey(), scores, best: ks.sort((a, b) => scores[b] - scores[a])[0] } : null;
+  let ready; checking = new Promise(r => { ready = r; });
+  const key = fitKey(), o = { keys: FIT_SHAPES, shapes: FIT_SHAPES.map(k => Core.SHAPES[k]), start: S.start.slice(), sport: S.sport, km: S.km, mode: S.mode, reach: S.appr, budget: 2600 };
+  $('fitBtn').classList.add('run'); $('fitNote').hidden = true;
+  const stopClock = clock(), show = msg => { $('fitBtn').innerHTML = `<span>${escapeHtml(msg)}</span> <small>${escapeHtml(t('cancel'))}</small>`; status(msg); };
+  show(t('p_start')); let scores = null, stopped = false;
+  try { scores = await planner.call('check', o, m => { if (m.s === 'tiles') { if (m.n) show(t('p_tiles', { i: m.d, n: m.n })); } else show(t('chk_p', { f: t('shape_' + m.k), i: m.i, n: m.n })); }); }
+  catch (e) { stopped = e.message === 'stop'; }
+  stopClock(); status(''); $('fitBtn').classList.remove('run'); checking = null; ready();
+  const ks = Object.keys(scores || {});
+  fit = ks.length ? { key, scores, best: ks.sort((a, b) => scores[b] - scores[a])[0] } : null;
   renderFit();
-  if (!ks.length && !checkStop) { $('fitNote').textContent = t('chk_none'); $('fitNote').hidden = false; }
+  if (!ks.length && !stopped) { $('fitNote').textContent = t('chk_none'); $('fitNote').hidden = false; }
 }
 function renderFit() {
   $('fitBtn').innerHTML = `<span>${escapeHtml(t('chk_btn'))}</span> <small>${escapeHtml(t('chk_dur'))}</small>`;
@@ -1554,18 +2033,12 @@ $('sports').onclick = e => { const b = e.target.closest('button'); if (!b) retur
 const pair = (n, r, key) => { const f = v => { S[key] = Math.max(0, +v || 0); $(n).value = S[key]; $(r).value = S[key]; save(); preview(); }; $(n).onchange = e => f(e.target.value); $(r).oninput = e => f(e.target.value); };
 pair('kmN', 'kmR', 'km'); pair('hmN', 'hmR', 'hm');
 $('rotFix').onchange = e => { const v = e.target.value.trim(); S.rotFix = v === '' || isNaN(+v) ? null : ((+v + 540) % 360 - 180); e.target.value = S.rotFix == null ? '' : S.rotFix; save(); preview(); };
-$('spurs').onchange = e => { S.spurs = e.target.checked; save(); };
-$('method').onchange = e => { S.method = e.target.value; save(); };
+$('flex').onchange = e => { S.flex = e.target.checked; save(); };
 
 document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => { S.mode = r.value; save(); preview(); });
 $('appr').onchange = e => { S.appr = Math.max(0.5, +e.target.value || 3); save(); preview(); };
 $('nVar').onchange = e => { S.n = +e.target.value; save(); };
 $('depth').onchange = e => { S.depth = e.target.value; save(); };
-$('srv').onchange = e => { S.srv = e.target.value.trim() || def.srv; save(); };
-$('brsrv').onchange = e => { S.brsrv = e.target.value.trim() || def.brsrv; save(); };
-$('engine').onchange = e => { S.engine = e.target.value; save(); };
-$('chunk').onchange = e => { S.chunk = Math.max(2, Math.min(10, +e.target.value || 10)); save(); };
-$('pause').onchange = e => { S.pause = Math.max(0, +e.target.value || 0); save(); };
 
 function syncUI() {
   document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.shape));
@@ -1573,14 +2046,14 @@ function syncUI() {
   $('textrow').hidden = S.shape !== 'text'; $('customRow').hidden = S.shape !== 'eigene'; $('txt').value = S.text; $('loop').checked = S.loop;
   for (const [n, r, k] of [['kmN', 'kmR', 'km'], ['hmN', 'hmR', 'hm']]) { $(n).value = S[k]; $(r).value = S[k]; }
   document.querySelector(`input[name=mode][value=${S.mode}]`).checked = true;
-  $('rotFix').value = S.rotFix == null ? '' : S.rotFix; $('spurs').checked = S.spurs !== false; $('method').value = ['auto', 'abgleich', 'wegpunkte'].includes(S.method) ? S.method : 'auto';
-  $('appr').value = S.appr; $('nVar').value = S.n; $('depth').value = ['schnell', 'normal', 'gruendlich'].includes(S.depth) ? S.depth : 'schnell'; $('srv').value = S.srv; $('brsrv').value = S.brsrv || def.brsrv; $('engine').value = ['auto', 'valhalla', 'brouter'].includes(S.engine) ? S.engine : 'auto'; $('chunk').value = S.chunk; $('pause').value = S.pause;
+  $('rotFix').value = S.rotFix == null ? '' : S.rotFix; $('flex').checked = S.flex !== false;
+  $('appr').value = S.appr; $('nVar').value = S.n; $('depth').value = S.depth === 'gruendlich' ? 'gruendlich' : 'schnell';
   $('startTxt').textContent = S.startName || '';
 }
 
 // ---------- Vorschau ----------
-let detour = null, running = false, stop = false, results = [], sel = -1, previewLL = null;
-function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, chunk: S.chunk, key: S.shape, textVal: S.text, spurs: S.spurs !== false, precision: 'ausgewogen', method: S.method === 'wegpunkte' ? 'wegpunkte' : 'abgleich', auto: S.method !== 'abgleich' && S.method !== 'wegpunkte' }; }
+let detour = 1.28, running = false, stop = false, results = [], sel = -1, previewLL = null;
+function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, key: S.shape, textVal: S.text }; }
 const status = t => { $('status').hidden = !t; $('statusTxt').textContent = t || ''; };
 function preview(onlyHint) {
   if (fit && fit.key !== fitKey()) renderFit();
@@ -1588,8 +2061,7 @@ function preview(onlyHint) {
   if (!onlyHint) shapeLayer.clearLayers();
   if (!onlyHint && !running && results.length) { results = []; sel = -1; routeLayer.clearLayers(); $('resSec').hidden = true; $('prog').textContent = t('changed'); $('barI').style.width = '0'; }
   if (!c) { $('sizeHint').textContent = t(S.shape === 'eigene' ? 'hintPick' : 'hintLetter'); return; }
-  const v = Core.variants(1, c.shape, c.mode, S.rotFix)[0], d = detour || Core.SPORTS[c.sport].detour;
-  const shapeKm = Math.max(1, c.km * 0.88 / d) * v.sc;
+  const v = Core.variants(1, c.shape, c.mode, S.rotFix)[0], shapeKm = Math.max(1, c.km * 0.97 / detour);
   const pl = Core.place({ shape: c.shape, start: c.start, shapeKm, rot: v.rot, f: v.f, mode: c.mode, dir: v.dir, dist: c.approachKm * (v.distF || 0) });
   if (!onlyHint) previewLL = pl.ll;
   if (!onlyHint) {
@@ -1642,119 +2114,71 @@ function startRunner() {
 function stopRunner() { cancelAnimationFrame(runner.raf); runner.raf = 0; if (runner.off) { runner.off(); runner.off = null; } if (runner.mk) { map.removeLayer(runner.mk); runner.mk = null; } }
 
 // ---------- Berechnung ----------
-const setGo = (txt, run) => { $('goTxt').textContent = txt; $('go').classList.toggle('run', !!run); };
+const setGo = (txt, run) => { $('goTxt').textContent = txt; $('go').classList.toggle('run', !!run); $('fitBtn').disabled = !!run; };
+function clock() { const t0 = Date.now(), f = () => { const s = Math.floor((Date.now() - t0) / 1000); $('statusTime').textContent = ' ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }; f(); const h = setInterval(f, 1000); return () => { clearInterval(h); $('statusTime').textContent = ''; }; }
+const bar = f => { $('barI').style.width = (Math.max(0.05, Math.min(1, f)) * 100).toFixed(0) + '%'; };
+const say = x => { $('prog').textContent = x; status(x); };
 $('go').onclick = async () => {
-  if (checking) return;
-  if (running) { stop = true; setGo(t('cancelling'), true); return; }
+  if (running) { stop = true; setGo(t('cancelling'), true); planner.stop(); return; }
   const c = cfg(); if (!c) { if (mobile()) setSheet('full'); return; }
-  running = true; stop = false; results = []; sel = -1; routeLayer.clearLayers(); candLayer.clearLayers(); renderRes(c);
+  running = true; stop = false;
+  if (checking) { const w = checking; planner.stop(); await w; }
+  results = []; sel = -1; routeLayer.clearLayers(); candLayer.clearLayers(); renderRes(c);
   setGo(t('cancel'), true); $('resSec').hidden = true; startRunner();
-  const tStart = Date.now(), clock = () => { const s = Math.floor((Date.now() - tStart) / 1000); $('statusTime').textContent = ' ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-  clock(); const ticker = setInterval(clock, 1000);
-  $('barI').style.width = '8%'; $('prog').textContent = t('p_start'); status(t('p_start'));
-  if (mobile()) setSheet('peek');
-  // Routing-Dienste: Valhalla (FOSSGIS) und BRouter; Automatik vergleicht beide bei den besten Lagen
-  const val = Core.client(S.srv, S.pause), br = Core.brClient(S.brsrv || def.brsrv, S.pause, c.sport);
-  const eng = ['valhalla', 'brouter'].includes(S.engine) ? S.engine : 'auto', cl = eng === 'brouter' ? br : val, fixed = S.rotFix != null;
-  const clOf = r => r.engine === 'brouter' ? br : val;
-  let brErr = null;
-  const wp = c.method === 'wegpunkte' || cl === br;
-  const DEPTH = { schnell: { M: 6, fine: 0, cmp: 2 }, normal: { M: 10, fine: 1, cmp: 2 }, gruendlich: { M: 16, fine: 2, cmp: 4 } }[S.depth] || { M: 6, fine: 0, cmp: 2 };
-  const M = fixed ? S.n : Math.max(S.n, DEPTH.M), vs = Core.variants(M, c.shape, c.mode, S.rotFix);
-  let d = Core.SPORTS[c.sport].detour; const ratios = [], lim = c.km, aim = lim * 0.92;
-  const KM = x => c.mode === 'B' ? x.routeShapeKm : x.km;   // Grenze gilt bei Anfahrt nur für die Figur
-  const learn = x => { ratios.push(x.routeShapeKm / x.shapeKm); d = Math.min(2.4, Math.max(1.05, ratios.reduce((a, b) => a + b, 0) / ratios.length)); detour = d; };
-  const bar = f => $('barI').style.width = (Math.max(0.08, Math.min(1, f)) * 100).toFixed(0) + '%';
-  const say = t => { $('prog').textContent = t; status(t); };
-  const ghost = r => L.polyline(r.route, { color: '#12343b', weight: 2, opacity: .28 }).addTo(candLayer);
-  // Phase 1: viele Ausrichtungen grob durchrechnen (ohne Höhen)
-  const pool = [], sc = { ...c, noHeights: true, coarse: true, plainWaypoints: true }, fine = { ...c, noHeights: true, coarse: false, plainWaypoints: true };
-  for (let i = 0; i < vs.length && !stop; i++) {
-    const best = pool.filter(x => !x.fail).reduce((m, x) => Math.max(m, x.fid), 0);
-    try {
-      const dUsed = d;
-      const r = await Core.runVariant(cl, sc, vs[i], dUsed, () => { bar(0.7 * i / vs.length); say(t('p_search', { i: i + 1, n: vs.length }) + (best ? t('p_best', { f: best }) : '')); });
-      r.dUsed = dUsed;
-      // Plausibilität: viel zu kurze Routen sind ein Zeichen für einen lückenhaften Abgleich -> verwerfen
-      if (KM(r) < lim * 0.4) throw new Error(t('tooShort', { km: fmt(KM(r)) }));
-      learn(r); pool.push(r); ghost(r);
-    } catch (err) { pool.push({ fail: String(err.message || err), v: vs[i] }); }
-    if (!wp && (cl.traceFails || 0) >= 2 && vs.length > Math.max(S.n, 8)) vs.length = Math.max(i + 1, Math.max(S.n, 8));
+  const t0 = Date.now(), stopClock = clock(); bar(0.05); say(t('p_start')); if (mobile()) setSheet('peek');
+  const deep = S.depth === 'gruendlich', keep = Math.min(4, S.n); let server = false, fail = null;
+  // 1. Eigener Routenfinder auf dem Wegenetz
+  try {
+    const list = await planner.call('route', { shape: { pts: c.shape.pts, closed: c.shape.closed, text: c.shape.text, zones: c.shape.zones }, start: c.start.slice(), sport: c.sport, km: c.km, mode: c.mode, reach: c.approachKm, rotFix: S.rotFix, flex: S.flex !== false, want: keep + 1, budget: (deep ? 30000 : 11000) * (c.km > 45 ? 1.4 : 1) }, m => {
+      if (m.s === 'tiles') { if (m.n) { bar(0.05 + 0.3 * m.d / m.n); say(t('p_tiles', { i: m.d, n: m.n })); } }
+      else if (m.s === 'search') { bar(0.35 + 0.3 * m.i / m.n); say(t('p_search', { i: m.i, n: m.n }) + (m.f ? t('p_best', { f: m.f }) : '')); if (m.ll) { L.polyline(m.ll, { color: '#12343b', weight: 2, opacity: .28 }).addTo(candLayer); const g = candLayer.getLayers(); if (g.length > 8) candLayer.removeLayer(g[0]); } }
+      else if (m.s === 'polish') { bar(0.65 + 0.3 * m.i / m.n); say(t('p_polish', { i: m.i, n: m.n }) + (m.f ? t('p_best', { f: m.f }) : '')); }
+    });
+    results = list; detour = Math.max(1.05, Math.min(1.9, list[0].routeShapeKm / list[0].shapeKm));
+  } catch (e) { fail = e.message; }
+  // 2. Reserve: öffentliche Routing-Server
+  if (!results.length && !stop) { server = true; say(t('p_fallback')); candLayer.clearLayers(); try { await serverRoutes(c, keep); } catch (e) { fail = e.message; } }
+  // 3. Höhenmeter
+  const val = Core.client(SRV.valhalla, SRV.pause); let touched = false;
+  if (results.length && !stop) {
+    $('resSec').hidden = false; const first = rankList(c)[0]; select(first, c, true); candLayer.clearLayers(); stopRunner(); say(t('p_heights'));
+    for (const r of results) { if (stop) break; if (r.hm == null) { await Core.addHeights(val, r); if (sel >= 0 && results[sel] !== first) touched = true; renderRes(c); } }
+    const cur = results[sel]; results = rankList(c).slice(0, keep); sel = results.indexOf(cur);
   }
-  // Rangfolge: Formtreue zuerst; Abzug nur, wenn die Route die Maximallänge überschreitet (kürzer ist in Ordnung)
-  const pre = x => x.fid - 60 * Math.max(0, KM(x) / lim - 1.05);
-  const ranked = () => pool.filter(x => !x.fail).sort((a, b) => pre(b) - pre(a));
-  // Phase 1b: die zwei besten Ausrichtungen fein nachdrehen (±15°)
-  if (!fixed && !c.shape.text) {
-    const seeds = ranked().slice(0, DEPTH.fine); let k = 0;
-    for (const s of seeds) for (const dr of [15, -15]) {
-      if (stop) break; k++;
-      try {
-        const r = await Core.runVariant(cl, sc, { ...s.v, rot: s.v.rot + dr }, s.dUsed, () => { bar(0.7 + 0.1 * k / 4); say(t('p_fine', { i: k, n: seeds.length * 2 })); });
-        r.dUsed = s.dUsed; if (KM(r) >= lim * 0.4) { learn(r); pool.push(r); ghost(r); }
-      } catch (e) { /* ignorieren */ }
-    }
-  }
-  const top = ranked().slice(0, S.n);
-  // Phase 2: beste Kandidaten in der Größe nachjustieren und Höhenmeter holen
-  for (let i = 0; i < top.length && !stop; i++) {
-    let r = top[i];
-    const step = () => { bar(0.8 + 0.2 * i / top.length); say(t('p_polish', { i: i + 1, n: top.length })); };
-    step();
-    // Automatik: dieselbe Lage zusätzlich mit Wegpunkten rechnen, die formtreuere Route gewinnt
-    if (r.coarse) {   // Vorauswahl war grob -> jetzt genau rechnen
-      try { const g = await Core.runVariant(clOf(r), { ...fine, method: 'wegpunkte' }, r.v, r.dUsed, step); if (KM(g) >= lim * 0.4) { g.dUsed = r.dUsed; r = g; } } catch (e) { /* grobe Version behalten */ }
-    }
-    // Automatik: dieselbe Lage mit den anderen Verfahren rechnen – die formtreueste Route gewinnt
-    if ((c.auto || eng === 'auto') && i < DEPTH.cmp) {
-      const have = r.engine === 'brouter' ? 'br' : r.method === 'abgleich' ? 'abgleich' : (r.wpStyle || 'plain');
-      // Valhalla-Verfahren nur bei Methode „Automatisch“; BRouter nur bei Dienst „Automatisch“
-      const alts = [[val, 'wegpunkte', true, 'plain'], [val, 'wegpunkte', false, 'meta'], [val, 'abgleich', true, 'abgleich'], [br, 'wegpunkte', true, 'br']]
-        .filter(([k, , , key]) => key !== have && (key === 'br' ? eng === 'auto' && (br.fails || 0) < 2 : c.auto && eng !== 'brouter')
-          && !(key === 'abgleich' && (val.traceFails || 0) >= 2));
-      const cands = [r];
-      for (const [k, m, plain, key] of alts) {
-        if (stop) break;
-        try {
-          say(t('p_cmp', { i: i + 1, n: Math.min(DEPTH.cmp, top.length) }));
-          const alt = await Core.runVariant(k, { ...fine, method: m, plainWaypoints: plain }, r.v, r.dUsed, () => {});
-          alt.dUsed = r.dUsed; if (KM(alt) >= lim * 0.4) cands.push(alt);
-        } catch (e) { if (key === 'br') { br.fails = (br.fails || 0) + 1; brErr = String(e.message || e); } }
-      }
-      cands.sort((a, b) => pre(b) - pre(a));
-      const others = cands.slice(1).map(x => x.fid);
-      r = cands[0]; if (others.length) r.otherFid = Math.max(...others);
-    }
-    if (KM(r) > lim * 1.05 || KM(r) < lim * 0.75) {
-      const f = Math.min(1.6, Math.max(0.45, aim / KM(r))), v2 = { ...r.v, sc: r.v.sc * f };
-      try {
-        const r2 = await Core.runVariant(clOf(r), { ...fine, method: r.method === 'wegpunkte' ? 'wegpunkte' : fine.method, plainWaypoints: r.wpStyle !== 'meta' }, v2, r.dUsed, step); if (r2.km < lim * 0.4) throw new Error('zu kurz'); learn(r2);
-        const fits = x => KM(x) <= lim * 1.05;
-        // zu lang: die kürzere Version nehmen; passt schon (nur kurz): größere Version nur, wenn sie formtreuer ist
-        const take = !fits(r) ? (fits(r2) || pre(r2) > pre(r)) : (fits(r2) && r2.fid > r.fid);
-        if (take) { r2.adjusted = true; r = r2; }
-      } catch (e) { /* erste Version behalten */ }
-    }
-    await Core.addHeights(clOf(r), r); if (r.hm == null && r.engine === 'brouter') await Core.addHeights(val, r);
-    results.push(r); $('resSec').hidden = false; renderRes(c);
-    if (sel < 0) select(r, c, false);
-  }
-  if (!results.length) { results.push(...pool.filter(x => x.fail).slice(0, 1)); $('resSec').hidden = false; renderRes(c); }
-  clearInterval(ticker); $('statusTime').textContent = ''; stopRunner(); candLayer.clearLayers(); status('');
-  $('barI').style.width = '0';
-  const okN = results.filter(r => !r.fail).length;
-  const nA = results.filter(r => r.method === 'abgleich').length, nB = results.filter(r => r.engine === 'brouter').length, mErr = pool.find(x => x.matchErr);
-  if (cl === br && !results.some(r => !r.fail)) brErr = (pool.find(x => x.fail) || {}).fail || brErr;
-  const how = okN ? (wp ? t('sum_wp') : t('sum_mix', { a: nA, w: okN - nA }) + (nA === 0 && mErr ? t('sum_merr', { e: trErr(mErr.matchErr).slice(0, 80) }) : '')) : '';
-  lastSum = { stop, okN, m: pool.length, how: [wp, nA, mErr && mErr.matchErr], nB, brErr: eng !== 'valhalla' && !nB ? brErr : null };
-  $('prog').textContent = sumText();
-  running = false; setGo(t('goAgain'), false);
+  if (!results.length && !stop) { results = [{ fail: fail || '' }]; $('resSec').hidden = false; renderRes(c); }
+  stopClock(); stopRunner(); candLayer.clearLayers(); status(''); $('barI').style.width = '0';
+  lastSum = { stop, okN: results.filter(r => !r.fail).length, s: Math.round((Date.now() - t0) / 1000), server };
+  running = false; setGo(t('goAgain'), false); $('prog').textContent = sumText();
   if (mobile()) setSheet('half');
-  const best = rankList(c).find(x => !x.fail); if (best) select(best, c, true);
-  $('resSec').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  const best = results.find(x => !x.fail); if (best && !(touched && sel >= 0)) select(best, c, true);
+  if (results.length) $('resSec').scrollIntoView({ block: 'start', behavior: 'smooth' });
 };
+// Reserveweg: Wegpunkte auf der Figur, Valhalla und BRouter verbinden sie; die formtreuere Route gewinnt
+async function serverRoutes(c, keep) {
+  const val = Core.client(SRV.valhalla, SRV.pause), br = Core.brClient(SRV.brouter, SRV.pause, c.sport), lim = c.km;
+  const base = { ...c, chunk: SRV.chunk, spurs: true, precision: 'ausgewogen', method: 'wegpunkte', noHeights: true, plainWaypoints: true };
+  let d = Core.SPORTS[c.sport].detour, cl = val, bad = 0, err = null; const ratios = [], pool = [], vs = Core.variants(Math.max(6, keep), c.shape, c.mode, S.rotFix);
+  const learn = x => { ratios.push(x.routeShapeKm / x.shapeKm); d = Math.min(2.4, Math.max(1.05, ratios.reduce((a, b) => a + b, 0) / ratios.length)); };
+  const pre = x => x.fid - 60 * Math.max(0, x.km / lim - 1.05), top = () => pool.slice().sort((a, b) => pre(b) - pre(a));
+  for (let i = 0; i < vs.length && !stop; i++) {
+    bar(0.7 * i / vs.length); say(t('p_search', { i: i + 1, n: vs.length }) + (pool.length ? t('p_best', { f: top()[0].fid }) : ''));
+    try { const used = d, r = await Core.runVariant(cl, { ...base, coarse: true }, vs[i], used); r.dUsed = used; if (r.km < lim * 0.4) throw new Error(t('tooShort', { km: fmt(r.km) })); learn(r); pool.push(r); L.polyline(r.route, { color: '#12343b', weight: 2, opacity: .28 }).addTo(candLayer); }
+    catch (e) { err = e; if (!pool.length && ++bad === 2 && cl === val) { cl = br; i = -1; } }
+  }
+  if (!pool.length) throw err || new Error('');
+  const best = top().slice(0, keep);
+  for (let i = 0; i < best.length && !stop; i++) {
+    let r = best[i]; bar(0.7 + 0.3 * i / best.length); say(t('p_polish', { i: i + 1, n: best.length }));
+    const alts = [r]; for (const k of r.engine === 'brouter' ? [br] : [val, br]) { if (stop) break; try { const g = await Core.runVariant(k, base, r.v, r.dUsed); g.dUsed = r.dUsed; if (g.km >= lim * 0.4) alts.push(g); } catch (e) { /* anderer Dienst reicht */ } }
+    r = alts.sort((a, b) => pre(b) - pre(a))[0];
+    if ((r.km > lim * 1.05 || r.km < lim * 0.75) && !stop) { const f = Math.min(1.6, Math.max(0.45, lim * 0.92 / r.km)); try { const g = await Core.runVariant(r.engine === 'brouter' ? br : val, base, { ...r.v, sc: r.v.sc * f }, r.dUsed); g.dUsed = r.dUsed; if (g.km >= lim * 0.4 && (r.km > lim * 1.05 ? pre(g) > pre(r) : g.km <= lim * 1.05 && g.fid > r.fid)) r = g; } catch (e) { /* erste Version behalten */ } }
+    results.push(r);
+  }
+}
 function rankList(c) { return [...Core.rank(results.filter(r => !r.fail), c), ...results.filter(r => r.fail)]; }
 
+// Wegarten der Route als Balken: 0 Straße/Asphalt, 1 Wald-/Feldweg, 2 Pfad oder ohne Angabe
+function kindsHtml(k) { let [a, b, x] = k.map(v => Math.round(v * 100)); a = 100 - b - x; return `<div class="kinds" aria-hidden="true"><i style="flex:${a}"></i><i style="flex:${b}"></i><i style="flex:${x}"></i></div><div class="facts">${t('f_kinds', { a, b, c: x })}</div>${x >= 12 ? `<p class="tip">${t('f_kindsTip')}</p>` : ''}`; }
 function mini(r, c) {
   const P = Core.proj(c.start), pts = r.route.map(P.xy), sh = r.shapeLL.map(P.xy);
   let a = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of pts.concat(sh)) a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)];
@@ -1774,13 +2198,13 @@ function renderRes(c) {
         <div><div class="t">${t('routeN', { n: ++n })}${r === firstOk ? `<span class="tag best">${t('bestTag')}</span>` : ''}${r.tooLong ? `<span class="tag bad">${t('tooLong')}</span>` : ''}${r.tooHigh ? `<span class="tag bad">${t('tooHigh')}</span>` : ''}</div>
           <div class="s num">${fmt(r.km)} km · ↑ ${r.hm == null ? '–' : r.hm} m${c.mode === 'B' && r.entryKm != null ? ' · ' + t('entryKm', { km: fmt(r.entryKm) }) : ''}</div></div>
         <div class="ring" style="--p:${r.fid}" title="${t('fidTitle')}"><b class="num">${r.fid}%</b></div>
-        <div class="more2"><div class="facts"><span>${t('fidTitle')} ${r.fid} %</span><span>${t('f_avg', { m: r.avgM })}</span>${r.p90M != null ? `<span title="${t('f_p90title')}">${t('f_p90', { m: r.p90M })}</span>` : ''}<span>${t('f_rot', { r: (r.rot + 540) % 360 - 180 })}</span><span>${t('f_engine', { e: r.engine === 'brouter' ? 'BRouter' : 'Valhalla' })}</span><span${r.matchErr ? ` title="${escapeHtml(trErr(r.matchErr))}"` : ''}>${r.method === 'abgleich' ? t('f_match') + (r.traceInfo && r.traceInfo.pieces > 1 ? t('f_stages', { n: r.traceInfo.pieces }) : '') + (r.traceInfo && r.traceInfo.tail ? t('f_tail', { p: r.traceInfo.tail }) : '') : (t(r.wpStyle === 'meta' ? 'f_wpMeta' : 'f_wpPlain') + (r.matchErr ? ' (' + escapeHtml(trErr(r.matchErr).slice(0, 60)) + ')' : ''))}</span>${r.otherFid != null ? `<span>${t('f_other', { f: r.otherFid })}</span>` : ''}${r.adjusted ? `<span>${t('f_adj')}</span>` : ''}${r.spurs ? `<span>${r.spurs > 1 ? t('f_spursN', { n: r.spurs }) : t('f_spurs1')}</span>` : ''}</div>
+        <div class="more2"><div class="facts"><span>${t('f_avg', { m: r.avgM })}</span>${r.p90M != null ? `<span title="${t('f_p90title')}">${t('f_p90', { m: r.p90M })}</span>` : ''}</div>${r.kinds ? kindsHtml(r.kinds) : ''}
 ${c.mode === 'B' && r.entry ? `<p class="tip">${t('entryTip')}</p>` : ''}
           <button type="button" class="gpx" data-gpx="${results.indexOf(r)}">${DL}${t('gpx')}</button>${c.mode === 'B' && r.entry ? `<button type="button" class="gpx sec" data-appr="${results.indexOf(r)}">${DL}${t('apprGpx')}</button>` : ''}</div>
       </div>`).join('');
   $('res').querySelectorAll('.card[data-i]').forEach(b => {
     const go = () => select(results[+b.dataset.i], c, true);
-    b.onclick = e => { if (e.target.closest('[data-gpx]')) return; go(); };
+    b.onclick = e => { if (e.target.closest('button')) return; go(); };
     b.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === b) { e.preventDefault(); go(); } };
   });
   $('res').querySelectorAll('[data-gpx]').forEach(b => b.onclick = () => gpxDownload(results[+b.dataset.gpx], c));
@@ -1792,8 +2216,8 @@ function gpxDownload(r, c) { saveGpx(`${shapeLabel(c)} – ${t('sport_' + c.spor
 async function approachGpx(r, c, btn) {
   if (btn.disabled) return; const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = DL + t('apprLoading');
   try {
-    let pts; try { pts = await Core.client(S.srv, S.pause).route([c.start, r.entry], Core.costing(c.sport, c.km, c.hm)); }
-    catch (e) { pts = await Core.brClient(S.brsrv || def.brsrv, 0, c.sport).route([c.start, r.entry]); }
+    let pts; try { pts = await Core.client(SRV.valhalla, SRV.pause).route([c.start, r.entry], Core.costing(c.sport, c.km, c.hm)); }
+    catch (e) { pts = await Core.brClient(SRV.brouter, 0, c.sport).route([c.start, r.entry]); }
     saveGpx(`${t('apprName')} – ${shapeLabel(c)} ${fmt(Core.plenLL(pts) / 1000)} km`, pts); btn.innerHTML = old;
   } catch (e) { btn.innerHTML = DL + t('apprFail'); setTimeout(() => { btn.innerHTML = old; }, 4000); }
   btn.disabled = false;
