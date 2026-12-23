@@ -249,7 +249,7 @@ button,input,select{font:inherit;color:inherit}
         <div class="kv"><label for="depth" data-i18n="depth">Suchtiefe</label><select id="depth"><option value="schnell" data-i18n="d_schnell">Schnell (empfohlen)</option><option value="gruendlich" data-i18n="d_gruendlich">Gründlich (dauert länger)</option></select></div>
         <div class="kv"><label for="nVar" data-i18n="nVar">Angezeigte Routen</label><select id="nVar"><option>2</option><option>3</option><option>4</option></select></div>
         <div class="kv"><label for="rotFix" data-i18n="rotFix">Feste Ausrichtung (Grad, leer = automatisch)</label><input type="number" id="rotFix" min="-180" max="180" step="5" placeholder="auto"></div>
-        <p class="fine"><span data-i18n="fine"></span> Version 2026-12-23b</p>
+        <p class="fine"><span data-i18n="fine"></span> Version 2026-12-23c</p>
       </div>
     </details>
 
@@ -1319,6 +1319,8 @@ const Net = (() => {
         const y = evalPose(v, false); if (y) { cur = y.km > o.km ? fit(y.v, y, false) || y : y; if (val(cur) > val(r)) { r = cur; idle = 0; } } else cur = r;
       }
       let g = evalPose(r.v, true); if (g && g.km > o.km) g = fit(r.v, g, true); if (g && g.km <= o.km * 1.02 && val(g) >= val(r) - 1) r = g;
+      // Stichweg am Start weglassen: Führt derselbe Weg vom Start zur Runde und am Ende zurück (Gipfel, Sackgasse), beginnt die Route dort, wo sich die Runde schließt.
+      if (!B && closed) { const lim = Math.max(80, 0.03 * r.diag), a = r.arcs; let k = 0, len = 0; while (k < a.length / 2 - 2 && a[a.length - 1 - k] === (a[k] ^ 1) && Math.hypot(net.X[net.av[a[k]]] - A0[0], net.Y[net.av[a[k]]] - A0[1]) <= lim) { len += net.al[a[k]]; k++; } if (k) { r.arcs = a.slice(k, a.length - k); r.stem = Math.round(len); } }
       r.route = tidy(geometry(net, r.arcs), net.c); r.km = C0.plenLL(r.route) / 1000; const kl = [0, 0, 0]; for (const a of r.arcs) kl[net.ak[a >> 1]] += net.al[a]; const ks = kl[0] + kl[1] + kl[2]; r.kinds = kl.map(x => x / ks);
       done.push(r); o.onStep && o.onStep('polish', ti, tops.length, Math.max(...done.map(x => x.fid)), r);
     }
@@ -1386,7 +1388,7 @@ const Engine = (() => {
   }
   // o: { shape, start, sport, km, mode, reach, rotFix, want, budget, flex }
   async function route(o, post, alive) {
-    const P = Core.proj(o.start), out = r => { const shapeLL = r.shapeM.map(P.ll), e = r.route[0]; return { engine: 'netz', route: r.route, shapeLL, km: r.km, hm: null, fid: r.fid, avgM: r.avgM, p90M: r.p90M, rot: r.v.rot, kinds: r.kinds, flex: r.flex, shapeKm: r.shapeKm, routeShapeKm: r.km, entry: o.mode === 'B' ? e : null, entryKm: o.mode === 'B' ? Core.plenLL([o.start, e]) / 1000 : null, v: { rot: r.v.rot } }; };
+    const P = Core.proj(o.start), out = r => { const shapeLL = r.shapeM.map(P.ll), e = r.route[0]; return { engine: 'netz', route: r.route, shapeLL, km: r.km, hm: null, fid: r.fid, avgM: r.avgM, p90M: r.p90M, rot: r.v.rot, kinds: r.kinds, stem: r.stem || 0, flex: r.flex, shapeKm: r.shapeKm, routeShapeKm: r.km, entry: o.mode === 'B' ? e : null, entryKm: o.mode === 'B' ? Core.plenLL([o.start, e]) / 1000 : null, v: { rot: r.v.rot } }; };
     const tl = (d, n) => post({ s: 'tiles', d, n }); let a = await area({ ...o, shapes: [o.shape] }, tl, alive);
     const ghost = r => r && r.pts.filter((_, i) => i % 3 === 0).map(P.ll), base = { shape: o.shape, km: o.km, mode: o.mode, reach: o.reach, rotFix: o.rotFix, tune: o.flex === false ? { flex: 0.001 } : {} };
     const st = (s, i, n, f, r) => post({ s, i, n, f, ll: s === 'search' ? ghost(r) : null });
@@ -1504,6 +1506,7 @@ const Outline = (() => {
 // ===== I18N START =====
 const I18N = {
   de: {
+    stemTip: 'Die Runde beginnt am Abzweig: Den Stichweg vom Startpunkt ({m} m) musst du nicht zweimal fahren.',
     legendShape: 'Wunschfigur', legendRoute: 'Route',
     p_tiles: 'Lade Wegenetz {i} von {n}',
     p_fallback: 'Kartendaten nicht nutzbar – rechne über den Routing-Server …',
@@ -1562,6 +1565,7 @@ const I18N = {
 gpx: 'GPX herunterladen',
   },
   en: {
+    stemTip: 'The loop starts at the junction: you do not have to ride the dead-end path from your start point ({m} m) twice.',
     legendShape: 'Target shape', legendRoute: 'Route',
     p_tiles: 'Loading path network {i} of {n}',
     p_fallback: 'Map data not usable – using the routing server …',
@@ -1620,6 +1624,7 @@ gpx: 'GPX herunterladen',
 gpx: 'Download GPX',
   },
   fr: {
+    stemTip: 'La boucle commence à l’embranchement : pas besoin de parcourir deux fois le chemin depuis le départ ({m} m).',
     legendShape: 'Forme souhaitée', legendRoute: 'Itinéraire',
     p_tiles: 'Chargement du réseau {i} sur {n}',
     p_fallback: 'Données cartographiques inutilisables – calcul via le serveur de routage …',
@@ -1678,6 +1683,7 @@ gpx: 'Download GPX',
 gpx: 'Télécharger le GPX',
   },
   it: {
+    stemTip: 'L’anello inizia al bivio: non serve percorrere due volte il tratto dal punto di partenza ({m} m).',
     legendShape: 'Figura desiderata', legendRoute: 'Percorso',
     p_tiles: 'Carico la rete {i} di {n}',
     p_fallback: 'Dati cartografici non utilizzabili – calcolo tramite il server di routing …',
@@ -2218,7 +2224,7 @@ function renderRes(c) {
           <div class="s num">${fmt(r.km)} km · ↑ ${r.hm == null ? '–' : r.hm} m${c.mode === 'B' && r.entryKm != null ? ' · ' + t('entryKm', { km: fmt(r.entryKm) }) : ''}</div></div>
         <div class="ring" style="--p:${r.fid}" title="${t('fidTitle')}"><b class="num">${r.fid}%</b></div>
         <div class="more2"><div class="facts"><span>${t('f_avg', { m: r.avgM })}</span>${r.p90M != null ? `<span title="${t('f_p90title')}">${t('f_p90', { m: r.p90M })}</span>` : ''}</div>${r.kinds ? kindsHtml(r.kinds) : ''}
-${c.mode === 'B' && r.entry ? `<p class="tip">${t('entryTip')}</p>` : ''}
+${c.mode === 'B' && r.entry ? `<p class="tip">${t('entryTip')}</p>` : ''}${r.stem >= 150 ? `<p class="tip">${t('stemTip', { m: r.stem })}</p>` : ''}
           <button type="button" class="gpx" data-gpx="${results.indexOf(r)}">${DL}${t('gpx')}</button>${c.mode === 'B' && r.entry ? `<button type="button" class="gpx sec" data-appr="${results.indexOf(r)}">${DL}${t('apprGpx')}</button>` : ''}</div>
       </div>`).join('');
   $('res').querySelectorAll('.card[data-i]').forEach(b => {
@@ -2257,6 +2263,7 @@ function select(r, c, fit) {
     L.circleMarker(r.entry, { radius: 7, color: '#ff6a2b', weight: 3, fillColor: '#fff', fillOpacity: 1 }).addTo(routeLayer).bindTooltip(t('entry') + ' · ' + t('entryKm', { km: fmt(r.entryKm) }));
     bnd.extend(c.start);
   }
+  if (r.stem >= 150) { entryLine(c.start, r.route[0]).addTo(routeLayer); L.circleMarker(r.route[0], { radius: 7, color: '#ff6a2b', weight: 3, fillColor: '#fff', fillOpacity: 1 }).addTo(routeLayer).bindTooltip(t('entry')); }
   shapeLayer.clearLayers();
   if (fit) fitTo(bnd);
   renderRes(c);
