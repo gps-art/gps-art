@@ -249,7 +249,7 @@ button,input,select{font:inherit;color:inherit}
         <div class="kv"><label for="depth" data-i18n="depth">Suchtiefe</label><select id="depth"><option value="schnell" data-i18n="d_schnell">Schnell (empfohlen)</option><option value="gruendlich" data-i18n="d_gruendlich">Gründlich (dauert länger)</option></select></div>
         <div class="kv"><label for="nVar" data-i18n="nVar">Angezeigte Routen</label><select id="nVar"><option>2</option><option>3</option><option>4</option></select></div>
         <div class="kv"><label for="rotFix" data-i18n="rotFix">Feste Ausrichtung (Grad, leer = automatisch)</label><input type="number" id="rotFix" min="-180" max="180" step="5" placeholder="auto"></div>
-        <p class="fine"><span data-i18n="fine"></span> Version 2026-12-23c</p>
+        <p class="fine"><span data-i18n="fine"></span> Version 2026-12-23d</p>
       </div>
     </details>
 
@@ -526,7 +526,7 @@ const Core = (() => {
   function gain(h) {
     let g = 0, ref = null;
     for (const v of h) { if (v == null) continue; if (ref == null) { ref = v; continue; } if (v - ref > 3) { g += v - ref; ref = v; } else if (ref - v > 3) ref = v; }
-    return Math.round(g);
+    return ref == null ? null : Math.round(g);      // keine Höhendaten ist nicht dasselbe wie 0 m
   }
 
   // Polyline (Valhalla: Präzision 6)
@@ -578,7 +578,7 @@ const Core = (() => {
       const R = [0, 12, -12, 0, 24, -24, 6, -6, 0, 18, -18, 0], SC = [1, 1, 1, .85, 1, 1, .92, .92, 1.12, .9, .9, .75];
       for (let i = 0; i < n; i++) out.push({ rot: fixed ? +fixedRot : R[i % 12], f: 0, sc: fixed ? [1, .9, 1.1, .8, 1.2, .95, 1.05, .85, 1.15, .75, 1, .9][i % 12] : SC[i % 12] });
     } else {
-      const R = [0, 90, 180, -90, 45, -135, 135, -45, 30, -150, 150, -30, 60, -120, 120, -60];
+      const R = shape.up >= 5 ? [0, 20, -20, 40, -40, 10, -10, 30, -30, 0, 20, -20, 40, -40, 10, -10] : [0, 90, 180, -90, 45, -135, 135, -45, 30, -150, 150, -30, 60, -120, 120, -60];
       const F = [0, .5, .25, .75];
       for (let i = 0; i < n; i++) {
         const rot = fixed ? +fixedRot : R[i % 16], f = shape.closed ? F[(fixed ? i : Math.floor(i / 4) + i) % 4] : 0;
@@ -590,13 +590,18 @@ const Core = (() => {
   }
 
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // Ein Takt je Server, auch über mehrere Clients und gleichzeitige Aufrufe hinweg (Regel der Betreiber: höchstens 1 Anfrage pro Sekunde)
+  // Anfragen mit Zeitlimit; „Abbrechen“ beendet auch laufende (sonst hängt die App, wenn ein Server nicht antwortet)
+  let ctl = new AbortController(); const cancel = () => { ctl.abort(); ctl = new AbortController(); };
+  async function timed(url, o) { const c = new AbortController(), h = setTimeout(() => c.abort(), 20000), s = ctl.signal, f = () => c.abort(); s.addEventListener('abort', f); try { const r = await fetch(url, { ...o, signal: c.signal }), body = await r.text(); return { ok: r.ok, status: r.status, text: async () => body, json: async () => JSON.parse(body) }; } finally { clearTimeout(h); s.removeEventListener('abort', f); } }
+  const slot = new Map();
+  async function turn(base, pause) { const now = Date.now(), t = Math.max(now, slot.get(base) || 0); slot.set(base, t + pause); if (t > now) await sleep(t - now); }
 
   // Routing-Client (Valhalla)
   function client(base, pause, fetchFn) {
-    const F = fetchFn || ((...a) => fetch(...a)); let last = 0;
+    const F = fetchFn || timed;
     async function call(path, body) {
-      const wait = last + pause - Date.now(); if (wait > 0) await sleep(wait);
-      last = Date.now();
+      await turn(base, pause);
       const r = await F(base.replace(/\/$/, '') + path, { method: 'POST', body: JSON.stringify(body) });
       let j; try { j = await r.json(); } catch { throw new Error('Server antwortet nicht (HTTP ' + r.status + ')'); }
       if (!r.ok || j.error) throw new Error(j.error || ('HTTP ' + r.status));
@@ -645,11 +650,10 @@ const Core = (() => {
     }
   }
   function brClient(base, pause, sport, fetchFn) {
-    const F = fetchFn || ((...a) => fetch(...a)); let last = 0;
+    const F = fetchFn || timed;
     const ele = new Map(), key = p => p[0].toFixed(6) + ',' + p[1].toFixed(6), [prof, par] = brProfile(sport);
     async function route(locs) {
-      const wait = last + pause - Date.now(); if (wait > 0) await sleep(wait);
-      last = Date.now();
+      await turn(base, pause);
       const q = 'lonlats=' + locs.map(p => p[1].toFixed(6) + ',' + p[0].toFixed(6)).join('%7C') + '&profile=' + prof + '&alternativeidx=0&format=geojson' +
         Object.entries(par).map(([k, v]) => '&profile:' + k + '=' + v).join('');
       let r; try { r = await F(base.replace(/\/$/, '') + '/brouter?' + q); } catch (e) { throw new Error('BRouter nicht erreichbar'); }
@@ -882,7 +886,7 @@ const Core = (() => {
   async function addHeights(cl, r) { try { r.hm = gain(await cl.heights(r.route)); } catch (e) { r.hm = null; } return r; }
 
   function rank(list, cfg) {
-    for (const r of list) { r.tooLong = (cfg.mode === 'B' ? r.routeShapeKm : r.km) > cfg.km * 1.05; r.tooHigh = r.hm != null && r.hm > cfg.hm; r.ok = !r.tooLong && !r.tooHigh; }
+    for (const r of list) { r.tooLong = r.km > cfg.km + 0.05; r.tooHigh = r.hm != null && r.hm > cfg.hm; r.ok = !r.tooLong && !r.tooHigh; }
     return list.slice().sort((a, b) => (b.ok - a.ok) || (b.fid - a.fid));
   }
 
@@ -892,7 +896,7 @@ const Core = (() => {
       pts.map(p => '<trkpt lat="' + p[0].toFixed(6) + '" lon="' + p[1].toFixed(6) + '"/>').join('\n') + '\n</trkseg></trk>\n</gpx>\n';
   }
 
-  return { resampleM: resample, PREC, waypointMeta, addHeights, removeSpurs, SHAPES, SPORTS, textShape, place, waypoints, fidelity, gain, decode, encode, costing, variants, client, brClient, brProfile, runVariant, pairAdvance, FONT, rank, gpx, plen, plenLL, proj, chunks };
+  return { cancel, resampleM: resample, PREC, waypointMeta, addHeights, removeSpurs, SHAPES, SPORTS, textShape, place, waypoints, fidelity, gain, decode, encode, costing, variants, client, brClient, brProfile, runVariant, pairAdvance, FONT, rank, gpx, plen, plenLL, proj, chunks };
 })();
 // ===== CORE END =====
 
@@ -1233,11 +1237,11 @@ const Net = (() => {
   function* planG(net, o) {
     const t0 = Date.now(), now = () => Date.now() - t0, budget = o.budget || 8000, T = { ...TUNE, ...(o.tune || {}) }, shape = o.shape, closed = !!shape.closed, B = o.mode === 'B', G = prep(shape), FX = T.flex > 0.01 ? 1 : 0, clamp = (g, l) => g.map((v, i) => Math.max(l[i][0] * FX, Math.min(l[i][1] * FX, v)));
     const [p0] = nearestPoint(net, 0, 0), A0 = [net.X[p0], net.Y[p0]], fixed = o.rotFix != null;
-    const R = net._ras || (net._ras = raster(net, 40));
+    const R = net._ras || (net._ras = raster(net, Math.max(40, Math.min(250, Math.sqrt((net.box[2] - net.box[0]) * (net.box[3] - net.box[1]) / 1.5e6)))));     // große Gebiete gröber, sonst zu viel Speicher
     const aim = o.km * 0.97; let ratio = o.detour || 1.22;          // Route/Figur, wird mitgelernt
-    const flat = a => [clamp(new Array(G.nx).fill(a), G.lx), clamp(new Array(G.ny).fill(-a), G.ly)], maxRot = shape.text ? 36 : G.up >= 5 ? 68 : 180;   // Schrift, Herz und Katze bleiben halbwegs aufrecht, sonst erkennt man sie nicht
+    const flat = a => [clamp(new Array(G.nx).fill(a), G.lx), clamp(new Array(G.ny).fill(-a), G.ly)], maxRot = shape.text ? 36 : G.up >= 5 ? 45 : 180;   // Schrift, Herz und Katze bleiben halbwegs aufrecht, sonst erkennt man sie nicht
     // 1. Vorauswahl über alle Lagen (entfällt, wenn schon Lagen vorgegeben sind)
-    const cands = [], rots = []; if (fixed) rots.push(+o.rotFix); else if (shape.text) for (let r = -32; r <= 32; r += 4) rots.push(r); else if (maxRot < 180) for (let r = -60; r <= 60; r += 4) rots.push(r); else for (let r = -180; r < 180; r += 5) rots.push(r);
+    const cands = [], rots = []; if (fixed) rots.push(+o.rotFix); else if (shape.text) for (let r = -32; r <= 32; r += 4) rots.push(r); else if (maxRot < 180) for (let r = -44; r <= 44; r += 4) rots.push(r); else for (let r = -180; r < 180; r += 5) rots.push(r);
     const km0 = Math.max(1, aim / ratio), NS = 180, asp = FX ? [0, 0.14, -0.14].filter(e => !e || Math.hypot(...flat(e)[0], ...flat(e)[1]) > 0.12) : [0];
     if (!o.init) for (const e of asp) for (const sc of fixed ? [1, 0.94, 0.88, 0.82] : [1, 0.92]) for (const rot of rots) {
       const [gx, gy] = flat(e), m = pose(shape, km0 * sc, rot, gx, gy), L = lenP(m), S = C0.resampleM(m, L / NS), n = S.length - 1, F = new Float64Array(3 * n), bb = boxOf(m), diag = Math.hypot(bb[2] - bb[0], bb[3] - bb[1]), sig = T.sigma * diag;
@@ -1245,7 +1249,7 @@ const Net = (() => {
       const up = shape.text ? Math.abs(rot) / 90 * 0.25 : (1 - Math.cos(rot * D2R)) * 0.03 * G.up;   // aufrecht ist besser erkennbar (je Figur verschieden wichtig)
       const test = (ox, oy, f) => { const q = quick(R, F, n, ox, oy, sig) * (1 + up) + (1 - sc) * 0.5 + (e ? 0.04 : 0); cands.push({ q, sc, rot, ox, oy, f, diag, e }); };
       if (!B) { if (closed) for (let i = 0; i < n; i += 2) test(A0[0] - S[i][0], A0[1] - S[i][1], i / n); else test(A0[0] - S[0][0], A0[1] - S[0][1], 0); }
-      else { const reach = o.reach * 1000, lim = reach + diag / 2, g = Math.max(250, lim / 14); for (let ox = -lim; ox <= lim; ox += g) for (let oy = -lim; oy <= lim; oy += g) { let md = Infinity; for (let i = 0; i < n; i += 4) md = Math.min(md, (S[i][0] + ox) ** 2 + (S[i][1] + oy) ** 2); if (md <= reach * reach) test(ox, oy, 0); } }
+      else { const reach = o.reach * 1000, lim = reach + diag / 2, g = Math.max(250, lim / 14); for (let ox = -lim; ox <= lim; ox += g) for (let oy = -lim; oy <= lim; oy += g) { let md = Infinity; for (let i = 0; i < (closed ? n : 1); i += 4) md = Math.min(md, (S[i][0] + ox) ** 2 + (S[i][1] + oy) ** 2); if (md <= reach * reach) test(ox, oy, 0); } }
     }
     cands.sort((a, b) => a.q - b.q);
     const pick = [], K = o.K || 26; for (const c of cands) { if (pick.length >= K) break; if (pick.some(p => Math.abs(((p.rot - c.rot + 540) % 360) - 180) < 13 && Math.hypot(p.ox - c.ox, p.oy - c.oy) < 0.09 * c.diag)) continue; pick.push(c); }
@@ -1256,11 +1260,12 @@ const Net = (() => {
       else { m = m.map(q => [q[0] + v.ox, q[1] + v.oy, q[2], q[3], q[4]]); if (closed) { // Einstieg: startnaher Punkt der Figur, an dem auch ein Weg liegt
           const S = sample(m, L / 120); let bi = 0, bv = Infinity; S.forEach((q, i) => { const d = Math.hypot(q[0], q[1]), w = d + 4 * nearRas(R, q); if (w < bv) { bv = w; bi = i; } }); m = startAt(m, bi * L / 120); }
         s0 = nearestPoint(net, m[0][0], m[0][1])[0]; e0 = closed ? s0 : null; }
-      const shp = sample(m, Math.max(fine === true ? 30 : 55, L / (fine === true ? 560 : fine === 0 ? 190 : 280))); let r = null;
-      for (const [k, bm] of fine === 0 ? (o.loose ? [[1, 60], [2, 250]] : [[0.7, 60], [1.3, 250]]) : [[1, 60], [1, 250], [1.8, 250], [3, 400]]) { r = follow(net, shp, { sigma: T.sigma * diag, R: Math.max(320, T.R * diag) * k, dz: T.dz, kf: T.kf, alpha: T.alpha, turn: T.turn, uturn: shape.text ? T.uturn : T.uturnC, start: s0, end: e0, beam: bm * T.sigma * diag }); if (r.fail == null) break; }
+      const shp = sample(m, L / (fine === true ? Math.min(560, L / 30) : Math.min(fine === 0 ? 190 : 280, Math.max(90, L / 55)))); let r = null;
+      const tk = Math.max(0.12, Math.min(2, L / 24000)), R0 = Math.max(T.R * diag, Math.min(320, 0.12 * diag));     // Kosten fürs Abbiegen und Suchbreite wachsen mit der Figur (abgestimmt bei 30 km)
+      for (const [k, bm] of fine === 0 ? (o.loose ? [[1, 60], [2, 250]] : [[0.7, 60], [1.3, 250]]) : [[1, 60], [1, 250], [1.8, 250], [3, 400]]) { r = follow(net, shp, { sigma: T.sigma * diag, R: R0 * k, dz: T.dz, kf: T.kf, alpha: T.alpha, turn: T.turn * tk, uturn: (shape.text ? T.uturn : T.uturnC) * tk, start: s0, end: e0, beam: bm * T.sigma * diag }); if (r.fail == null) break; }
       if (r.fail != null || !r.arcs.length) return null;
       let len = 0; const pts = [[net.X[net.au[r.arcs[0]]], net.Y[net.au[r.arcs[0]]]]]; for (const a of r.arcs) { len += net.al[a]; pts.push([net.X[net.av[a]], net.Y[net.av[a]]]); }
-      const fd = C0.fidelity(pts, m), rt = len / L, gap = miss(pts, m, L) / diag, gs = gestalt(shp, r.near, closed), dt = Math.max(0, detours(pts, L) - detours(m, L)) / L, g = [...v.gx, ...v.gy]; let df = 0; for (const x of g) df += (x / 0.2) ** 2; df /= g.length; let far = 0; if (B) { let q = Infinity; for (const p of shp) q = Math.min(q, p[0] * p[0] + p[1] * p[1]); far = 40 * Math.max(0, Math.sqrt(q) / (o.reach * 1000) - 1); }   // Einstieg muss im Umkreis bleiben
+      const fd = C0.fidelity(pts, m), rt = len / L, gap = miss(pts, m, L) / diag, gs = gestalt(shp, r.near, closed), dt = Math.max(0, detours(pts, L) - detours(m, L)) / L, g = [...v.gx, ...v.gy]; let df = 0; for (const x of g) df += (x / 0.2) ** 2; df /= g.length; let far = 0; if (B) { const q = pts[0][0] ** 2 + pts[0][1] ** 2; far = 120 * Math.max(0, Math.sqrt(q) / (o.reach * 1000) - 1); }   // Einstieg muss im Umkreis bleiben
       return { v, arcs: r.arcs, pts, shp, near: r.near, shapeM: m, km: len / 1000, shapeKm: L / 1000, ratio: rt, fid: fd.score, fidX: fd.exact, avgM: fd.avgM, p90M: fd.p90M, diag, gap, gs, dt, flex: df,
         q: fd.exact - far - T.gs * 100 * Math.max(0, gs - 0.12) - T.dt * 100 * dt - T.gap * Math.max(0, gap - 0.025) - T.rt * Math.max(0, rt - 1.12) - T.df * df - (shape.text ? Math.abs(v.rot) * 0.06 : (1 - Math.cos(v.rot * D2R)) * G.up * T.up) };
     };
@@ -1318,16 +1323,16 @@ const Net = (() => {
         const h = Math.min(1, 0.35 + 0.1 * idle), jig = (g, l) => clamp(g.map(x => x + rnd() * 0.12 * h), l), v = { ...r.v, rot: fixed ? r.v.rot : r.v.rot + rnd() * 6 * h, km: r.v.km * (1 + rnd() * 0.05 * h), gx: jig(r.v.gx, G.lx), gy: jig(r.v.gy, G.ly), f: (r.v.f || 0) + rnd() * 0.02 * h, ox: r.v.ox + rnd() * 0.03 * h * r.diag, oy: r.v.oy + rnd() * 0.03 * h * r.diag }; if (maxRot < 180) v.rot = Math.max(-maxRot, Math.min(maxRot, v.rot));
         const y = evalPose(v, false); if (y) { cur = y.km > o.km ? fit(y.v, y, false) || y : y; if (val(cur) > val(r)) { r = cur; idle = 0; } } else cur = r;
       }
-      let g = evalPose(r.v, true); if (g && g.km > o.km) g = fit(r.v, g, true); if (g && g.km <= o.km * 1.02 && val(g) >= val(r) - 1) r = g;
+      let g = evalPose(r.v, true); if (g && g.km > o.km) g = fit(r.v, g, true); if (g && g.km <= o.km && val(g) >= val(r) - 1) r = g;
       // Stichweg am Start weglassen: Führt derselbe Weg vom Start zur Runde und am Ende zurück (Gipfel, Sackgasse), beginnt die Route dort, wo sich die Runde schließt.
       if (!B && closed) { const lim = Math.max(80, 0.03 * r.diag), a = r.arcs; let k = 0, len = 0; while (k < a.length / 2 - 2 && a[a.length - 1 - k] === (a[k] ^ 1) && Math.hypot(net.X[net.av[a[k]]] - A0[0], net.Y[net.av[a[k]]] - A0[1]) <= lim) { len += net.al[a[k]]; k++; } if (k) { r.arcs = a.slice(k, a.length - k); r.stem = Math.round(len); } }
       r.route = tidy(geometry(net, r.arcs), net.c); r.km = C0.plenLL(r.route) / 1000; const kl = [0, 0, 0]; for (const a of r.arcs) kl[net.ak[a >> 1]] += net.al[a]; const ks = kl[0] + kl[1] + kl[2]; r.kinds = kl.map(x => x / ks);
       done.push(r); o.onStep && o.onStep('polish', ti, tops.length, Math.max(...done.map(x => x.fid)), r);
     }
-    done.sort((a, b) => val(b) - val(a)); if (done.some(r => r.km <= o.km * 1.01)) for (let i = done.length - 1; i >= 0; i--) if (done[i].km > o.km * 1.01) done.splice(i, 1);
+    done.sort((a, b) => val(b) - val(a)); if (done.some(r => r.km <= o.km)) for (let i = done.length - 1; i >= 0; i--) if (done[i].km > o.km) done.splice(i, 1);
     // fast gleiche Routen nur einmal zeigen
     const uniq = []; for (const r of done) { const own = new Set(r.arcs.map(a => a >> 1)); if (uniq.some(u => { let same = 0, all = 0; for (const a of u.arcs) { all += net.al[a]; if (own.has(a >> 1)) same += net.al[a]; } return same > 0.8 * all; })) continue; uniq.push(r); }
-    return { list: uniq.slice(0, want), ms: now(), tested: cands.length, evals };
+    return { off: Math.hypot(A0[0], A0[1]), list: uniq.slice(0, want), ms: now(), tested: cands.length, evals };
   }
   const plan = (net, o) => { const g = planG(net, o); let x; do x = g.next(); while (!x.done); return x.value; };
   const nearRas = (R, q) => { const cx = (q[0] - R.x0) / R.cell | 0, cy = (q[1] - R.y0) / R.cell | 0; if (cx < 0 || cy < 0 || cx >= R.W || cy >= R.H) return 1e6; let m = Infinity; for (const d of R.D) m = Math.min(m, d[cy * R.W + cx]); return m; };
@@ -1343,10 +1348,18 @@ const Engine = (() => {
   const PAR = 4, CAP = { A: 150, B: 230 }, CAP2 = 260;        // Regeln von OpenFreeMap: höchstens 4 Abrufe gleichzeitig, 3.000 Kacheln / 50 MB je Ladevorgang
   const cache = new Map(), nets = new Map(); let tpl = null;
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  async function get(url, ms) { const c = new AbortController(), h = setTimeout(() => c.abort(), ms || 15000); try { return await fetch(url, { signal: c.signal }); } finally { clearTimeout(h); } }
+  // Alle Abrufe laufen durch eine gemeinsame Schranke (auch über Abbruch und Neustart hinweg nie mehr als PAR gleichzeitig) und lassen sich abbrechen
+  let busy = 0; const queue = [], open = new Set();
+  async function get(url, ms, read) {
+    while (busy >= PAR) await new Promise(r => queue.push(r)); busy++;
+    const c = new AbortController(), h = setTimeout(() => c.abort(), ms || 15000); open.add(c);
+    try { const r = await fetch(url, { signal: c.signal }); return { status: r.status, ok: r.ok, data: r.ok && r.status !== 204 ? await r[read || 'arrayBuffer']() : null }; }
+    finally { clearTimeout(h); open.delete(c); busy--; const n = queue.shift(); if (n) n(); }
+  }
+  const abort = () => { for (const c of open) c.abort(); };
   async function template() {
     if (tpl) return tpl; let err;
-    for (let i = 0; i < 2; i++) { try { const r = await get(SRC); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(); if (!j.tiles || !j.tiles[0]) throw new Error('TileJSON'); return tpl = j.tiles[0]; } catch (e) { err = e; await wait(700); } }
+    for (let i = 0; i < 2; i++) { try { const r = await get(SRC, 10000, 'json'); if (!r.ok) throw new Error('HTTP ' + r.status); const j = r.data || {}; if (!j.tiles || !j.tiles[0]) throw new Error('TileJSON'); return tpl = j.tiles[0]; } catch (e) { err = e; await wait(700); } }
     throw err;
   }
   async function unzip(buf) { const b = new Uint8Array(buf); if (b[0] !== 0x1f || b[1] !== 0x8b) return b; const s = new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))); return new Uint8Array(await s.arrayBuffer()); }
@@ -1368,14 +1381,15 @@ const Engine = (() => {
   async function load(tiles, on, alive) {
     const url = await template(), need = tiles.filter(t => !cache.has(t.join('/'))); let done = 0, bad = 0, q = 0; on && on(0, need.length);
     const one = async () => { while (q < need.length) { if (!alive()) throw new Error('stop'); const t = need[q++], k = t.join('/'); let ok = false;
-        for (let i = 0; i < 3 && !ok; i++) { try { const r = await get(url.replace('{z}', t[0]).replace('{x}', t[1]).replace('{y}', t[2])); if (r.status === 204 || r.status === 404) { cache.set(k, []); ok = true; break; } if (!r.ok) throw new Error('HTTP ' + r.status); const b = await unzip(await r.arrayBuffer()); cache.set(k, b.length ? Net.decodeTile(b, t[0], t[1], t[2]) : []); ok = true; } catch (e) { if (i < 2) await wait(500 * (i + 1)); } }
+        for (let i = 0; i < 3 && !ok; i++) { if (!alive()) throw new Error('stop'); try { const r = await get(url.replace('{z}', t[0]).replace('{x}', t[1]).replace('{y}', t[2])); if (r.status === 204 || r.status === 404) { cache.set(k, []); ok = true; break; } if (!r.ok) throw new Error('HTTP ' + r.status); const b = await unzip(r.data); cache.set(k, b.length ? Net.decodeTile(b, t[0], t[1], t[2]) : []); ok = true; } catch (e) { if (i < 2) await wait(500 * (i + 1)); } }
         if (!ok) { bad++; if (bad > 4 && bad > need.length * 0.08) throw new Error('Kartendaten nicht erreichbar'); } done++; on && on(done, need.length); } };
     await Promise.all(Array.from({ length: Math.min(PAR, need.length) }, one));
-    while (cache.size > 900) cache.delete(cache.keys().next().value);
-    const f = []; for (const t of tiles) for (const x of cache.get(t.join('/')) || []) f.push(x); return f;
+    const f = [], own = new Set(); for (const t of tiles) { const k = t.join('/'); own.add(k); for (const x of cache.get(k) || []) f.push(x); }
+    for (const k of [...cache.keys()]) { if (cache.size <= 900) break; if (!own.has(k)) cache.delete(k); }      // erst zusammenstellen, dann aufräumen
+    f.bad = bad; return f;
   }
   const stepFor = km => Math.max(24, Math.min(70, km * 2));
-  function makeNet(feats, sport, km, c, key) { const old = nets.get(key); if (old) { Net.localize(old, c); return old; } const n = Net.build(feats, sport, stepFor(km)); if (!n || n.km < 15) throw new Error('Wegenetz zu dünn'); Net.localize(n, c); nets.set(key, n); while (nets.size > 3) nets.delete(nets.keys().next().value); return n; }
+  function makeNet(feats, sport, km, c, key) { const old = nets.get(key); if (old) { Net.localize(old, c); return old; } const n = Net.build(feats, sport, stepFor(km)); if (!n || n.km < 15) throw new Error('Wegenetz zu dünn'); Net.localize(n, c); if (!feats.bad) nets.set(key, n); while (nets.size > 3) nets.delete(nets.keys().next().value); return n; }
   // größte Ausdehnung der Figur in Metern, wenn die Route km lang werden darf
   function extent(shape, km) { const m = Net.pose(shape, km * 0.97 / 1.12, 0); let a = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of m) a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)]; return Math.hypot(a[2] - a[0], a[3] - a[1]); }
   async function run(gen, alive) { let t = Date.now(); for (;;) { const x = gen.next(); if (x.done) return x.value; if (Date.now() - t > 40) { await new Promise(r => setTimeout(r, 0)); t = Date.now(); if (!alive()) throw new Error('stop'); } } }
@@ -1392,24 +1406,27 @@ const Engine = (() => {
     const tl = (d, n) => post({ s: 'tiles', d, n }); let a = await area({ ...o, shapes: [o.shape] }, tl, alive);
     const ghost = r => r && r.pts.filter((_, i) => i % 3 === 0).map(P.ll), base = { shape: o.shape, km: o.km, mode: o.mode, reach: o.reach, rotFix: o.rotFix, tune: o.flex === false ? { flex: 0.001 } : {} };
     const st = (s, i, n, f, r) => post({ s, i, n, f, ll: s === 'search' ? ghost(r) : null });
-    let list;
+    let list; const off = o.mode === 'B' ? 0 : Math.round(Net.nearestPoint(a.net, 0, 0)[1]);
     if (!a.big) list = (await run(Net.planG(a.net, { ...base, want: o.want, budget: o.budget, onStep: st }), alive)).list;
     else {
       const c = (await run(Net.planG(a.net, { ...base, loose: true, want: 3, budget: o.budget * 0.5, onStep: st }), alive)).list; if (!c.length) throw new Error('Keine Route');
-      const tiles = tilesAlong(a.zf, c.map(r => ({ ll: r.shapeM.map(P.ll) })), Math.max(900, 0.05 * c[0].diag), CAP2), f = await load(tiles, tl, alive), net = Net.localize(Net.build(f, o.sport, stepFor(o.km)), o.start);
+      const lines = c.map(r => ({ ll: r.shapeM.map(P.ll) })), mar = Math.max(900, 0.05 * c[0].diag); let zf = a.zf; while (zf > 11 && tilesAlong(zf, lines.slice(0, 1), mar, 1e9).length > CAP2) zf--;     // sehr lange Runden: gröbere Kacheln statt Hunderter feiner
+      const tiles = tilesAlong(zf, lines, mar, CAP2), f = await load(tiles, tl, alive), net = Net.localize(Net.build(f, o.sport, stepFor(o.km)), o.start);
       // nur Lagen, deren Umgebung vollständig geladen ist
-      const have = new Set(tiles.map(t => t[1] + '/' + t[2])), n = 2 ** a.zf, inside = r => r.shapeM.map(P.ll).every(q => have.has(Math.floor((q[1] + 180) / 360 * n) + '/' + Math.floor(Net.latY(q[0]) / Net.WORLD * n)));
+      const have = new Set(tiles.map(t => t[1] + '/' + t[2])), n = 2 ** zf, inside = r => r.shapeM.map(P.ll).every(q => have.has(Math.floor((q[1] + 180) / 360 * n) + '/' + Math.floor(Net.latY(q[0]) / Net.WORLD * n)));
       list = (await run(Net.planG(net, { ...base, init: c.filter(inside).map(r => r.v), want: Math.min(o.want, 2), budget: o.budget * 0.6, onStep: (s, i, n, f, r) => post({ s: 'polish', i, n, f }) }), alive)).list; if (!list.length) list = c;
     }
-    if (!list.length) throw new Error('Keine Route'); return list.map(out);
+    // Ergebnisse, die ihr Versprechen nicht halten, gar nicht erst anbieten: viel zu kurz, nicht erkennbar, Einstieg außerhalb des Umkreises
+    list = list.filter(r => r.km >= 0.35 * o.km && r.fid >= 40 && (o.mode !== 'B' || Core.plenLL([o.start, r.route[0]]) <= o.reach * 1000 * 1.05));
+    if (!list.length) throw new Error('Keine Route'); return list.map(r => ({ ...out(r), off }));
   }
   // Figur-Check: jede Vorlage kurz auf dem geladenen Netz ausprobieren
   async function check(o, post, alive) {
     const a = await area(o, (d, n) => post({ s: 'tiles', d, n }), alive), scores = {}; let i = 0;
-    for (const k of o.keys) { post({ s: 'check', k, i: ++i, n: o.keys.length }); const r = (await run(Net.planG(a.net, { shape: o.shapes[i - 1], km: o.km, mode: o.mode, reach: o.reach, want: 1, K: 12, budget: o.budget }), alive)).list[0]; if (r) scores[k] = r.fid; }
+    for (const k of o.keys) { post({ s: 'check', k, i: ++i, n: o.keys.length }); const r = (await run(Net.planG(a.net, { shape: o.shapes[i - 1], km: o.km, mode: o.mode, reach: o.reach, rotFix: o.rotFix, tune: o.flex === false ? { flex: 0.001 } : {}, want: 1, K: 12, budget: o.budget }), alive)).list[0]; if (r) scores[k] = r.fid; }
     return scores;
   }
-  return { route, check, tilesDisc, tilesAlong, extent, SRC };
+  return { route, check, abort, tilesDisc, tilesAlong, extent, SRC };
 })();
 // ===== ENGINE END =====
 
@@ -1506,6 +1523,8 @@ const Outline = (() => {
 // ===== I18N START =====
 const I18N = {
   de: {
+    offTip: 'Der nächste passende Weg liegt etwa {m} m vom Startpunkt entfernt. Dort beginnt die Route.',
+    weakFit: 'Die Figur passt hier schlecht aufs Wegenetz. Versuch es mit mehr Kilometern, einer anderen Figur oder einem Startpunkt in der Nähe.',
     stemTip: 'Die Runde beginnt am Abzweig: Den Stichweg vom Startpunkt ({m} m) musst du nicht zweimal fahren.',
     legendShape: 'Wunschfigur', legendRoute: 'Route',
     p_tiles: 'Lade Wegenetz {i} von {n}',
@@ -1565,6 +1584,8 @@ const I18N = {
 gpx: 'GPX herunterladen',
   },
   en: {
+    offTip: 'The nearest suitable path is about {m} m from your start point. The route begins there.',
+    weakFit: 'The shape does not fit the paths here well. Try a longer distance, another shape or a start point nearby.',
     stemTip: 'The loop starts at the junction: you do not have to ride the dead-end path from your start point ({m} m) twice.',
     legendShape: 'Target shape', legendRoute: 'Route',
     p_tiles: 'Loading path network {i} of {n}',
@@ -1624,6 +1645,8 @@ gpx: 'GPX herunterladen',
 gpx: 'Download GPX',
   },
   fr: {
+    offTip: 'Le chemin adapté le plus proche est à environ {m} m du départ. L’itinéraire commence là.',
+    weakFit: 'La figure s’adapte mal aux chemins d’ici. Essayez une plus longue distance, une autre figure ou un départ voisin.',
     stemTip: 'La boucle commence à l’embranchement : pas besoin de parcourir deux fois le chemin depuis le départ ({m} m).',
     legendShape: 'Forme souhaitée', legendRoute: 'Itinéraire',
     p_tiles: 'Chargement du réseau {i} sur {n}',
@@ -1683,6 +1706,8 @@ gpx: 'Download GPX',
 gpx: 'Télécharger le GPX',
   },
   it: {
+    offTip: 'Il percorso adatto più vicino è a circa {m} m dalla partenza. Il percorso inizia lì.',
+    weakFit: 'La figura si adatta male ai percorsi di qui. Prova una distanza maggiore, un’altra figura o una partenza vicina.',
     stemTip: 'L’anello inizia al bivio: non serve percorrere due volte il tratto dal punto di partenza ({m} m).',
     legendShape: 'Figura desiderata', legendRoute: 'Percorso',
     p_tiles: 'Carico la rete {i} di {n}',
@@ -1885,6 +1910,10 @@ const SRV = { valhalla: 'https://valhalla1.openstreetmap.de', brouter: 'https://
 let S = { ...def };
 try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in def) if (o[k] !== undefined) S[k] = o[k]; S.v = o.v || 0; S.lang = o.lang; } catch (e) {}
 if (!['herz', 'stern', 'katze', 'dino', 'text', 'eigene'].includes(S.shape)) S.shape = 'herz';
+{ const num = (k, lo, hi) => { const v = +S[k]; S[k] = S[k] !== null && S[k] !== '' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def[k]; }; num('km', 3, 300); num('hm', 0, 5000); num('appr', 0.5, 30); num('n', 2, 4); num('cdet', 16, 120);
+  if (!Array.isArray(S.start) || !(Math.abs(+S.start[0]) <= 85) || !(Math.abs(+S.start[1]) <= 180)) { S.start = def.start; S.startName = def.startName; }
+  if (S.mode !== 'B') S.mode = 'A'; if (!Core.SPORTS[S.sport]) S.sport = def.sport; if (typeof S.text !== 'string') S.text = def.text; if (S.rotFix != null && !isFinite(+S.rotFix)) S.rotFix = null;
+  if (!S.custom || !Array.isArray(S.custom.pts) || S.custom.pts.length < 4 || !S.custom.pts.every(p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]))) S.custom = null; }
 if (S.v < 10) { S.depth = 'schnell'; S.n = Math.min(4, Math.max(2, S.n || 2)); S.flex = true; S.v = 10; }   // neuer Routenfinder: alte Technik-Einstellungen entfallen
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 S.lang = LANG;
@@ -1897,19 +1926,20 @@ const sumText = () => { if (!lastSum) return ''; const { stop, okN, s, server } 
 
 // ---------- Rechenkern im Hintergrund ----------
 const planner = (() => {
-  const MAIN = 'let cur=0;onmessage=async e=>{const{id,cmd,o}=e.data;if(cmd==="stop"){cur=0;return}cur=id;try{const r=await Engine[cmd](o,m=>postMessage({id,m}),()=>cur===id);postMessage({id,r})}catch(x){postMessage({id,e:String(x&&x.message||x)})}}';
-  let w = null, broken = false, ids = 0, job = null;
-  const local = j => Engine[j.cmd](j.o, m => { if (j.live) j.on(m); }, () => j.live).then(j.ok, j.no);   // Notlösung ohne Worker
+  const MAIN = 'let cur=0;onmessage=async e=>{const{id,cmd,o}=e.data;if(cmd==="stop"){cur=0;Engine.abort();postMessage({pong:1});return}cur=id;try{const r=await Engine[cmd](o,m=>postMessage({id,m}),()=>cur===id);postMessage({id,r})}catch(x){postMessage({id,e:String(x&&x.message||x)})}}';
+  let w = null, broken = false, ids = 0, job = null, wake = 0;
+  const local = j => { job = j; const end = f => x => { if (job === j) job = null; f(x); }; return Engine[j.cmd](j.o, m => { if (j.live) j.on(m); }, () => j.live).then(end(j.ok), end(j.no)); };   // Notlösung ohne Worker
   const fail = () => { broken = true; w = null; if (job) { const j = job; job = null; local(j); } };
   function boot() {
     if (w || broken) return;
     try { w = new Worker(URL.createObjectURL(new Blob([$('eng').textContent, '\n', MAIN], { type: 'text/javascript' })));
-      w.onmessage = e => { const d = e.data; if (!job || d.id !== job.id) return; if (d.m) return job.on(d.m); const j = job; job = null; if (d.e != null) j.no(new Error(d.e)); else j.ok(d.r); };
+      w.onmessage = e => { const d = e.data; if (d.pong) { clearTimeout(wake); return; } if (!job || d.id !== job.id) return; if (d.m) return job.on(d.m); const j = job; job = null; if (d.e != null) j.no(new Error(d.e)); else j.ok(d.r); };
       w.onerror = fail; } catch (e) { broken = true; w = null; }
   }
   return {
     call(cmd, o, on) { boot(); return new Promise((ok, no) => { const j = { cmd, o, on, ok, no, id: ++ids, live: true }; if (!w) return local(j); job = j; try { w.postMessage({ id: j.id, cmd, o }); } catch (e) { fail(); } }); },
-    stop() { if (w) w.postMessage({ cmd: 'stop' }); if (job) { const j = job; job = null; j.live = false; j.no(new Error('stop')); } }
+    stop() { if (w) { const x = w; clearTimeout(wake); wake = setTimeout(() => { if (w !== x) return; x.terminate(); w = null; if (job) { const j = job; boot(); if (w) w.postMessage({ id: j.id, cmd: j.cmd, o: j.o }); else local(j); } }, 3000); x.postMessage({ cmd: 'stop' }); } else Engine.abort();     // reagiert der Rechenkern nicht, wird er neu gestartet
+       if (job) { const j = job; job = null; j.live = false; j.no(new Error('stop')); } }
   };
 })();
 
@@ -1945,7 +1975,7 @@ const fix = () => map.invalidateSize();
 setTimeout(fix, 300); setTimeout(fix, 1500); window.addEventListener('resize', fix); window.addEventListener('orientationchange', () => setTimeout(fix, 400));
 const candLayer = L.layerGroup().addTo(map), shapeLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map);
 const startMk = L.circleMarker(S.start, { radius: 9, color: '#fff', weight: 3, fillColor: '#ff6a2b', fillOpacity: 1 }).addTo(map).bindTooltip(t('start'));
-map.on('click', e => { setStart([e.latlng.lat, e.latlng.lng], null); });
+map.on('click', e => { const p = e.latlng.wrap(); setStart([p.lat, p.lng], null); });
 // Platz für Panel/Sheet beim Zoomen auf eine Route
 const pad = () => mobile() ? { paddingTopLeft: [24, 90], paddingBottomRight: [24, sheetHeights()[sheet] + 24] } : { paddingTopLeft: [panel.getBoundingClientRect().width + 48, 60], paddingBottomRight: [60, 70] };
 const fitTo = b => map.fitBounds(b, pad());
@@ -1959,8 +1989,9 @@ function setStart(ll, name) {
 $('startChip').onclick = () => { $('q').focus(); };
 
 // ---------- Ortssuche ----------
+let searchNo = 0;
 $('searchForm').addEventListener('submit', async e => {
-  e.preventDefault(); const q = $('q').value.trim(); if (!q) return;
+  e.preventDefault(); const q = $('q').value.trim(); if (!q) return; const my = ++searchNo;
   const ul = $('hits'); ul.innerHTML = ''; const hintLi = k => { const li = document.createElement('li'); li.className = 'hint'; li.textContent = t(k); ul.append(li); }; hintLi('searching');
   let hits = null;
   try {
@@ -1973,6 +2004,7 @@ $('searchForm').addEventListener('submit', async e => {
     hits = (j.features || []).map(f => { const p = f.properties || {}, nm = [p.name, p.street && (p.street + (p.housenumber ? ' ' + p.housenumber : '')), p.postcode, p.city, p.country].filter(Boolean).join(', ');
       return { name: nm, short: [p.name || p.street, p.city].filter(Boolean).join(', '), ll: [f.geometry.coordinates[1], f.geometry.coordinates[0]] }; });
   } catch (err) {}
+  if (my !== searchNo) return;      // inzwischen wurde etwas anderes gesucht
   ul.innerHTML = '';
   if (!hits) { hintLi('searchDown'); return; }
   if (!hits.length) { hintLi('noHits'); return; }
@@ -1999,7 +2031,7 @@ const PLUS = [[0, 1], [2, 1], [1, 1], [1, 2], [1, 0]];
 // Figur-Check: welche Vorlage passt am Startpunkt? (kurzer Probelauf auf dem geladenen Wegenetz)
 const FIT_SHAPES = ['herz', 'stern', 'katze', 'dino'];
 let fit = null, checking = null;
-const fitKey = () => JSON.stringify([S.start.map(v => +(+v).toFixed(4)), S.km, S.sport, S.mode, S.appr]);
+const fitKey = () => JSON.stringify([S.start.map(v => +(+v).toFixed(4)), S.km, S.sport, S.mode, S.appr, S.rotFix, S.flex]);
 function renderChips() {
   const defs = [...Object.entries(Core.SHAPES).map(([k, s]) => [k, s.name, s.pts]), ['text', 'Text', Core.textShape('Ab', false).pts], ['eigene', 'Eigene', S.custom ? S.custom.pts : PLUS]];
   const fo = fit && fit.key === fitKey();
@@ -2019,7 +2051,7 @@ async function figureCheck() {
   if (checking) { planner.stop(); return; }
   if (running) return;
   let ready; checking = new Promise(r => { ready = r; });
-  const key = fitKey(), o = { keys: FIT_SHAPES, shapes: FIT_SHAPES.map(k => Core.SHAPES[k]), start: S.start.slice(), sport: S.sport, km: S.km, mode: S.mode, reach: S.appr, budget: 2600 };
+  const key = fitKey(), o = { keys: FIT_SHAPES, shapes: FIT_SHAPES.map(k => Core.SHAPES[k]), start: S.start.slice(), sport: S.sport, km: S.km, mode: S.mode, reach: S.appr, rotFix: S.rotFix, flex: S.flex !== false, budget: 2600 };
   $('fitBtn').classList.add('run'); $('fitNote').hidden = true;
   const stopClock = clock(), show = msg => { $('fitBtn').innerHTML = `<span>${escapeHtml(msg)}</span> <small>${escapeHtml(t('cancel'))}</small>`; status(msg); };
   show(t('p_start')); let scores = null, stopped = false;
@@ -2055,13 +2087,13 @@ const SICON = {
 const renderSports = () => { $('sports').innerHTML = Object.keys(Core.SPORTS).map(k => `<button type="button" data-k="${k}" aria-pressed="${k === S.sport}"><svg viewBox="0 0 24 24" aria-hidden="true">${SICON[k] || ''}</svg>${t('sport_' + k)}</button>`).join(''); };
 renderSports();
 $('sports').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.sport = b.dataset.k; syncUI(); save(); preview(); };
-const pair = (n, r, key) => { const f = v => { S[key] = Math.max(0, +v || 0); $(n).value = S[key]; $(r).value = S[key]; save(); preview(); }; $(n).onchange = e => f(e.target.value); $(r).oninput = e => f(e.target.value); };
-pair('kmN', 'kmR', 'km'); pair('hmN', 'hmR', 'hm');
+const pair = (n, r, key, lo, hi) => { const f = v => { S[key] = Math.max(lo, Math.min(hi, +v || lo)); $(n).value = S[key]; $(r).value = S[key]; save(); preview(); }; $(n).onchange = e => f(e.target.value); $(r).oninput = e => f(e.target.value); };
+pair('kmN', 'kmR', 'km', 3, 300); pair('hmN', 'hmR', 'hm', 0, 5000);
 $('rotFix').onchange = e => { const v = e.target.value.trim(); S.rotFix = v === '' || isNaN(+v) ? null : ((+v + 540) % 360 - 180); e.target.value = S.rotFix == null ? '' : S.rotFix; save(); preview(); };
 $('flex').onchange = e => { S.flex = e.target.checked; save(); };
 
 document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => { S.mode = r.value; save(); preview(); });
-$('appr').onchange = e => { S.appr = Math.max(0.5, +e.target.value || 3); save(); preview(); };
+$('appr').onchange = e => { S.appr = Math.max(0.5, Math.min(30, +e.target.value || 3)); e.target.value = S.appr; save(); preview(); };
 $('nVar').onchange = e => { S.n = +e.target.value; save(); };
 $('depth').onchange = e => { S.depth = e.target.value; save(); };
 
@@ -2141,12 +2173,13 @@ function stopRunner() { cancelAnimationFrame(runner.raf); runner.raf = 0; if (ru
 // ---------- Berechnung ----------
 const setGo = (txt, run) => { $('goTxt').textContent = txt; $('go').classList.toggle('run', !!run); $('fitBtn').disabled = !!run; };
 function clock() { const t0 = Date.now(), f = () => { const s = Math.floor((Date.now() - t0) / 1000); $('statusTime').textContent = ' ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }; f(); const h = setInterval(f, 1000); return () => { clearInterval(h); $('statusTime').textContent = ''; }; }
+const runKey = () => JSON.stringify([S.start, S.shape, S.shape === 'text' ? [S.text, S.loop] : 0, S.shape === 'eigene' && S.custom ? S.custom.pts : 0, S.sport, S.km, S.hm, S.mode, S.appr, S.rotFix, S.flex]);
 const bar = f => { $('barI').style.width = (Math.max(0.05, Math.min(1, f)) * 100).toFixed(0) + '%'; };
 const say = x => { $('prog').textContent = x; status(x); };
 $('go').onclick = async () => {
-  if (running) { stop = true; setGo(t('cancelling'), true); planner.stop(); return; }
+  if (running) { stop = true; setGo(t('cancelling'), true); planner.stop(); Core.cancel(); return; }
   const c = cfg(); if (!c) { if (mobile()) setSheet('full'); return; }
-  running = true; stop = false;
+  const key0 = runKey(); running = true; stop = false;
   if (checking) { const w = checking; planner.stop(); await w; }
   results = []; sel = -1; routeLayer.clearLayers(); candLayer.clearLayers(); renderRes(c);
   setGo(t('cancel'), true); $('resSec').hidden = true; startRunner();
@@ -2165,7 +2198,7 @@ $('go').onclick = async () => {
   if (!results.length && !stop) { server = true; say(t('p_fallback')); candLayer.clearLayers(); try { await serverRoutes(c, keep); } catch (e) { fail = e.message; } }
   // 3. Höhenmeter
   const val = Core.client(SRV.valhalla, SRV.pause); let touched = false;
-  if (results.length && !stop) {
+  if (results.length) {
     $('resSec').hidden = false; const first = rankList(c)[0]; select(first, c, true); candLayer.clearLayers(); stopRunner(); say(t('p_heights'));
     for (const r of results) { if (stop) break; if (r.hm == null) { await Core.addHeights(val, r); if (sel >= 0 && results[sel] !== first) touched = true; renderRes(c); } }
     const cur = results[sel]; results = rankList(c).slice(0, keep); sel = results.indexOf(cur);
@@ -2173,7 +2206,7 @@ $('go').onclick = async () => {
   if (!results.length && !stop) { results = [{ fail: fail || '' }]; $('resSec').hidden = false; renderRes(c); }
   stopClock(); stopRunner(); candLayer.clearLayers(); status(''); $('barI').style.width = '0';
   lastSum = { stop, okN: results.filter(r => !r.fail).length, s: Math.round((Date.now() - t0) / 1000), server };
-  running = false; setGo(t('goAgain'), false); $('prog').textContent = sumText();
+  running = false; setGo(t('goAgain'), false); $('prog').textContent = runKey() === key0 ? sumText() : t('changed');
   if (mobile()) setSheet('half');
   const best = results.find(x => !x.fail); if (best && !(touched && sel >= 0)) select(best, c, true);
   if (results.length) $('resSec').scrollIntoView({ block: 'start', behavior: 'smooth' });
@@ -2184,7 +2217,7 @@ async function serverRoutes(c, keep) {
   const base = { ...c, chunk: SRV.chunk, spurs: true, precision: 'ausgewogen', method: 'wegpunkte', noHeights: true, plainWaypoints: true };
   let d = Core.SPORTS[c.sport].detour, cl = val, bad = 0, err = null; const ratios = [], pool = [], vs = Core.variants(Math.max(6, keep), c.shape, c.mode, S.rotFix);
   const learn = x => { ratios.push(x.routeShapeKm / x.shapeKm); d = Math.min(2.4, Math.max(1.05, ratios.reduce((a, b) => a + b, 0) / ratios.length)); };
-  const pre = x => x.fid - 60 * Math.max(0, x.km / lim - 1.05), top = () => pool.slice().sort((a, b) => pre(b) - pre(a));
+  const pre = x => x.fid - 60 * Math.max(0, x.km / lim - 1), top = () => pool.slice().sort((a, b) => pre(b) - pre(a));
   for (let i = 0; i < vs.length && !stop; i++) {
     bar(0.7 * i / vs.length); say(t('p_search', { i: i + 1, n: vs.length }) + (pool.length ? t('p_best', { f: top()[0].fid }) : ''));
     try { const used = d, r = await Core.runVariant(cl, { ...base, coarse: true }, vs[i], used); r.dUsed = used; if (r.km < lim * 0.4) throw new Error(t('tooShort', { km: fmt(r.km) })); learn(r); pool.push(r); L.polyline(r.route, { color: '#12343b', weight: 2, opacity: .28 }).addTo(candLayer); }
@@ -2196,7 +2229,7 @@ async function serverRoutes(c, keep) {
     let r = best[i]; bar(0.7 + 0.3 * i / best.length); say(t('p_polish', { i: i + 1, n: best.length }));
     const alts = [r]; for (const k of r.engine === 'brouter' ? [br] : [val, br]) { if (stop) break; try { const g = await Core.runVariant(k, base, r.v, r.dUsed); g.dUsed = r.dUsed; if (g.km >= lim * 0.4) alts.push(g); } catch (e) { /* anderer Dienst reicht */ } }
     r = alts.sort((a, b) => pre(b) - pre(a))[0];
-    if ((r.km > lim * 1.05 || r.km < lim * 0.75) && !stop) { const f = Math.min(1.6, Math.max(0.45, lim * 0.92 / r.km)); try { const g = await Core.runVariant(r.engine === 'brouter' ? br : val, base, { ...r.v, sc: r.v.sc * f }, r.dUsed); g.dUsed = r.dUsed; if (g.km >= lim * 0.4 && (r.km > lim * 1.05 ? pre(g) > pre(r) : g.km <= lim * 1.05 && g.fid > r.fid)) r = g; } catch (e) { /* erste Version behalten */ } }
+    if ((r.km > lim || r.km < lim * 0.75) && !stop) { const f = Math.min(1.6, Math.max(0.45, lim * 0.92 / r.km)); try { const g = await Core.runVariant(r.engine === 'brouter' ? br : val, base, { ...r.v, sc: r.v.sc * f }, r.dUsed); g.dUsed = r.dUsed; if (g.km >= lim * 0.4 && (r.km > lim ? pre(g) > pre(r) : g.km <= lim && g.fid > r.fid)) r = g; } catch (e) { /* erste Version behalten */ } }
     results.push(r);
   }
 }
@@ -2215,16 +2248,16 @@ function mini(r, c) {
 const DL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
 function renderRes(c) {
   lastC = c;
-  const list = rankList(c), firstOk = list.find(x => !x.fail && x.ok);
+  const list = rankList(c), firstOk = list.find(x => !x.fail && x.ok && x.fid >= 55), weak = list.length && !list[0].fail && Math.max(...list.map(x => x.fid || 0)) < 55;
   let n = 0;
-  $('res').innerHTML = list.map(r => r.fail
+  $('res').innerHTML = (weak ? `<p class="hint">${t('weakFit')}</p>` : '') + list.map(r => r.fail
     ? `<div class="card fail"><div><div class="t">${t('noRoute')}</div><div class="s">${escapeHtml(trErr(r.fail))}</div></div></div>`
     : `<div class="card" role="button" tabindex="0" data-i="${results.indexOf(r)}" aria-pressed="${results.indexOf(r) === sel}">${mini(r, c)}
         <div><div class="t">${t('routeN', { n: ++n })}${r === firstOk ? `<span class="tag best">${t('bestTag')}</span>` : ''}${r.tooLong ? `<span class="tag bad">${t('tooLong')}</span>` : ''}${r.tooHigh ? `<span class="tag bad">${t('tooHigh')}</span>` : ''}</div>
           <div class="s num">${fmt(r.km)} km · ↑ ${r.hm == null ? '–' : r.hm} m${c.mode === 'B' && r.entryKm != null ? ' · ' + t('entryKm', { km: fmt(r.entryKm) }) : ''}</div></div>
         <div class="ring" style="--p:${r.fid}" title="${t('fidTitle')}"><b class="num">${r.fid}%</b></div>
         <div class="more2"><div class="facts"><span>${t('f_avg', { m: r.avgM })}</span>${r.p90M != null ? `<span title="${t('f_p90title')}">${t('f_p90', { m: r.p90M })}</span>` : ''}</div>${r.kinds ? kindsHtml(r.kinds) : ''}
-${c.mode === 'B' && r.entry ? `<p class="tip">${t('entryTip')}</p>` : ''}${r.stem >= 150 ? `<p class="tip">${t('stemTip', { m: r.stem })}</p>` : ''}
+${c.mode === 'B' && r.entry ? `<p class="tip">${t('entryTip')}</p>` : ''}${r.off > 150 ? `<p class="tip">${t('offTip', { m: Math.round(r.off / 10) * 10 })}</p>` : r.stem >= 150 ? `<p class="tip">${t('stemTip', { m: r.stem })}</p>` : ''}
           <button type="button" class="gpx" data-gpx="${results.indexOf(r)}">${DL}${t('gpx')}</button>${c.mode === 'B' && r.entry ? `<button type="button" class="gpx sec" data-appr="${results.indexOf(r)}">${DL}${t('apprGpx')}</button>` : ''}</div>
       </div>`).join('');
   $('res').querySelectorAll('.card[data-i]').forEach(b => {
@@ -2242,7 +2275,7 @@ async function approachGpx(r, c, btn) {
   if (btn.disabled) return; const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = DL + t('apprLoading');
   try {
     let pts; try { pts = await Core.client(SRV.valhalla, SRV.pause).route([c.start, r.entry], Core.costing(c.sport, c.km, c.hm)); }
-    catch (e) { pts = await Core.brClient(SRV.brouter, 0, c.sport).route([c.start, r.entry]); }
+    catch (e) { pts = await Core.brClient(SRV.brouter, SRV.pause, c.sport).route([c.start, r.entry]); }
     saveGpx(`${t('apprName')} – ${shapeLabel(c)} ${fmt(Core.plenLL(pts) / 1000)} km`, pts); btn.innerHTML = old;
   } catch (e) { btn.innerHTML = DL + t('apprFail'); setTimeout(() => { btn.innerHTML = old; }, 4000); }
   btn.disabled = false;
@@ -2263,7 +2296,7 @@ function select(r, c, fit) {
     L.circleMarker(r.entry, { radius: 7, color: '#ff6a2b', weight: 3, fillColor: '#fff', fillOpacity: 1 }).addTo(routeLayer).bindTooltip(t('entry') + ' · ' + t('entryKm', { km: fmt(r.entryKm) }));
     bnd.extend(c.start);
   }
-  if (r.stem >= 150) { entryLine(c.start, r.route[0]).addTo(routeLayer); L.circleMarker(r.route[0], { radius: 7, color: '#ff6a2b', weight: 3, fillColor: '#fff', fillOpacity: 1 }).addTo(routeLayer).bindTooltip(t('entry')); }
+  if (r.stem >= 150 || r.off > 150) { entryLine(c.start, r.route[0]).addTo(routeLayer); L.circleMarker(r.route[0], { radius: 7, color: '#ff6a2b', weight: 3, fillColor: '#fff', fillOpacity: 1 }).addTo(routeLayer).bindTooltip(t('entry')); }
   shapeLayer.clearLayers();
   if (fit) fitTo(bnd);
   renderRes(c);

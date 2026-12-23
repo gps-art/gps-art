@@ -4,6 +4,7 @@ Jede Version hier bleibt unverändert, auch wenn die Hauptseite weiterentwickelt
 
 | Version | Link | Stand |
 |---|---|---|
+| 2026-12-23d | https://gps-art.github.io/gps-art/v/2026-12-23d/ | Fehlerkorrekturen nach Code-Prüfung: kurze Strecken (3–6 km) funktionieren wieder, Abbrechen klappt auch bei hängendem Server, Kilometergrenze und Umkreis werden strikt eingehalten, Netzlücken nach Verbindungsabbruch behoben, Abfragegrenzen der Kartendienste eingehalten, Hinweise bei schlecht passender Figur und geänderten Einstellungen |
 | 2026-12-23c | https://gps-art.github.io/gps-art/v/2026-12-23c/ | Wie 2026-12-23b; ein Stichweg am Start (Gipfel, Sackgasse) wird nicht mehr hin und zurück gefahren, die Route beginnt am Abzweig zur Runde |
 | 2026-12-23b | https://gps-art.github.io/gps-art/v/2026-12-23b/ | Merkmale der Figuren geschützt: Kerbe, Spitzen, Ohren und Ecken zählen mehrfach. Herz mit tieferer Kerbe, darf schmaler/länger, aber nicht mehr flacher werden; Herz und Katze bleiben halbwegs aufrecht. Unnötige Schlenker werden bei der Auswahl abgewertet |
 | 2026-12-23a | https://gps-art.github.io/gps-art/v/2026-12-23a/ | Neuer Routenfinder im Browser: lädt das Wegenetz (OpenFreeMap/OpenStreetMap) und fährt die Figur direkt darauf nach, ohne Wegpunkte. Figuren dürfen Proportionen leicht anpassen, Wege ohne Angaben werden gemieden, Wegarten je Route sichtbar. Bereich „Technik“ entfernt; Valhalla/BRouter nur noch als Reserve |
