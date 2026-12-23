@@ -298,7 +298,7 @@ details.more[open] summary::after{transform:rotate(-135deg);margin-top:4px}
         <div class="kv"><label for="depth" data-i18n="depth">Suchtiefe</label><select id="depth"><option value="schnell" data-i18n="d_schnell">Schnell (empfohlen)</option><option value="gruendlich" data-i18n="d_gruendlich">Gründlich (dauert länger)</option></select></div>
         <div class="kv"><label for="nVar" data-i18n="nVar">Angezeigte Routen</label><select id="nVar"><option>2</option><option>3</option><option>4</option></select></div>
         <div class="kv"><label for="rotFix" data-i18n="rotFix">Feste Ausrichtung (Grad, leer = automatisch)</label><input type="number" id="rotFix" min="-180" max="180" step="5" placeholder="auto"></div>
-        <p class="fine"><span data-i18n="fine"></span> Version 2026-12-23e</p>
+        <p class="fine"><span data-i18n="fine"></span> Version 2026-12-23f</p>
       </div>
     </details>
 
@@ -538,13 +538,13 @@ const Core = (() => {
     return s;
   }
 
-  // Sportarten -> Valhalla-Profile
+  // Sportarten: Umwegfaktor für den Reserveweg und übliche Länge als Richtwert (km)
   const SPORTS = {
-    gravel:  { name: 'Gravel',   detour: 1.5 },
-    mtb:     { name: 'MTB',      detour: 1.55 },
-    rennrad: { name: 'Rennrad',  detour: 1.4 },
-    laufen:  { name: 'Laufen',   detour: 1.4 },
-    wandern: { name: 'Wandern',  detour: 1.4 },
+    gravel:  { name: 'Gravel',   detour: 1.5,  km: 30 },
+    mtb:     { name: 'MTB',      detour: 1.55, km: 30 },
+    rennrad: { name: 'Rennrad',  detour: 1.4,  km: 50 },
+    laufen:  { name: 'Laufen',   detour: 1.4,  km: 10 },
+    wandern: { name: 'Wandern',  detour: 1.4,  km: 15 },
   };
   // Profile für GPS-Art: möglichst direkte Wege statt „bequemer“ Umwege.
   // shortest = reine Distanz (Zugangsregeln gelten weiter); Höhen werden nur beim Ranking bewertet.
@@ -1771,7 +1771,7 @@ if (typeof L !== 'undefined') {
 const $ = id => document.getElementById(id);
 const mobile = () => window.matchMedia('(max-width:760px)').matches;
 const KEY = 'gpsart.v1';
-const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, rotFix: null, custom: null, cdet: 60, flex: true, depth: 'schnell', n: 2, v: 10 };
+const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, kmBy: {}, hm: 400, mode: 'A', appr: 3, rotFix: null, custom: null, cdet: 60, flex: true, depth: 'schnell', n: 2, v: 10 };
 // Reserve, falls die Kartendaten nicht ladbar sind: öffentliche Routing-Server (Valhalla liefert außerdem die Höhen)
 const SRV = { valhalla: 'https://valhalla1.openstreetmap.de', brouter: 'https://brouter.de', pause: 1050, chunk: 10 };
 let S = { ...def };
@@ -1779,8 +1779,10 @@ try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in d
 if (!['herz', 'stern', 'katze', 'dino', 'text', 'eigene'].includes(S.shape)) S.shape = 'herz';
 { const num = (k, lo, hi) => { const v = +S[k]; S[k] = S[k] !== null && S[k] !== '' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def[k]; }; num('km', 3, 300); num('hm', 0, 5000); num('appr', 0.5, 30); num('n', 2, 4); num('cdet', 16, 120);
   if (!Array.isArray(S.start) || !(Math.abs(+S.start[0]) <= 85) || !(Math.abs(+S.start[1]) <= 180)) { S.start = def.start; S.startName = def.startName; }
+  { const k = {}; for (const s in Core.SPORTS) { const v = S.kmBy && +S.kmBy[s]; if (v >= 3 && v <= 300) k[s] = v; } S.kmBy = k; }      // eigene Länge je Sportart
   if (S.mode !== 'B') S.mode = 'A'; if (!Core.SPORTS[S.sport]) S.sport = def.sport; if (typeof S.text !== 'string') S.text = def.text; if (S.rotFix != null && !isFinite(+S.rotFix)) S.rotFix = null;
   if (!S.custom || !Array.isArray(S.custom.pts) || S.custom.pts.length < 4 || !S.custom.pts.every(p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]))) S.custom = null; }
+if (!S.kmBy[S.sport]) S.kmBy[S.sport] = S.km;      // bisherige Einstellung für die aktuelle Sportart behalten
 if (S.v < 10) { S.depth = 'schnell'; S.n = Math.min(4, Math.max(2, S.n || 2)); S.flex = true; S.v = 10; }   // neuer Routenfinder: alte Technik-Einstellungen entfallen
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 S.lang = LANG;
@@ -1953,10 +1955,10 @@ const SICON = {
 };
 const renderSports = () => { $('sports').innerHTML = Object.keys(Core.SPORTS).map(k => `<button type="button" data-k="${k}" aria-pressed="${k === S.sport}"><svg viewBox="0 0 24 24" aria-hidden="true">${SICON[k] || ''}</svg>${t('sport_' + k)}</button>`).join(''); };
 renderSports();
-$('sports').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.sport = b.dataset.k; syncUI(); save(); preview(); };
+$('sports').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.sport = b.dataset.k; S.km = S.kmBy[S.sport] || Core.SPORTS[S.sport].km; syncUI(); save(); preview(); };
 const paint = r => r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min) * 100).toFixed(1) + '%');
 document.addEventListener('input', e => { if (e.target.type === 'range') paint(e.target); });
-const pair = (n, r, key, lo, hi) => { const f = v => { S[key] = Math.max(lo, Math.min(hi, +v || lo)); $(n).value = S[key]; $(r).value = S[key]; paint($(r)); save(); preview(); }; $(n).onchange = e => f(e.target.value); $(r).oninput = e => f(e.target.value); };
+const pair = (n, r, key, lo, hi) => { const f = v => { S[key] = Math.max(lo, Math.min(hi, +v || lo)); if (key === 'km') S.kmBy[S.sport] = S.km; $(n).value = S[key]; $(r).value = S[key]; paint($(r)); save(); preview(); }; $(n).onchange = e => f(e.target.value); $(r).oninput = e => f(e.target.value); };
 pair('kmN', 'kmR', 'km', 3, 300); pair('hmN', 'hmR', 'hm', 0, 5000);
 $('rotFix').onchange = e => { const v = e.target.value.trim(); S.rotFix = v === '' || isNaN(+v) ? null : ((+v + 540) % 360 - 180); e.target.value = S.rotFix == null ? '' : S.rotFix; save(); preview(); };
 $('flex').onchange = e => { S.flex = e.target.checked; save(); };
@@ -1998,7 +2000,7 @@ function preview(onlyHint) {
   const bb = pl.meters.reduce((a, [x, y]) => [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)], [1e9, 1e9, -1e9, -1e9]);
   const w = (bb[2] - bb[0]) / 1000, h = (bb[3] - bb[1]) / 1000;
   const complex = ['dino', 'eigene'].includes(S.shape) || (S.shape === 'text' && (S.text || '').replace(/\s/g, '').length > 2);
-  $('sizeHint').textContent = t('sizeHint', { w: fmt(w), h: fmt(h) }) + (complex && S.km < 30 ? t('sizeTip') : '');
+  $('sizeHint').textContent = t('sizeHint', { w: fmt(w), h: fmt(h) }) + (complex && S.km < 30 && S.sport !== 'laufen' && S.sport !== 'wandern' ? t('sizeTip') : '');
 }
 
 // ---------- Lade-Animation: Figur der Sportart fährt/läuft langsam die Musterfigur ab ----------

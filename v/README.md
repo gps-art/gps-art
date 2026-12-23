@@ -4,6 +4,7 @@ Jede Version hier bleibt unverändert, auch wenn die Hauptseite weiterentwickelt
 
 | Version | Link | Stand |
 |---|---|---|
+| 2026-12-23f | https://gps-art.github.io/gps-art/v/2026-12-23f/ | Richtwerte je Sportart: Gravel und MTB 30 km, Rennrad 50 km, Laufen 10 km, Wandern 15 km; eine eigene Länge wird je Sportart gemerkt |
 | 2026-12-23e | https://gps-art.github.io/gps-art/v/2026-12-23e/ | Ruhigeres Design: Orange nur noch für Route, Auswahl und Hauptknopf, besser lesbare Schrift, Wegarten mit Farblegende, neue Regler. Nicht mehr benutzter Code entfernt. Quelldateien und Tests liegen jetzt im Repository |
 | 2026-12-23d | https://gps-art.github.io/gps-art/v/2026-12-23d/ | Fehlerkorrekturen nach Code-Prüfung: kurze Strecken (3–6 km) funktionieren wieder, Abbrechen klappt auch bei hängendem Server, Kilometergrenze und Umkreis werden strikt eingehalten, Netzlücken nach Verbindungsabbruch behoben, Abfragegrenzen der Kartendienste eingehalten, Hinweise bei schlecht passender Figur und geänderten Einstellungen |
 | 2026-12-23c | https://gps-art.github.io/gps-art/v/2026-12-23c/ | Wie 2026-12-23b; ein Stichweg am Start (Gipfel, Sackgasse) wird nicht mehr hin und zurück gefahren, die Route beginnt am Abzweig zur Runde |

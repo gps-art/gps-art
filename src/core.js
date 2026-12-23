@@ -217,13 +217,13 @@ const Core = (() => {
     return s;
   }
 
-  // Sportarten -> Valhalla-Profile
+  // Sportarten: Umwegfaktor für den Reserveweg und übliche Länge als Richtwert (km)
   const SPORTS = {
-    gravel:  { name: 'Gravel',   detour: 1.5 },
-    mtb:     { name: 'MTB',      detour: 1.55 },
-    rennrad: { name: 'Rennrad',  detour: 1.4 },
-    laufen:  { name: 'Laufen',   detour: 1.4 },
-    wandern: { name: 'Wandern',  detour: 1.4 },
+    gravel:  { name: 'Gravel',   detour: 1.5,  km: 30 },
+    mtb:     { name: 'MTB',      detour: 1.55, km: 30 },
+    rennrad: { name: 'Rennrad',  detour: 1.4,  km: 50 },
+    laufen:  { name: 'Laufen',   detour: 1.4,  km: 10 },
+    wandern: { name: 'Wandern',  detour: 1.4,  km: 15 },
   };
   // Profile für GPS-Art: möglichst direkte Wege statt „bequemer“ Umwege.
   // shortest = reine Distanz (Zugangsregeln gelten weiter); Höhen werden nur beim Ranking bewertet.

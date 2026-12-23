@@ -119,6 +119,14 @@ async def main():
         for kaputt in ({'start': None}, {'start': 'x', 'km': 'abc', 'mode': 'C'}, {'custom': {'pts': []}, 'shape': 'eigene'}):
             pg = await seite(**kaputt); check(f'startet trotz kaputter Einstellungen {list(kaputt)}', not pg.fehler and await pg.locator('.chip').count() == 6, pg.fehler); await pg.close()
 
+        pg = await seite(km=30); laengen = []
+        for sport in ('mtb', 'rennrad', 'laufen', 'wandern', 'gravel'):
+            await pg.click(f'#sports [data-k={sport}]'); laengen.append(await pg.input_value('#kmN'))
+        check('Richtwert je Sportart', laengen == ['30', '50', '10', '15', '30'], laengen)
+        await pg.click('#sports [data-k=laufen]'); await pg.fill('#kmN', '7'); await pg.press('#kmN', 'Tab'); await pg.click('#sports [data-k=rennrad]')
+        rad = await pg.input_value('#kmN'); await pg.reload(); await pg.wait_for_timeout(400); await pg.click('#sports [data-k=laufen]')
+        check('Eigene Länge wird je Sportart gemerkt', [rad, await pg.input_value('#kmN')] == ['50', '7'] and not pg.fehler, pg.fehler); await pg.close()
+
         pg = await seite(); await pg.click('#fitBtn')
         await pg.wait_for_function("!document.getElementById('fitBtn').classList.contains('run')", timeout=60000)
         check('Figur-Check', 'Am besten' in await pg.inner_text('#fitNote') and await pg.locator('.fitb').count() == 4); await pg.close()

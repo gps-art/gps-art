@@ -29,7 +29,7 @@ Web-App, die Figuren, Emojis und Text als fahrbare Rad-, Lauf- oder Wanderstreck
 ## Bauen und testen
 
 ```
-python3 src/build.py 2026-12-23e        # baut index.html und v/2026-12-23e/
+python3 src/build.py 2026-12-23f        # baut index.html und v/2026-12-23f/
 node --test test/engine.test.js         # Routensuche (ca. 1 Minute)
 python3 test/seite.py                   # Oberfläche im Browser (braucht Playwright)
 ```

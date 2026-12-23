@@ -29,6 +29,8 @@ for (const [name, km] of [['herz', 30], ['stern', 30], ['katze', 30], ['dino', 3
     for (const r of await route({ shape: Core.SHAPES[name], km })) { ok.ok(r.km <= km + 0.05, `${r.km} km`); ok.ok(meters(...ends(r)) < 1); }
     const [best] = await route({ shape: Core.SHAPES[name], km }); ok.ok(best.fid >= 65, `Formtreue ${best.fid}`);
   });
+for (const [sport, { km }] of Object.entries(Core.SPORTS))
+  test(`Richtwert ${sport}, ${km} km: brauchbare Route`, async () => { const [r] = await route({ sport, km, shape: Core.SHAPES.stern }); ok.ok(r.fid >= 65 && r.km >= km * 0.6 && r.km <= km + 0.05, `${r.fid} %, ${r.km.toFixed(1)} km`); });
 test('Herz und Katze bleiben halbwegs aufrecht', async () => {
   for (const k of ['herz', 'katze']) for (const r of await route({ shape: Core.SHAPES[k], start: ALTSTADT })) ok.ok(Math.abs(r.rot) <= 45.01, `${k} ${r.rot}°`);
 });
