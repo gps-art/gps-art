@@ -249,7 +249,7 @@ button,input,select{font:inherit;color:inherit}
         <div class="kv"><label for="depth" data-i18n="depth">Suchtiefe</label><select id="depth"><option value="schnell" data-i18n="d_schnell">Schnell (empfohlen)</option><option value="gruendlich" data-i18n="d_gruendlich">Gründlich (dauert länger)</option></select></div>
         <div class="kv"><label for="nVar" data-i18n="nVar">Angezeigte Routen</label><select id="nVar"><option>2</option><option>3</option><option>4</option></select></div>
         <div class="kv"><label for="rotFix" data-i18n="rotFix">Feste Ausrichtung (Grad, leer = automatisch)</label><input type="number" id="rotFix" min="-180" max="180" step="5" placeholder="auto"></div>
-        <p class="fine"><span data-i18n="fine"></span> Version 2026-12-23a</p>
+        <p class="fine"><span data-i18n="fine"></span> Version 2026-12-23b</p>
       </div>
     </details>
 
@@ -309,17 +309,17 @@ button,input,select{font:inherit;color:inherit}
 // ===== CORE START =====
 const Core = (() => {
   // ---------- Formen (Einheitskoordinaten, y nach oben) ----------
-  const heart = (() => { const a = []; for (let i = 0; i <= 72; i++) { const t = Math.PI + 2 * Math.PI * i / 72; a.push([16 * Math.sin(t) ** 3, 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)]); } return a; })();
+  const heart = (() => { const a = []; for (let i = 0; i <= 72; i++) { const t = Math.PI + 2 * Math.PI * i / 72; a.push([16 * Math.sin(t) ** 3, 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)]); } for (const p of a) if (p[1] > 0) p[1] -= 3 * Math.exp(-((p[0] / 4.5) ** 2)) * Math.min(1, p[1] / 4); return a; })();
   const star = (() => { const a = []; for (let i = 0; i <= 10; i++) { const r = i % 2 ? 0.42 : 1, w = Math.PI / 2 + i * Math.PI / 5; a.push([r * Math.cos(w), r * Math.sin(w)]); } return a; })();
   // Katzenkopf: klare Silhouette mit zwei Ohren – bleibt auch bei Abweichungen gut erkennbar
   const cat = [[0,-1],[0.5,-0.9],[0.85,-0.6],[1.0,-0.15],[0.98,0.3],[0.85,0.62],[0.95,1.35],[0.45,0.88],[0,0.95],[-0.45,0.88],[-0.95,1.35],[-0.85,0.62],[-0.98,0.3],[-1.0,-0.15],[-0.85,-0.6],[-0.5,-0.9],[0,-1]];
   const dino = [[0,1.5],[2,2.6],[4,3.6],[6,4.2],[7.5,4],[8.8,5.5],[9.6,6.8],[10.6,7],[11.2,6.6],[10.4,6.2],[9.8,6],[8.6,3.6],[8.2,2.6],[8.2,0],[7.4,0],[7.3,1.8],[5,1.8],[4.9,0],[4.1,0],[4,2],[2.5,1.9],[0,1.5]];
 
   const SHAPES = {
-    herz:   { name: 'Herz',  pts: heart,  smooth: true,  closed: true, zones: { x: [-16, 0, 16], y: [-17, -6, 4.5, 12], lim: 0.3 } },
-    stern:  { name: 'Stern', pts: star,   smooth: false, closed: true, zones: { x: [-1, -0.32, 0.32, 1], y: [-0.81, -0.36, 0.32, 1], lim: 0.2 } },
-    katze:  { name: 'Katze', pts: cat,    smooth: false, closed: true, zones: { x: [-1, -0.45, 0.45, 1], y: [-1, 0, 0.88, 1.35], lim: 0.26 } },
-    dino:   { name: 'Dino',  pts: dino,   smooth: false, closed: true, zones: { x: [0, 4, 8.2, 11.2], y: [0, 1.85, 4.2, 7], lim: 0.3 } },
+    herz:   { name: 'Herz',  pts: heart,  smooth: true,  closed: true, up: 8, zones: { x: [-16, 0, 16], y: [-17, -6, 2, 12], lx: [[-0.3, 0.05], [-0.3, 0.05]], ly: [[-0.05, 0.3], [-0.1, 0.3], [0, 0.25]] } },
+    stern:  { name: 'Stern', pts: star,   smooth: false, closed: true, zones: { x: [-1, -0.32, 0.32, 1], y: [-0.81, -0.36, 0.32, 1], lim: 0.2 }, up: 0 },
+    katze:  { name: 'Katze', pts: cat,    smooth: false, closed: true, zones: { x: [-1, -0.45, 0.45, 1], y: [-1, 0, 0.88, 1.35], lx: [[-0.2, 0.2], [-0.2, 0.2], [-0.2, 0.2]], ly: [[-0.2, 0.2], [-0.2, 0.2], [0, 0.3]] }, up: 8 },
+    dino:   { name: 'Dino',  pts: dino,   smooth: false, closed: true, zones: { x: [0, 4, 8.2, 11.2], y: [0, 1.85, 4.2, 7], lim: 0.3 }, up: 2 },
   };
 
   // Einstrich-Blockschrift: Raster 2 breit, 3 hoch, Zurückfahren erlaubt
@@ -1138,7 +1138,7 @@ const Net = (() => {
     const p0 = o.start, endP = o.end;
     for (let j = 0; j <= N; j++) {
       const sx = shp[j][0], sy = shp[j][1], hs = j ? Math.hypot(sx - shp[j - 1][0], sy - shp[j - 1][1]) : 0, g = ++net._gen; hn = 0;
-      lay[j] = recN; const f = p => { const dx = X[p] - sx, dy = Y[p] - sy, d2 = dx * dx + dy * dy; if (d2 > R2) return -1; const q = Math.sqrt(d2) * is - dz; return q <= 0 ? 0 : q < 1 ? q * q : 2 * q - 1; };   // ganz nah: frei (ruhige Linie), nah: quadratisch, fern: linear
+      lay[j] = recN; const kw = 1 + (o.kf || 0) * (shp[j][4] || 0), f = p => { const dx = X[p] - sx, dy = Y[p] - sy, d2 = dx * dx + dy * dy; if (d2 > R2) return -1; const q = Math.sqrt(d2) * is - dz; return kw * (q <= 0 ? 0 : q < 1 ? q * q : 2 * q - 1); };   // ganz nah: frei (ruhige Linie), nah: quadratisch, fern: linear
       const relax = (a, c, par) => { if (st[a] === g && cost[a] <= c) return; st[a] = g; cost[a] = c; recOf[a] = -2 - par; push(c, a); };
       if (j === 0) { for (let q = off[p0]; q < off[p0 + 1]; q++) { const a = out[q]; if (!aw[a]) continue; const d = f(av[a]); if (d >= 0) relax(a, al[a] * (al0 * aw[a] + d), -1); } }
       else for (let q = 0; q < prevA.length; q++) { const a = prevA[q], d = f(av[a]); if (d < 0) continue; relax(a, prevC[q] + hs * d, prevR[q]); }
@@ -1179,22 +1179,28 @@ const Net = (() => {
   // ---------- Suche: Lage, Drehung und Größe der Figur, die am besten zum Wegenetz passt ----------
   const C0 = typeof Core !== 'undefined' ? Core : require('./core.js');
   const lenP = p => { let s = 0; for (let i = 1; i < p.length; i++) s += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return s; };
-  const TUNE = { sigma: 0.0125, alpha: 1.0, turn: 450, uturn: 500, uturnC: 3000, R: 0.07, gap: 160, rt: 18, df: 0.7, up: 2, dz: 0.4, flex: 0.3, prior: 0.02 };
+  const TUNE = { sigma: 0.0125, alpha: 2.5, turn: 450, uturn: 500, uturnC: 3000, R: 0.07, gap: 160, rt: 18, df: 0.7, up: 1, dz: 0.4, kf: 3, gs: 0.6, dt: 0.8, flex: 0.3, prior: 0.02 };
   // Jede Figur hat dehnbare Zonen (Raster aus x-/y-Knoten). Reihenfolge und Merkmale (Kerbe, Spitzen, Ohren, Beine) bleiben erhalten,
   // aber jede Zone darf in Grenzen länger oder kürzer werden. So passt sich die Figur dem Wegenetz an und bleibt erkennbar.
+  const lims = (l, n, d) => Array.from({ length: n }, (_, i) => l && l[i] ? l[i] : [-(d || 0.2), d || 0.2]);     // erlaubte Dehnung je Zone (log)
   function prep(shape) {
     if (shape._g) return shape._g;
     const u = shape.pts, bb = boxOf(u), z = shape.zones || {}, eq = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
     const kx = (z.x || eq(bb[0], bb[2], 3)).slice(), ky = (z.y || eq(bb[1], bb[3], 3)).slice(); kx[0] = bb[0]; kx[kx.length - 1] = bb[2]; ky[0] = bb[1]; ky[ky.length - 1] = bb[3];
     const q = [u[0]]; for (let i = 1; i < u.length; i++) { const [x1, y1] = u[i - 1], [x2, y2] = u[i], t = []; for (const k of kx) if ((k - x1) * (k - x2) < 0) t.push((k - x1) / (x2 - x1)); for (const k of ky) if ((k - y1) * (k - y2) < 0) t.push((k - y1) / (y2 - y1)); t.sort((a, b) => a - b); for (const f of t) q.push([x1 + (x2 - x1) * f, y1 + (y2 - y1) * f]); q.push([x2, y2]); }
-    return shape._g = { q, kx, ky, nx: kx.length - 1, ny: ky.length - 1, lim: z.lim || (shape.flex === false ? 0.001 : 0.2) };
+    // Merkmale: Stellen, an denen die Figur deutlich abknickt (Kerbe, Spitze, Ohr, Fuß). Sie zählen beim Nachfahren und Bewerten mehrfach.
+    const Lq = lenP(q), D = sample(q, Lq / 240), n = D.length - 1, h = 7, ang = D.map((p, i) => { const a = shape.closed ? D[(i - h + n) % n] : D[Math.max(0, i - h)], b = shape.closed ? D[(i + h) % n] : D[Math.min(n, i + h)], ux = p[0] - a[0], uy = p[1] - a[1], vx = b[0] - p[0], vy = b[1] - p[1], l = Math.hypot(ux, uy) * Math.hypot(vx, vy); return l ? Math.acos(Math.max(-1, Math.min(1, (ux * vx + uy * vy) / l))) / D2R : 180; });
+    const ft = ang.map((_, i) => { let m = 0; for (let k = -3; k <= 3; k++) { const j = shape.closed ? (i + k + n) % n : Math.max(0, Math.min(n, i + k)); m = Math.max(m, ang[j]); } return Math.max(0, Math.min(1, (m - 45) / 60)); });
+    // dichte Punktfolge mit Merkmalsgewicht (Ecken der Vorlage bleiben erhalten)
+    const qf = []; { let acc = 0; for (let i = 0; i < q.length; i++) { if (i) { const l = Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]), m = Math.max(1, Math.ceil(l / (Lq / 240))); for (let k = 1; k < m; k++) { const t = k / m; qf.push([q[i - 1][0] + (q[i][0] - q[i - 1][0]) * t, q[i - 1][1] + (q[i][1] - q[i - 1][1]) * t, ft[Math.min(n, Math.round((acc + l * t) / Lq * n))]]); } acc += l; } qf.push([q[i][0], q[i][1], ft[Math.min(n, Math.round(acc / Lq * n))]]); } }
+    return shape._g = { q: qf, kx, ky, nx: kx.length - 1, ny: ky.length - 1, lx: lims(z.lx, kx.length - 1, z.lim), ly: lims(z.ly, ky.length - 1, z.lim), up: shape.up == null ? 3 : shape.up };
   }
   const seg = (k, v, i) => Math.max(0, Math.min(k[i + 1] - k[i], v - k[i]));     // Anteil von v in Zone i
   const warp = (k, g, v) => { let s = 0; for (let i = 0; i < g.length; i++) s += seg(k, v, i) * Math.exp(g[i]); return s; };
   // Figur in Metern um ihren Mittelpunkt: rot in Grad (im Uhrzeigersinn), gx/gy = Dehnung je Zone (log), km = Umfang. Punkte: [x, y, Original-x, Original-y]
   function pose(shape, km, rot, gx, gy) {
-    const G = prep(shape), zx = gx || new Array(G.nx).fill(0), zy = gy || new Array(G.ny).fill(0), q = G.q.map(([x, y]) => [warp(G.kx, zx, x), warp(G.ky, zy, y), x, y]), b = boxOf(q), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, k = km * 1000 / lenP(q), t = -(rot || 0) * D2R, cs = Math.cos(t) * k, sn = Math.sin(t) * k;
-    return q.map(([x, y, u, w]) => [(x - cx) * cs - (y - cy) * sn, (x - cx) * sn + (y - cy) * cs, u, w]);
+    const G = prep(shape), zx = gx || new Array(G.nx).fill(0), zy = gy || new Array(G.ny).fill(0), q = G.q.map(([x, y, f]) => [warp(G.kx, zx, x), warp(G.ky, zy, y), x, y, f]), b = boxOf(q), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, k = km * 1000 / lenP(q), t = -(rot || 0) * D2R, cs = Math.cos(t) * k, sn = Math.sin(t) * k;
+    return q.map(([x, y, u, w, f]) => [(x - cx) * cs - (y - cy) * sn, (x - cx) * sn + (y - cy) * cs, u, w, f]);
   }
   const boxOf = m => { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const [x, y] of m) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; };
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
@@ -1207,23 +1213,36 @@ const Net = (() => {
     const a = C0.resampleM(m, L / 150), b = C0.resampleM(pts, lenP(pts) / 260), far = (p, q) => { const d = p.map(([x, y]) => { let v = Infinity; for (let i = 1; i < q.length; i++) { const ax = q[i - 1][0], ay = q[i - 1][1], dx = q[i][0] - ax, dy = q[i][1] - ay, l = dx * dx + dy * dy, t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l)) : 0, e = (x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2; if (e < v) v = e; } return v; }).sort((x, y) => x - y); return Math.sqrt(d[Math.floor(d.length * 0.96)]); };
     return Math.max(far(a, b), far(b, a));
   }
+  // Gestalt: Läuft die Route in dieselbe Richtung wie die Figur? Vergleicht Sehnen über je ~4 % des Umfangs, Merkmale zählen mehrfach.
+  function gestalt(shp, near, closed) {
+    const n = shp.length - 1, w = Math.max(2, Math.round(n * 0.02)), at = i => closed ? ((i % n) + n) % n : Math.max(0, Math.min(n, i)); let s = 0, ws = 0;
+    const step = Math.hypot(shp[1][0] - shp[0][0], shp[1][1] - shp[0][1]) * 2 * w;
+    for (let j = 0; j < n; j++) { const a = at(j - w), b = at(j + w), ex = (near[2 * b] - near[2 * a]) - (shp[b][0] - shp[a][0]), ey = (near[2 * b + 1] - near[2 * a + 1]) - (shp[b][1] - shp[a][1]), g = 1 + 2 * (shp[j][4] || 0); s += g * Math.min(1.2, Math.hypot(ex, ey) / step); ws += g; }
+    return s / ws;
+  }
+  // Unnötige Schlenker: Stücke, auf denen mindestens das 2,4-Fache der Luftlinie gefahren wird. Ergebnis: Umweg in Metern
+  function detours(pts, L) {
+    const d = Math.max(12, L / 1200), R = C0.resampleM(pts, d), N = R.length, W = Math.round(0.055 * L / d); let i = 0, s = 0;
+    while (i < N) { let bj = 0, be = 0, bs = 0; for (let j = i + 5; j < N && j < i + W; j++) { const w = (j - i) * d, l = Math.hypot(R[j][0] - R[i][0], R[j][1] - R[i][1]), ex = w - l; if (w > 2.4 * Math.max(l, d) && ex > 6 * d) { const c = ex / Math.sqrt(w); if (c > bs) { bs = c; bj = j; be = ex; } } } if (bj) { s += be; i = bj; } else i++; }
+    return s;
+  }
   // Lineares Gleichungssystem (symmetrisch, klein)
   function solve(A, b) { const n = b.length; for (let i = 0; i < n; i++) { let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r; [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]]; const d = A[i][i] || 1e-12; for (let r = i + 1; r < n; r++) { const f = A[r][i] / d; if (!f) continue; for (let c = i; c < n; c++) A[r][c] -= f * A[i][c]; b[r] -= f * b[i]; } } for (let i = n - 1; i >= 0; i--) { for (let c = i + 1; c < n; c++) b[i] -= A[i][c] * b[c]; b[i] /= A[i][i] || 1e-12; } return b; }
 
   // o: { shape, km (Limit), mode, reach (km, nur Umkreis), rotFix, want, budget (ms), onStep, detour }
   function* planG(net, o) {
-    const t0 = Date.now(), now = () => Date.now() - t0, budget = o.budget || 8000, T = { ...TUNE, ...(o.tune || {}) }, shape = o.shape, closed = !!shape.closed, B = o.mode === 'B', G = prep(shape), LIM = Math.min(G.lim, T.flex);
+    const t0 = Date.now(), now = () => Date.now() - t0, budget = o.budget || 8000, T = { ...TUNE, ...(o.tune || {}) }, shape = o.shape, closed = !!shape.closed, B = o.mode === 'B', G = prep(shape), FX = T.flex > 0.01 ? 1 : 0, clamp = (g, l) => g.map((v, i) => Math.max(l[i][0] * FX, Math.min(l[i][1] * FX, v)));
     const [p0] = nearestPoint(net, 0, 0), A0 = [net.X[p0], net.Y[p0]], fixed = o.rotFix != null;
     const R = net._ras || (net._ras = raster(net, 40));
     const aim = o.km * 0.97; let ratio = o.detour || 1.22;          // Route/Figur, wird mitgelernt
-    const flat = a => [new Array(G.nx).fill(a), new Array(G.ny).fill(-a)], maxRot = 36;
+    const flat = a => [clamp(new Array(G.nx).fill(a), G.lx), clamp(new Array(G.ny).fill(-a), G.ly)], maxRot = shape.text ? 36 : G.up >= 5 ? 68 : 180;   // Schrift, Herz und Katze bleiben halbwegs aufrecht, sonst erkennt man sie nicht
     // 1. Vorauswahl über alle Lagen (entfällt, wenn schon Lagen vorgegeben sind)
-    const cands = [], rots = []; if (fixed) rots.push(+o.rotFix); else if (shape.text) for (let r = -32; r <= 32; r += 4) rots.push(r); else for (let r = -180; r < 180; r += 5) rots.push(r);
-    const km0 = Math.max(1, aim / ratio), NS = 180, asp = LIM > 0.05 ? [0, 0.6 * LIM, -0.6 * LIM] : [0];
+    const cands = [], rots = []; if (fixed) rots.push(+o.rotFix); else if (shape.text) for (let r = -32; r <= 32; r += 4) rots.push(r); else if (maxRot < 180) for (let r = -60; r <= 60; r += 4) rots.push(r); else for (let r = -180; r < 180; r += 5) rots.push(r);
+    const km0 = Math.max(1, aim / ratio), NS = 180, asp = FX ? [0, 0.14, -0.14].filter(e => !e || Math.hypot(...flat(e)[0], ...flat(e)[1]) > 0.12) : [0];
     if (!o.init) for (const e of asp) for (const sc of fixed ? [1, 0.94, 0.88, 0.82] : [1, 0.92]) for (const rot of rots) {
       const [gx, gy] = flat(e), m = pose(shape, km0 * sc, rot, gx, gy), L = lenP(m), S = C0.resampleM(m, L / NS), n = S.length - 1, F = new Float64Array(3 * n), bb = boxOf(m), diag = Math.hypot(bb[2] - bb[0], bb[3] - bb[1]), sig = T.sigma * diag;
       for (let i = 0; i < n; i++) { const th = (Math.atan2(S[i + 1][1] - S[i][1], S[i + 1][0] - S[i][0]) / Math.PI + 2) % 1 * BINS; F[3 * i] = (S[i][0] + S[i + 1][0]) / 2; F[3 * i + 1] = (S[i][1] + S[i + 1][1]) / 2; F[3 * i + 2] = Math.floor(th) % BINS; }
-      const up = shape.text ? Math.abs(rot) / 90 * 0.25 : (1 - Math.cos(rot * D2R)) / 2 * 0.12;   // aufrecht ist etwas besser lesbar
+      const up = shape.text ? Math.abs(rot) / 90 * 0.25 : (1 - Math.cos(rot * D2R)) * 0.03 * G.up;   // aufrecht ist besser erkennbar (je Figur verschieden wichtig)
       const test = (ox, oy, f) => { const q = quick(R, F, n, ox, oy, sig) * (1 + up) + (1 - sc) * 0.5 + (e ? 0.04 : 0); cands.push({ q, sc, rot, ox, oy, f, diag, e }); };
       if (!B) { if (closed) for (let i = 0; i < n; i += 2) test(A0[0] - S[i][0], A0[1] - S[i][1], i / n); else test(A0[0] - S[0][0], A0[1] - S[0][1], 0); }
       else { const reach = o.reach * 1000, lim = reach + diag / 2, g = Math.max(250, lim / 14); for (let ox = -lim; ox <= lim; ox += g) for (let oy = -lim; oy <= lim; oy += g) { let md = Infinity; for (let i = 0; i < n; i += 4) md = Math.min(md, (S[i][0] + ox) ** 2 + (S[i][1] + oy) ** 2); if (md <= reach * reach) test(ox, oy, 0); } }
@@ -1233,17 +1252,17 @@ const Net = (() => {
     // 2. genau nachfahren
     let evals = 0; const evalPose = (v, fine) => {
       evals++; let m = pose(shape, v.km, v.rot, v.gx, v.gy); const L = lenP(m), bb = boxOf(m), diag = Math.hypot(bb[2] - bb[0], bb[3] - bb[1]); let s0 = p0, e0 = p0;
-      if (!B) { if (closed) m = startAt(m, ((v.f % 1) + 1) % 1 * L); const [x, y] = m[0]; m = m.map(q => [q[0] - x + A0[0], q[1] - y + A0[1], q[2], q[3]]); if (!closed) e0 = null; }
-      else { m = m.map(q => [q[0] + v.ox, q[1] + v.oy, q[2], q[3]]); if (closed) { // Einstieg: startnaher Punkt der Figur, an dem auch ein Weg liegt
+      if (!B) { if (closed) m = startAt(m, ((v.f % 1) + 1) % 1 * L); const [x, y] = m[0]; m = m.map(q => [q[0] - x + A0[0], q[1] - y + A0[1], q[2], q[3], q[4]]); if (!closed) e0 = null; }
+      else { m = m.map(q => [q[0] + v.ox, q[1] + v.oy, q[2], q[3], q[4]]); if (closed) { // Einstieg: startnaher Punkt der Figur, an dem auch ein Weg liegt
           const S = sample(m, L / 120); let bi = 0, bv = Infinity; S.forEach((q, i) => { const d = Math.hypot(q[0], q[1]), w = d + 4 * nearRas(R, q); if (w < bv) { bv = w; bi = i; } }); m = startAt(m, bi * L / 120); }
         s0 = nearestPoint(net, m[0][0], m[0][1])[0]; e0 = closed ? s0 : null; }
       const shp = sample(m, Math.max(fine === true ? 30 : 55, L / (fine === true ? 560 : fine === 0 ? 190 : 280))); let r = null;
-      for (const [k, bm] of fine === 0 ? (o.loose ? [[1, 60], [2, 250]] : [[0.7, 60], [1.3, 250]]) : [[1, 60], [1, 250], [1.8, 250], [3, 400]]) { r = follow(net, shp, { sigma: T.sigma * diag, R: Math.max(320, T.R * diag) * k, dz: T.dz, alpha: T.alpha, turn: T.turn, uturn: shape.text ? T.uturn : T.uturnC, start: s0, end: e0, beam: bm * T.sigma * diag }); if (r.fail == null) break; }
+      for (const [k, bm] of fine === 0 ? (o.loose ? [[1, 60], [2, 250]] : [[0.7, 60], [1.3, 250]]) : [[1, 60], [1, 250], [1.8, 250], [3, 400]]) { r = follow(net, shp, { sigma: T.sigma * diag, R: Math.max(320, T.R * diag) * k, dz: T.dz, kf: T.kf, alpha: T.alpha, turn: T.turn, uturn: shape.text ? T.uturn : T.uturnC, start: s0, end: e0, beam: bm * T.sigma * diag }); if (r.fail == null) break; }
       if (r.fail != null || !r.arcs.length) return null;
       let len = 0; const pts = [[net.X[net.au[r.arcs[0]]], net.Y[net.au[r.arcs[0]]]]]; for (const a of r.arcs) { len += net.al[a]; pts.push([net.X[net.av[a]], net.Y[net.av[a]]]); }
-      const fd = C0.fidelity(pts, m), rt = len / L, gap = miss(pts, m, L) / diag, g = [...v.gx, ...v.gy]; let df = 0; for (const x of g) df += (x / 0.2) ** 2; df /= g.length; let far = 0; if (B) { let q = Infinity; for (const p of shp) q = Math.min(q, p[0] * p[0] + p[1] * p[1]); far = 40 * Math.max(0, Math.sqrt(q) / (o.reach * 1000) - 1); }   // Einstieg muss im Umkreis bleiben
-      return { v, arcs: r.arcs, pts, shp, near: r.near, shapeM: m, km: len / 1000, shapeKm: L / 1000, ratio: rt, fid: fd.score, fidX: fd.exact, avgM: fd.avgM, p90M: fd.p90M, diag, gap, flex: df,
-        q: fd.exact - far - T.gap * Math.max(0, gap - 0.025) - T.rt * Math.max(0, rt - 1.12) - T.df * df - (shape.text ? Math.abs(v.rot) * 0.06 : (1 - Math.cos(v.rot * D2R)) * T.up) };
+      const fd = C0.fidelity(pts, m), rt = len / L, gap = miss(pts, m, L) / diag, gs = gestalt(shp, r.near, closed), dt = Math.max(0, detours(pts, L) - detours(m, L)) / L, g = [...v.gx, ...v.gy]; let df = 0; for (const x of g) df += (x / 0.2) ** 2; df /= g.length; let far = 0; if (B) { let q = Infinity; for (const p of shp) q = Math.min(q, p[0] * p[0] + p[1] * p[1]); far = 40 * Math.max(0, Math.sqrt(q) / (o.reach * 1000) - 1); }   // Einstieg muss im Umkreis bleiben
+      return { v, arcs: r.arcs, pts, shp, near: r.near, shapeM: m, km: len / 1000, shapeKm: L / 1000, ratio: rt, fid: fd.score, fidX: fd.exact, avgM: fd.avgM, p90M: fd.p90M, diag, gap, gs, dt, flex: df,
+        q: fd.exact - far - T.gs * 100 * Math.max(0, gs - 0.12) - T.dt * 100 * dt - T.gap * Math.max(0, gap - 0.025) - T.rt * Math.max(0, rt - 1.12) - T.df * df - (shape.text ? Math.abs(v.rot) * 0.06 : (1 - Math.cos(v.rot * D2R)) * G.up * T.up) };
     };
     // Figur an die gefahrene Linie anschmiegen: Lage, Drehung und Dehnung der Zonen per Ausgleichsrechnung neu bestimmen
     const adapt = (r, soft) => {
@@ -1261,9 +1280,9 @@ const Net = (() => {
       }
       // Neigung zur Ausgangsform: Dehnung nahe 1, Drehung nur in kleinen Schritten
       const pr = N * (soft || T.prior); for (let i = 0; i < nx; i++) { A[3 + i][3 + i] += pr / 0.04; b[3 + i] += pr / 0.04 * (1 - ax[i] / k0); } for (let i = 0; i < ny; i++) { A[3 + nx + i][3 + nx + i] += pr / 0.04; b[3 + nx + i] += pr / 0.04 * (1 - ay[i] / k0); }
-      const rmax = shape.text ? maxRot : 1e9; A[2][2] += N * 0.02 / (0.1 * 0.1) / 100; if (fixed) A[2][2] += 1e12;
+      const rmax = maxRot < 180 ? maxRot : 1e9; A[2][2] += N * 0.02 / (0.1 * 0.1) / 100; if (fixed) A[2][2] += 1e12;
       const d = solve(A.map(x => Array.from(x)), Array.from(b)), dth = Math.max(-0.12, Math.min(0.12, d[2] / r.diag));
-      const nx1 = ax.map((a, i) => Math.max(0.3, a / k0 + d[3 + i])), ny1 = ay.map((a, i) => Math.max(0.3, a / k0 + d[3 + nx + i])); let gx = nx1.map(Math.log), gy = ny1.map(Math.log); const mean = [...gx, ...gy].reduce((a, c) => a + c, 0) / (nx + ny); const cl = g => Math.max(-LIM, Math.min(LIM, g - mean)); gx = gx.map(cl); gy = gy.map(cl);
+      const nx1 = ax.map((a, i) => Math.max(0.3, a / k0 + d[3 + i])), ny1 = ay.map((a, i) => Math.max(0.3, a / k0 + d[3 + nx + i])); let gx = nx1.map(Math.log), gy = ny1.map(Math.log); const mean = [...gx, ...gy].reduce((a, c) => a + c, 0) / (nx + ny); gx = clamp(gx.map(g => g - mean), G.lx); gy = clamp(gy.map(g => g - mean), G.ly);
       const rot = Math.max(-rmax, Math.min(rmax, r.v.rot - dth / D2R)), v = { ...r.v, rot, gx, gy };
       // Lage: Mittelpunkt der neuen Figur in der Welt
       const t2 = -rot * D2R, W = G.q.map(([x, y]) => [warp(G.kx, gx, x), warp(G.ky, gy, y)]), bw = boxOf(W), sc = v.km * 1000 / lenP(W), a1 = gx.map(g => sc * Math.exp(g)), b1 = gy.map(g => sc * Math.exp(g));
@@ -1296,7 +1315,7 @@ const Net = (() => {
         let x = evalPose(adapt(cur, idle > 2 ? T.prior * (1 + rnd() * 0.7) : 0), false); if (x && x.km > o.km) x = fit(x.v, x, false);
         if (x && val(x) > val(cur) + 0.05) { cur = x; if (val(cur) > val(r)) { r = cur; idle = 0; } continue; }
         if (val(cur) > val(r)) r = cur; idle++; if (now() >= end) break;
-        const h = Math.min(1, 0.35 + 0.1 * idle), jig = g => Math.max(-LIM, Math.min(LIM, g + rnd() * 0.12 * h * (LIM / 0.2))), v = { ...r.v, rot: fixed ? r.v.rot : r.v.rot + rnd() * 6 * h, km: r.v.km * (1 + rnd() * 0.05 * h), gx: r.v.gx.map(jig), gy: r.v.gy.map(jig), f: (r.v.f || 0) + rnd() * 0.02 * h, ox: r.v.ox + rnd() * 0.03 * h * r.diag, oy: r.v.oy + rnd() * 0.03 * h * r.diag }; if (shape.text) v.rot = Math.max(-maxRot, Math.min(maxRot, v.rot));
+        const h = Math.min(1, 0.35 + 0.1 * idle), jig = (g, l) => clamp(g.map(x => x + rnd() * 0.12 * h), l), v = { ...r.v, rot: fixed ? r.v.rot : r.v.rot + rnd() * 6 * h, km: r.v.km * (1 + rnd() * 0.05 * h), gx: jig(r.v.gx, G.lx), gy: jig(r.v.gy, G.ly), f: (r.v.f || 0) + rnd() * 0.02 * h, ox: r.v.ox + rnd() * 0.03 * h * r.diag, oy: r.v.oy + rnd() * 0.03 * h * r.diag }; if (maxRot < 180) v.rot = Math.max(-maxRot, Math.min(maxRot, v.rot));
         const y = evalPose(v, false); if (y) { cur = y.km > o.km ? fit(y.v, y, false) || y : y; if (val(cur) > val(r)) { r = cur; idle = 0; } } else cur = r;
       }
       let g = evalPose(r.v, true); if (g && g.km > o.km) g = fit(r.v, g, true); if (g && g.km <= o.km * 1.02 && val(g) >= val(r) - 1) r = g;
@@ -1311,7 +1330,7 @@ const Net = (() => {
   const plan = (net, o) => { const g = planG(net, o); let x; do x = g.next(); while (!x.done); return x.value; };
   const nearRas = (R, q) => { const cx = (q[0] - R.x0) / R.cell | 0, cy = (q[1] - R.y0) / R.cell | 0; if (cx < 0 || cy < 0 || cx >= R.W || cy >= R.H) return 1e6; let m = Infinity; for (const d of R.D) m = Math.min(m, d[cy * R.W + cx]); return m; };
 
-  return { tidy, decodeTile, weight, build, localize, nearestPoint, raster, quick, follow, geometry, plan, planG, pose, prep, kind, TUNE, lonX, latY, xLon, yLat, Z, EXT, WORLD, BINS };
+  return { tidy, gestalt, decodeTile, weight, build, localize, nearestPoint, raster, quick, follow, geometry, plan, planG, pose, prep, kind, TUNE, lonX, latY, xLon, yLat, Z, EXT, WORLD, BINS };
 })();
 // ===== NET END =====
 
@@ -2129,7 +2148,7 @@ $('go').onclick = async () => {
   const deep = S.depth === 'gruendlich', keep = Math.min(4, S.n); let server = false, fail = null;
   // 1. Eigener Routenfinder auf dem Wegenetz
   try {
-    const list = await planner.call('route', { shape: { pts: c.shape.pts, closed: c.shape.closed, text: c.shape.text, zones: c.shape.zones }, start: c.start.slice(), sport: c.sport, km: c.km, mode: c.mode, reach: c.approachKm, rotFix: S.rotFix, flex: S.flex !== false, want: keep + 1, budget: (deep ? 30000 : 11000) * (c.km > 45 ? 1.4 : 1) }, m => {
+    const list = await planner.call('route', { shape: { pts: c.shape.pts, closed: c.shape.closed, text: c.shape.text, zones: c.shape.zones, up: c.shape.up }, start: c.start.slice(), sport: c.sport, km: c.km, mode: c.mode, reach: c.approachKm, rotFix: S.rotFix, flex: S.flex !== false, want: keep + 1, budget: (deep ? 30000 : 11000) * (c.km > 45 ? 1.4 : 1) }, m => {
       if (m.s === 'tiles') { if (m.n) { bar(0.05 + 0.3 * m.d / m.n); say(t('p_tiles', { i: m.d, n: m.n })); } }
       else if (m.s === 'search') { bar(0.35 + 0.3 * m.i / m.n); say(t('p_search', { i: m.i, n: m.n }) + (m.f ? t('p_best', { f: m.f }) : '')); if (m.ll) { L.polyline(m.ll, { color: '#12343b', weight: 2, opacity: .28 }).addTo(candLayer); const g = candLayer.getLayers(); if (g.length > 8) candLayer.removeLayer(g[0]); } }
       else if (m.s === 'polish') { bar(0.65 + 0.3 * m.i / m.n); say(t('p_polish', { i: m.i, n: m.n }) + (m.f ? t('p_best', { f: m.f }) : '')); }
