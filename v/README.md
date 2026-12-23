@@ -4,6 +4,7 @@ Jede Version hier bleibt unverändert, auch wenn die Hauptseite weiterentwickelt
 
 | Version | Link | Stand |
 |---|---|---|
+| 2026-12-23e | https://gps-art.github.io/gps-art/v/2026-12-23e/ | Ruhigeres Design: Orange nur noch für Route, Auswahl und Hauptknopf, besser lesbare Schrift, Wegarten mit Farblegende, neue Regler. Nicht mehr benutzter Code entfernt. Quelldateien und Tests liegen jetzt im Repository |
 | 2026-12-23d | https://gps-art.github.io/gps-art/v/2026-12-23d/ | Fehlerkorrekturen nach Code-Prüfung: kurze Strecken (3–6 km) funktionieren wieder, Abbrechen klappt auch bei hängendem Server, Kilometergrenze und Umkreis werden strikt eingehalten, Netzlücken nach Verbindungsabbruch behoben, Abfragegrenzen der Kartendienste eingehalten, Hinweise bei schlecht passender Figur und geänderten Einstellungen |
 | 2026-12-23c | https://gps-art.github.io/gps-art/v/2026-12-23c/ | Wie 2026-12-23b; ein Stichweg am Start (Gipfel, Sackgasse) wird nicht mehr hin und zurück gefahren, die Route beginnt am Abzweig zur Runde |
 | 2026-12-23b | https://gps-art.github.io/gps-art/v/2026-12-23b/ | Merkmale der Figuren geschützt: Kerbe, Spitzen, Ohren und Ecken zählen mehrfach. Herz mit tieferer Kerbe, darf schmaler/länger, aber nicht mehr flacher werden; Herz und Katze bleiben halbwegs aufrecht. Unnötige Schlenker werden bei der Auswahl abgewertet |

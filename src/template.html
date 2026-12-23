@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12343b">
+<title>GPS-Art Planer</title>
+<link rel="icon" type="image/png" href="/*ICON*/">
+<link rel="apple-touch-icon" href="/*ICON*/">
+<meta name="apple-mobile-web-app-title" content="GPS-Art">
+<script>
+window.__errs=[];window.addEventListener('error',function(e){if(e.target&&(e.target.tagName==='IMG'||e.target.tagName==='LINK'))return;var m=(e.message||(e.target&&(e.target.src||e.target.href))||'Fehler');window.__errs.push(m);var b=document.getElementById('errbar');if(b){b.hidden=false;b.textContent=(typeof t==='function'?t('err'):'Error')+': '+window.__errs.slice(-3).join(' | ');}},true);
+</script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="top">
+  <form class="search" id="searchForm" role="search">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+    <input type="search" id="q" data-i18n-ph="searchPh" data-i18n-aria="searchPh" placeholder="Startpunkt suchen" aria-label="Startpunkt suchen" autocomplete="off" enterkeyhint="search">
+    <button class="ibtn" type="button" id="locBtn" data-i18n-aria="locate" data-i18n-title="locate" aria-label="Mein Standort" title="Mein Standort"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  </form>
+  <ul id="hits"></ul>
+</div>
+
+<div id="status" hidden role="status"><i></i><span id="statusTxt"></span><b id="statusTime" class="num"></b></div>
+<div class="legend" aria-hidden="true"><span><b class="d"></b><i data-i18n="legendShape">Wunschfigur</i></span><span><b></b><i data-i18n="legendRoute">Route</i></span></div>
+
+<aside id="panel" data-i18n-aria="panel" aria-label="Einstellungen">
+  <button class="grab" id="grab" type="button" data-i18n-aria="grab" aria-label="Bereich vergrößern oder verkleinern"></button>
+  <div id="scroll">
+    <div class="brand">
+      <h1>GPS-Art Planer</h1>
+      <label class="langsel" title="Sprache / Language"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg><select id="lang" data-i18n-aria="lang" aria-label="Sprache"><option value="de">Deutsch</option><option value="en">English</option><option value="fr">Français</option><option value="it">Italiano</option></select></label>
+    </div>
+          <button class="startchip" type="button" id="startChip" data-i18n-title="startChange" title="Startpunkt ändern"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg><span id="startTxt"></span></button>
+
+    <section class="blk">
+      <p class="lbl" data-i18n="figure">Figur</p>
+      <div class="chips" id="chips"></div>
+      <button type="button" class="fitbtn" id="fitBtn"><span data-i18n="chk_btn">Passende Figur für meinen Startpunkt finden</span> <small data-i18n="chk_dur">ca. 20 s</small></button>
+      <p class="hint" id="fitNote" hidden></p>
+      <div class="sub" id="textrow" hidden>
+        <input type="text" class="field" id="txt" maxlength="12" data-i18n-ph="textPh" data-i18n-aria="textAria" placeholder="Text, z. B. HI oder 2027" aria-label="Text für die Strecke">
+        <label class="opt"><input type="checkbox" id="loop" checked><span data-i18n="loop">Als Runde: unten als Strich zurück zum Start</span></label>
+        <p class="hint" data-i18n="textHint">2–5 Zeichen wirken am besten. Auch ♥ geht.</p>
+      </div>
+      <div class="sub" id="customRow" hidden>
+        <label id="drop" for="cfile" tabindex="0"><b data-i18n="dropTitle">Bild hierher ziehen</b><span data-i18n="dropSub">oder tippen · Einfügen mit Strg+V</span></label>
+        <input type="file" id="cfile" accept="image/*" hidden>
+        <div class="row"><input type="text" class="field" id="cemo" maxlength="8" data-i18n-ph="emoPh" data-i18n-aria="emoAria" placeholder="oder Emoji, z. B. 🦖" aria-label="Emoji oder Zeichen"><button class="btn" type="button" id="cemoGo">OK</button></div>
+        <div class="emo" id="emoList"></div>
+        <canvas id="cprev" width="340" height="255" data-i18n-aria="cprevAria" aria-label="Erkannter Umriss"></canvas>
+        <p class="hint" id="cinfo"></p>
+        <div class="slim">
+          <label for="cthr" data-i18n="thr">Schwelle hell/dunkel</label><span></span>
+          <input type="range" id="cthr" min="10" max="245" step="1" data-i18n-aria="thr" aria-label="Schwelle hell/dunkel">
+          <label for="cdet" data-i18n="detail">Detailgrad</label><span id="cdetV" class="num"></span>
+          <input type="range" id="cdet" min="16" max="120" step="2" data-i18n-aria="detail" aria-label="Detailgrad">
+        </div>
+        <label class="opt"><input type="checkbox" id="cinv"><span data-i18n="invert">Invertieren (helle Figur auf dunklem Grund)</span></label>
+      </div>
+    </section>
+
+    <section class="blk">
+      <p class="lbl" data-i18n="sport">Sportart</p>
+      <div class="seg" id="sports"></div>
+    </section>
+
+    <section class="blk">
+      <div class="big"><label class="lbl" for="kmN" data-i18n="maxLen">Maximale Länge</label><span class="bignum"><input type="number" id="kmN" min="3" max="300" step="1" class="num"><span>km</span></span></div>
+      <input type="range" id="kmR" min="3" max="200" step="1" data-i18n-aria="maxLen" aria-label="Maximale Länge">
+      <div class="minor"><label for="hmN" data-i18n="maxHm">Max. Höhenmeter</label><input type="number" id="hmN" min="0" max="5000" step="10" class="num">
+        <input type="range" id="hmR" min="0" max="3000" step="10" data-i18n-aria="maxHm" aria-label="Max. Höhenmeter"></div>
+      <p class="hint" id="sizeHint"></p>
+    </section>
+
+    <details class="more" id="more">
+      <summary data-i18n="more">Weitere Optionen</summary>
+      <div class="grp">
+        <h3 data-i18n="placement">Lage der Figur</h3>
+        <label class="opt"><input type="radio" name="mode" value="A" checked><span><b data-i18n="modeA_b">Start liegt auf der Figur</b><span data-i18n="modeA_t"> – Start = Ziel</span></span></label>
+        <label class="opt"><input type="radio" name="mode" value="B"><span><b data-i18n="modeB_b">Figur im Umkreis</b><span data-i18n="modeB_upto"> – Einstieg bis </span><input type="number" id="appr" min="0.5" max="30" step="0.5"><span data-i18n="modeB_t"> km vom Start. Die Route enthält nur die Figur, den Weg zum Einstieg planst du selbst.</span></span></label>
+        <h3 data-i18n="calc">Berechnung</h3>
+        <label class="opt"><input type="checkbox" id="flex"><span data-i18n="flexLbl">Figur darf sich anpassen – Proportionen ändern sich leicht, die typischen Merkmale bleiben</span></label>
+        <div class="kv"><label for="depth" data-i18n="depth">Suchtiefe</label><select id="depth"><option value="schnell" data-i18n="d_schnell">Schnell (empfohlen)</option><option value="gruendlich" data-i18n="d_gruendlich">Gründlich (dauert länger)</option></select></div>
+        <div class="kv"><label for="nVar" data-i18n="nVar">Angezeigte Routen</label><select id="nVar"><option>2</option><option>3</option><option>4</option></select></div>
+        <div class="kv"><label for="rotFix" data-i18n="rotFix">Feste Ausrichtung (Grad, leer = automatisch)</label><input type="number" id="rotFix" min="-180" max="180" step="5" placeholder="auto"></div>
+        <p class="fine"><span data-i18n="fine"></span> Version /*VERSION*/</p>
+      </div>
+    </details>
+
+    <section class="blk" id="resSec" hidden>
+      <h2><span data-i18n="results">Deine Routen</span> <span data-i18n="bestFirst">beste zuerst</span></h2>
+      <div id="res"></div>
+      <p class="hint" data-i18n="importHint">Import: Strava (Web: Routen → GPX importieren), Komoot oder Garmin Connect.</p>
+    </section>
+  </div>
+
+  <div class="cta">
+    <button type="button" id="go"><i class="fill" id="barI"></i><span id="goTxt">Route zeichnen</span></button>
+    <p id="prog"></p>
+  </div>
+</aside>
+
+<div id="errbar" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script id="eng">
+/*CORE*/
+/*NET*/
+/*ENGINE*/
+</script>
+<script>
+/*OUTLINE*/
+/*I18N*/
+/*FIGS*/
+</script>
+<script>
+if (typeof L === 'undefined') {
+  applyStatic(); const d = document.createElement('div'); d.style.cssText = 'padding:24px;font:16px/24px Manrope,sans-serif;max-width:520px;margin-left:auto'; d.textContent = t('mapFail'); document.getElementById('map').append(d);
+}
+if (typeof L !== 'undefined') {
+const $ = id => document.getElementById(id);
+const mobile = () => window.matchMedia('(max-width:760px)').matches;
+const KEY = 'gpsart.v1';
+const def = { start: [48.7652, 9.1033], startName: 'Bärensee, Stuttgart', shape: 'herz', text: 'HI', loop: true, sport: 'gravel', km: 30, hm: 400, mode: 'A', appr: 3, rotFix: null, custom: null, cdet: 60, flex: true, depth: 'schnell', n: 2, v: 10 };
+// Reserve, falls die Kartendaten nicht ladbar sind: öffentliche Routing-Server (Valhalla liefert außerdem die Höhen)
+const SRV = { valhalla: 'https://valhalla1.openstreetmap.de', brouter: 'https://brouter.de', pause: 1050, chunk: 10 };
+let S = { ...def };
+try { const o = JSON.parse(localStorage.getItem(KEY) || '{}'); for (const k in def) if (o[k] !== undefined) S[k] = o[k]; S.v = o.v || 0; S.lang = o.lang; } catch (e) {}
+if (!['herz', 'stern', 'katze', 'dino', 'text', 'eigene'].includes(S.shape)) S.shape = 'herz';
+{ const num = (k, lo, hi) => { const v = +S[k]; S[k] = S[k] !== null && S[k] !== '' && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def[k]; }; num('km', 3, 300); num('hm', 0, 5000); num('appr', 0.5, 30); num('n', 2, 4); num('cdet', 16, 120);
+  if (!Array.isArray(S.start) || !(Math.abs(+S.start[0]) <= 85) || !(Math.abs(+S.start[1]) <= 180)) { S.start = def.start; S.startName = def.startName; }
+  if (S.mode !== 'B') S.mode = 'A'; if (!Core.SPORTS[S.sport]) S.sport = def.sport; if (typeof S.text !== 'string') S.text = def.text; if (S.rotFix != null && !isFinite(+S.rotFix)) S.rotFix = null;
+  if (!S.custom || !Array.isArray(S.custom.pts) || S.custom.pts.length < 4 || !S.custom.pts.every(p => Array.isArray(p) && isFinite(p[0]) && isFinite(p[1]))) S.custom = null; }
+if (S.v < 10) { S.depth = 'schnell'; S.n = Math.min(4, Math.max(2, S.n || 2)); S.flex = true; S.v = 10; }   // neuer Routenfinder: alte Technik-Einstellungen entfallen
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+S.lang = LANG;
+const fmt = n => new Intl.NumberFormat(LANG, { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n);
+// Name für GPX-Datei
+const shapeLabel = c => c.key === 'text' ? '„' + (c.textVal || '').trim() + '“' : c.key === 'eigene' ? (t('customName') + (S.custom && S.custom.name ? ' ' + S.custom.name : '')) : t('shape_' + c.key);
+let lastSum = null, lastC = null;
+const updateHint = () => preview(true);
+const sumText = () => { if (!lastSum) return ''; const { stop, okN, s, server } = lastSum; return (stop ? t('sum_stop', { n: okN }) : okN ? t('sum_done', { n: okN, s }) : t('sum_none')) + (server && okN ? t('sum_server') : ''); };
+
+// ---------- Rechenkern im Hintergrund ----------
+const planner = (() => {
+  const MAIN = 'let cur=0;onmessage=async e=>{const{id,cmd,o}=e.data;if(cmd==="stop"){cur=0;Engine.abort();postMessage({pong:1});return}cur=id;try{const r=await Engine[cmd](o,m=>postMessage({id,m}),()=>cur===id);postMessage({id,r})}catch(x){postMessage({id,e:String(x&&x.message||x)})}}';
+  let w = null, broken = false, ids = 0, job = null, wake = 0;
+  const local = j => { job = j; const end = f => x => { if (job === j) job = null; f(x); }; return Engine[j.cmd](j.o, m => { if (j.live) j.on(m); }, () => j.live).then(end(j.ok), end(j.no)); };   // Notlösung ohne Worker
+  const fail = () => { broken = true; w = null; if (job) { const j = job; job = null; local(j); } };
+  function boot() {
+    if (w || broken) return;
+    try { w = new Worker(URL.createObjectURL(new Blob([$('eng').textContent, '\n', MAIN], { type: 'text/javascript' })));
+      w.onmessage = e => { const d = e.data; if (d.pong) { clearTimeout(wake); return; } if (!job || d.id !== job.id) return; if (d.m) return job.on(d.m); const j = job; job = null; if (d.e != null) j.no(new Error(d.e)); else j.ok(d.r); };
+      w.onerror = fail; } catch (e) { broken = true; w = null; }
+  }
+  return {
+    call(cmd, o, on) { boot(); return new Promise((ok, no) => { const j = { cmd, o, on, ok, no, id: ++ids, live: true }; if (!w) return local(j); job = j; try { w.postMessage({ id: j.id, cmd, o }); } catch (e) { fail(); } }); },
+    stop() { if (w) { const x = w; clearTimeout(wake); wake = setTimeout(() => { if (w !== x) return; x.terminate(); w = null; if (job) { const j = job; boot(); if (w) w.postMessage({ id: j.id, cmd: j.cmd, o: j.o }); else local(j); } }, 3000); x.postMessage({ cmd: 'stop' }); } else Engine.abort();     // reagiert der Rechenkern nicht, wird er neu gestartet
+       if (job) { const j = job; job = null; j.live = false; j.no(new Error('stop')); } }
+  };
+})();
+
+// ---------- Bottom-Sheet (Handy) ----------
+const panel = $('panel');
+const sheetHeights = () => { const H = window.innerHeight; return { peek: 168, half: Math.round(H * 0.52), full: Math.round(H * 0.9) }; };
+let sheet = 'half';
+function setSheet(s) { sheet = s; if (mobile()) panel.style.setProperty('--sheetH', sheetHeights()[s] + 'px'); setTimeout(fix, 320); }
+{ let y0 = null, h0 = 0, moved = false;
+  const g = $('grab');
+  g.addEventListener('pointerdown', e => { if (!mobile()) return; y0 = e.clientY; h0 = panel.getBoundingClientRect().height; moved = false; panel.classList.add('drag'); g.setPointerCapture(e.pointerId); });
+  g.addEventListener('pointermove', e => { if (y0 == null) return; const dy = y0 - e.clientY; if (Math.abs(dy) > 4) moved = true; panel.style.setProperty('--sheetH', Math.max(120, Math.min(window.innerHeight * 0.94, h0 + dy)) + 'px'); });
+  const end = e => { if (y0 == null) return; panel.classList.remove('drag'); const h = panel.getBoundingClientRect().height, hs = sheetHeights();
+    if (!moved) setSheet(sheet === 'full' ? 'half' : sheet === 'half' ? 'full' : 'half');
+    else setSheet(Object.entries(hs).sort((a, b) => Math.abs(a[1] - h) - Math.abs(b[1] - h))[0][0]);
+    y0 = null; };
+  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end); }
+window.addEventListener('resize', () => setSheet(sheet));
+
+// ---------- Karte ----------
+const map = L.map('map', { zoomControl: false }).setView(S.start, 13);
+L.control.zoom({ position: 'topright' }).addTo(map);
+const base = {
+  'Standard': L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: t('osm') }),
+  'Rad (CyclOSM)': L.tileLayer('https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png', { maxZoom: 20, attribution: t('osm') + ', CyclOSM' }),
+  'Topo': L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', { maxZoom: 17, attribution: t('osm') + ', SRTM | © OpenTopoMap' }),
+};
+base['Standard'].addTo(map); map.attributionControl.addAttribution('Routing: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a>'); L.control.layers(base, null, { position: 'topright' }).addTo(map);
+{ let ok = 0, bad = 0, switched = false;
+  base['Standard'].on('tileload', () => ok++);
+  base['Standard'].on('tileerror', () => { bad++; if (!ok && bad >= 3 && !switched) { switched = true; map.removeLayer(base['Standard']); base['Topo'].addTo(map); } }); }
+const fix = () => map.invalidateSize();
+setTimeout(fix, 300); setTimeout(fix, 1500); window.addEventListener('resize', fix); window.addEventListener('orientationchange', () => setTimeout(fix, 400));
+const candLayer = L.layerGroup().addTo(map), shapeLayer = L.layerGroup().addTo(map), routeLayer = L.layerGroup().addTo(map);
+const startMk = L.circleMarker(S.start, { radius: 9, color: '#fff', weight: 3, fillColor: '#ff6a2b', fillOpacity: 1 }).addTo(map).bindTooltip(t('start'));
+map.on('click', e => { const p = e.latlng.wrap(); setStart([p.lat, p.lng], null); });
+// Platz für Panel/Sheet beim Zoomen auf eine Route
+const pad = () => mobile() ? { paddingTopLeft: [24, running ? 156 : 90], paddingBottomRight: [24, sheetHeights()[sheet] + 24] } : { paddingTopLeft: [panel.getBoundingClientRect().width + 48, 60], paddingBottomRight: [60, 70] };
+const fitTo = b => map.fitBounds(b, pad());
+const inView = b => { const p = pad(), sz = map.getSize(), tl = map.latLngToContainerPoint(b.getNorthWest()), br = map.latLngToContainerPoint(b.getSouthEast());
+  return tl.x >= p.paddingTopLeft[0] && tl.y >= p.paddingTopLeft[1] && br.x <= sz.x - p.paddingBottomRight[0] && br.y <= sz.y - p.paddingBottomRight[1]; };
+
+function setStart(ll, name) {
+  S.start = [+ll[0].toFixed(6), +ll[1].toFixed(6)]; S.startName = name || (S.start[0].toFixed(4) + ', ' + S.start[1].toFixed(4));
+  startMk.setLatLng(S.start); $('startTxt').textContent = S.startName; save(); preview();
+}
+$('startChip').onclick = () => { $('q').focus(); };
+
+// ---------- Ortssuche ----------
+let searchNo = 0;
+$('searchForm').addEventListener('submit', async e => {
+  e.preventDefault(); const q = $('q').value.trim(); if (!q) return; const my = ++searchNo;
+  const ul = $('hits'); ul.innerHTML = ''; const hintLi = k => { const li = document.createElement('li'); li.className = 'hint'; li.textContent = t(k); ul.append(li); }; hintLi('searching');
+  let hits = null;
+  try {
+    const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=' + LANG + '&q=' + encodeURIComponent(q));
+    const j = await r.json(); if (Array.isArray(j) && j.length) hits = j.map(h => ({ name: h.display_name, short: h.display_name.split(',').slice(0, 2).join(','), ll: [+h.lat, +h.lon] }));
+  } catch (err) {}
+  if (!hits) try {
+    const r = await fetch('https://photon.komoot.io/api/?limit=5' + (LANG === 'it' ? '' : '&lang=' + LANG) + '&q=' + encodeURIComponent(q));
+    const j = await r.json();
+    hits = (j.features || []).map(f => { const p = f.properties || {}, nm = [p.name, p.street && (p.street + (p.housenumber ? ' ' + p.housenumber : '')), p.postcode, p.city, p.country].filter(Boolean).join(', ');
+      return { name: nm, short: [p.name || p.street, p.city].filter(Boolean).join(', '), ll: [f.geometry.coordinates[1], f.geometry.coordinates[0]] }; });
+  } catch (err) {}
+  if (my !== searchNo) return;      // inzwischen wurde etwas anderes gesucht
+  ul.innerHTML = '';
+  if (!hits) { hintLi('searchDown'); return; }
+  if (!hits.length) { hintLi('noHits'); return; }
+  for (const h of hits) {
+    const li = document.createElement('li'), b = document.createElement('button'); b.type = 'button'; b.textContent = h.name;
+    b.onclick = () => { setStart(h.ll, h.short || h.name); map.setView(S.start, 13); ul.innerHTML = ''; $('q').value = ''; $('q').blur(); };
+    li.append(b); ul.append(li);
+  }
+});
+$('q').addEventListener('input', () => { if (!$('q').value) $('hits').innerHTML = ''; });
+$('locBtn').onclick = () => {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.getCurrentPosition(p => { setStart([p.coords.latitude, p.coords.longitude], t('locate')); map.setView(S.start, 13); },
+    () => { $('hits').innerHTML = ''; const li = document.createElement('li'); li.className = 'hint'; li.textContent = t('geoDenied'); $('hits').append(li); });
+};
+
+// ---------- Figur ----------
+function miniPath(pts, W = 44, H = 32) {
+  let a = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of pts) a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)];
+  const k = Math.min((W - 4) / (a[2] - a[0] || 1), (H - 4) / (a[3] - a[1] || 1)), ox = (W - (a[2] - a[0]) * k) / 2, oy = (H - (a[3] - a[1]) * k) / 2;
+  return 'M' + pts.map(([x, y]) => ((x - a[0]) * k + ox).toFixed(1) + ' ' + (H - ((y - a[1]) * k + oy)).toFixed(1)).join('L');
+}
+const PLUS = [[0, 1], [2, 1], [1, 1], [1, 2], [1, 0]];
+// Figur-Check: welche Vorlage passt am Startpunkt? (kurzer Probelauf auf dem geladenen Wegenetz)
+const FIT_SHAPES = ['herz', 'stern', 'katze', 'dino'];
+let fit = null, checking = null;
+const fitKey = () => JSON.stringify([S.start.map(v => +(+v).toFixed(4)), S.km, S.sport, S.mode, S.appr, S.rotFix, S.flex]);
+function renderChips() {
+  const defs = [...Object.entries(Core.SHAPES).map(([k, s]) => [k, s.name, s.pts]), ['text', 'Text', Core.textShape('Ab', false).pts], ['eigene', 'Eigene', S.custom ? S.custom.pts : PLUS]];
+  const fo = fit && fit.key === fitKey();
+  $('chips').innerHTML = defs.map(([k, n, p]) => `<button type="button" class="chip" data-k="${k}" aria-pressed="${k === S.shape}"><svg viewBox="0 0 44 32" aria-hidden="true"><path d="${miniPath(p)}"/></svg>${t('shape_' + k)}${fo && fit.scores[k] != null ? `<span class="fitb${k === fit.best ? ' best' : ''}" title="${t('chk_title')}">${k === fit.best ? '★ ' : ''}${fit.scores[k]} %</span>` : ''}</button>`).join('');
+}
+renderChips();
+$('chips').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; S.shape = b.dataset.k; syncUI(); save(); preview(); if (fit) renderFit(); if (mobile() && (S.shape === 'eigene' || S.shape === 'text') && sheet !== 'full') setSheet('full'); };
+$('txt').oninput = () => { S.text = $('txt').value; save(); preview(); };
+$('loop').onchange = () => { S.loop = $('loop').checked; save(); preview(); };
+function getShape() {
+  if (S.shape === 'text') return Core.textShape(S.text || '', S.loop);
+  if (S.shape === 'eigene') return S.custom ? { name: S.custom.name, pts: S.custom.pts, smooth: false, closed: true } : null;
+  return Core.SHAPES[S.shape];
+}
+
+async function figureCheck() {
+  if (checking) { planner.stop(); return; }
+  if (running) return;
+  let ready; checking = new Promise(r => { ready = r; });
+  const key = fitKey(), o = { keys: FIT_SHAPES, shapes: FIT_SHAPES.map(k => Core.SHAPES[k]), start: S.start.slice(), sport: S.sport, km: S.km, mode: S.mode, reach: S.appr, rotFix: S.rotFix, flex: S.flex !== false, budget: 2600 };
+  $('fitBtn').classList.add('run'); $('fitNote').hidden = true;
+  const stopClock = clock(), show = msg => { $('fitBtn').innerHTML = `<span>${escapeHtml(msg)}</span> <small>${escapeHtml(t('cancel'))}</small>`; status(msg); };
+  show(t('p_start')); let scores = null, stopped = false;
+  try { scores = await planner.call('check', o, m => { if (m.s === 'tiles') { if (m.n) show(t('p_tiles', { i: m.d, n: m.n })); } else show(t('chk_p', { f: t('shape_' + m.k), i: m.i, n: m.n })); }); }
+  catch (e) { stopped = e.message === 'stop'; }
+  stopClock(); status(''); $('fitBtn').classList.remove('run'); checking = null; ready();
+  const ks = Object.keys(scores || {});
+  fit = ks.length ? { key, scores, best: ks.sort((a, b) => scores[b] - scores[a])[0] } : null;
+  renderFit();
+  if (!ks.length && !stopped) { $('fitNote').textContent = t('chk_none'); $('fitNote').hidden = false; }
+}
+function renderFit() {
+  $('fitBtn').innerHTML = `<span>${escapeHtml(t('chk_btn'))}</span> <small>${escapeHtml(t('chk_dur'))}</small>`;
+  if (fit && fit.key !== fitKey()) fit = null;
+  renderChips();
+  if (!fit) { $('fitNote').hidden = true; return; }
+  const f = t('shape_' + fit.best);
+  $('fitNote').innerHTML = escapeHtml(t('chk_best', { f, p: fit.scores[fit.best] })) + (S.shape !== fit.best ? ` <button type="button" class="linkbtn" id="fitPick">${escapeHtml(t('chk_pick', { f }))}</button>` : '') + `<span style="display:block;margin-top:2px">${escapeHtml(t('chk_note'))}</span>`;
+  $('fitNote').hidden = false;
+  const pk = $('fitPick'); if (pk) pk.onclick = () => { S.shape = fit.best; syncUI(); save(); preview(); renderFit(); };
+}
+$('fitBtn').onclick = figureCheck;
+
+// ---------- Sport & Limits ----------
+const BIKE = '<circle cx="6" cy="15" r="4"/><circle cx="18" cy="15" r="4"/><path d="M6 15l4-7h6l2 7M10 8L9 6H7M16 8l-3 7h-1"/>';
+const SICON = {
+  gravel: BIKE + '<path d="M2 22h2M7 22h2M12 22h2M17 22h2" />',
+  mtb: BIKE + '<path d="M2 22l4-3 3 2 4-3 4 2 5-3"/>',
+  rennrad: '<circle cx="6" cy="15" r="4"/><circle cx="18" cy="15" r="4"/><path d="M6 15l5-7h5l2 7M11 8l-1-2M16 8c1.5 0 2-1 2-2M2 22h20"/>',
+  laufen: '<circle cx="15" cy="4" r="2"/><path d="M8 21l3-5 3 2 1-6-4-1-3 3M15 12l2 3h3M11 11l2-3"/>',
+  wandern: '<circle cx="11" cy="4" r="2"/><path d="M11 7l-1 6 3 3v5M10 13l-3 8M10 9l-3 3M14 8l3 3M18 9v12"/>',
+};
+const renderSports = () => { $('sports').innerHTML = Object.keys(Core.SPORTS).map(k => `<button type="button" data-k="${k}" aria-pressed="${k === S.sport}"><svg viewBox="0 0 24 24" aria-hidden="true">${SICON[k] || ''}</svg>${t('sport_' + k)}</button>`).join(''); };
+renderSports();
+$('sports').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.sport = b.dataset.k; syncUI(); save(); preview(); };
+const paint = r => r.style.setProperty('--p', ((r.value - r.min) / (r.max - r.min) * 100).toFixed(1) + '%');
+document.addEventListener('input', e => { if (e.target.type === 'range') paint(e.target); });
+const pair = (n, r, key, lo, hi) => { const f = v => { S[key] = Math.max(lo, Math.min(hi, +v || lo)); $(n).value = S[key]; $(r).value = S[key]; paint($(r)); save(); preview(); }; $(n).onchange = e => f(e.target.value); $(r).oninput = e => f(e.target.value); };
+pair('kmN', 'kmR', 'km', 3, 300); pair('hmN', 'hmR', 'hm', 0, 5000);
+$('rotFix').onchange = e => { const v = e.target.value.trim(); S.rotFix = v === '' || isNaN(+v) ? null : ((+v + 540) % 360 - 180); e.target.value = S.rotFix == null ? '' : S.rotFix; save(); preview(); };
+$('flex').onchange = e => { S.flex = e.target.checked; save(); };
+
+document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => { S.mode = r.value; save(); preview(); });
+$('appr').onchange = e => { S.appr = Math.max(0.5, Math.min(30, +e.target.value || 3)); e.target.value = S.appr; save(); preview(); };
+$('nVar').onchange = e => { S.n = +e.target.value; save(); };
+$('depth').onchange = e => { S.depth = e.target.value; save(); };
+
+function syncUI() {
+  document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.shape));
+  document.querySelectorAll('#sports button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === S.sport));
+  $('textrow').hidden = S.shape !== 'text'; $('customRow').hidden = S.shape !== 'eigene'; $('txt').value = S.text; $('loop').checked = S.loop;
+  for (const [n, r, k] of [['kmN', 'kmR', 'km'], ['hmN', 'hmR', 'hm']]) { $(n).value = S[k]; $(r).value = S[k]; paint($(r)); }
+  document.querySelector(`input[name=mode][value=${S.mode}]`).checked = true;
+  $('rotFix').value = S.rotFix == null ? '' : S.rotFix; $('flex').checked = S.flex !== false;
+  $('appr').value = S.appr; $('nVar').value = S.n; $('depth').value = S.depth === 'gruendlich' ? 'gruendlich' : 'schnell';
+  $('startTxt').textContent = S.startName || '';
+}
+
+// ---------- Vorschau ----------
+let detour = 1.28, running = false, stop = false, results = [], sel = -1, previewLL = null;
+function cfg() { const shape = getShape(); return shape && { shape, start: S.start, sport: S.sport, km: S.km, hm: S.hm, mode: S.mode, approachKm: S.appr, key: S.shape, textVal: S.text }; }
+const status = t => { $('status').hidden = !t; $('statusTxt').textContent = t || ''; };
+function preview(onlyHint) {
+  if (fit && fit.key !== fitKey()) renderFit();
+  const c = cfg();
+  if (!onlyHint) shapeLayer.clearLayers();
+  if (!onlyHint && !running && results.length) { results = []; sel = -1; routeLayer.clearLayers(); $('resSec').hidden = true; $('prog').textContent = t('changed'); bar(0); }
+  if (!c) { $('sizeHint').textContent = t(S.shape === 'eigene' ? 'hintPick' : 'hintLetter'); return; }
+  const v = Core.variants(1, c.shape, c.mode, S.rotFix)[0], shapeKm = Math.max(1, c.km * 0.97 / detour);
+  const pl = Core.place({ shape: c.shape, start: c.start, shapeKm, rot: v.rot, f: v.f, mode: c.mode, dir: v.dir, dist: c.approachKm * (v.distF || 0) });
+  if (!onlyHint) previewLL = pl.ll;
+  if (!onlyHint) {
+    const pv = L.polyline(pl.ll, { color: '#12343b', weight: 3, dashArray: '6 7', opacity: .75 }).addTo(shapeLayer), bnd = pv.getBounds();
+    if (c.mode === 'B') { entryLine(c.start, pl.ll[0]).addTo(shapeLayer); bnd.extend(c.start); }
+    if (!inView(bnd)) fitTo(bnd);
+  }
+  const bb = pl.meters.reduce((a, [x, y]) => [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)], [1e9, 1e9, -1e9, -1e9]);
+  const w = (bb[2] - bb[0]) / 1000, h = (bb[3] - bb[1]) / 1000;
+  const complex = ['dino', 'eigene'].includes(S.shape) || (S.shape === 'text' && (S.text || '').replace(/\s/g, '').length > 2);
+  $('sizeHint').textContent = t('sizeHint', { w: fmt(w), h: fmt(h) }) + (complex && S.km < 30 ? t('sizeTip') : '');
+}
+
+// ---------- Lade-Animation: Figur der Sportart fährt/läuft langsam die Musterfigur ab ----------
+const runner = { mk: null, raf: 0, off: null };
+function startRunner() {
+  stopRunner();
+  const ll = previewLL; if (!ll || ll.length < 2) return;
+  const fig = FIG.get(S.sport);
+  const icon = L.divIcon({ className: '', html: `<div class="runner"><div class="bub">${FIG.html(S.sport)}</div><i class="dot"></i></div>`, iconSize: [60, 68], iconAnchor: [30, 62] });
+  runner.mk = L.marker(ll[0], { icon, interactive: false, keyboard: false, zIndexOffset: 1000 }).addTo(map);
+  const box = runner.mk.getElement().firstElementChild, svg = box.querySelector('svg');
+  fig.pose(svg, 0.2);
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;   // ruhig am Start stehen lassen
+  const P = Core.proj(ll[0]), xy = ll.map(P.xy), cum = [0];
+  for (let i = 1; i < xy.length; i++) cum.push(cum[i - 1] + Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]));
+  const total = cum[cum.length - 1] || 1;
+  // Tempo in Bildschirm-Pixeln pro Sekunde je Sportart (Rennrad am schnellsten, Wandern am langsamsten)
+  let lap = 20000;
+  const lapCalc = () => { const mpp = 40075016.686 * Math.cos(ll[0][0] * Math.PI / 180) / Math.pow(2, map.getZoom() + 8); lap = Math.min(80000, Math.max(15000, total / mpp / fig.px * 1000)); };
+  lapCalc(); map.on('zoomend', lapCalc); runner.off = () => map.off('zoomend', lapCalc);
+  const t0 = performance.now(); let u = 0, last = t0, k = 0, flip = false;
+  const step = now => {
+    if (!runner.mk) return;
+    if (now - last > 33) {   // ~30 Bilder/s reichen
+      u = (u + Math.min(now - last, 200) / lap) % 1; last = now;
+      const s = u * total;
+      if (s < cum[k]) k = 0;
+      while (k < cum.length - 2 && cum[k + 1] < s) k++;
+      const len = (cum[k + 1] - cum[k]) || 1, f = (s - cum[k]) / len, a = ll[k], b = ll[k + 1];
+      runner.mk.setLatLng([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+      fig.pose(svg, (now - t0) / 1000);
+      const dx = xy[k + 1][0] - xy[k][0];
+      if (Math.abs(dx) > 0.3 * len && (dx < 0) !== flip) { flip = dx < 0; box.classList.toggle('flip', flip); }
+    }
+    runner.raf = requestAnimationFrame(step);
+  };
+  runner.raf = requestAnimationFrame(step);
+}
+function stopRunner() { cancelAnimationFrame(runner.raf); runner.raf = 0; if (runner.off) { runner.off(); runner.off = null; } if (runner.mk) { map.removeLayer(runner.mk); runner.mk = null; } }
+
+// ---------- Berechnung ----------
+const setGo = (txt, run) => { $('goTxt').textContent = txt; $('go').classList.toggle('run', !!run); $('fitBtn').disabled = !!run; };
+function clock() { const t0 = Date.now(), f = () => { const s = Math.floor((Date.now() - t0) / 1000); $('statusTime').textContent = ' ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }; f(); const h = setInterval(f, 1000); return () => { clearInterval(h); $('statusTime').textContent = ''; }; }
+const runKey = () => JSON.stringify([S.start, S.shape, S.shape === 'text' ? [S.text, S.loop] : 0, S.shape === 'eigene' && S.custom ? S.custom.pts : 0, S.sport, S.km, S.hm, S.mode, S.appr, S.rotFix, S.flex]);
+const bar = f => $('barI').style.setProperty('--f', Math.min(1, f).toFixed(3));
+const say = x => { $('prog').textContent = x; status(x); };
+$('go').onclick = async () => {
+  if (running) { stop = true; setGo(t('cancelling'), true); planner.stop(); Core.cancel(); return; }
+  const c = cfg(); if (!c) { if (mobile()) setSheet('full'); return; }
+  const key0 = runKey(); running = true; stop = false;
+  if (checking) { const w = checking; planner.stop(); await w; }
+  results = []; sel = -1; routeLayer.clearLayers(); candLayer.clearLayers(); renderRes(c);
+  setGo(t('cancel'), true); $('resSec').hidden = true; startRunner();
+  const t0 = Date.now(), stopClock = clock(); bar(0.05); say(t('p_start')); if (mobile()) { setSheet('peek'); if (previewLL) fitTo(L.latLngBounds(previewLL)); }
+  const deep = S.depth === 'gruendlich', keep = Math.min(4, S.n); let server = false, fail = null;
+  // 1. Eigener Routenfinder auf dem Wegenetz
+  try {
+    const list = await planner.call('route', { shape: { pts: c.shape.pts, closed: c.shape.closed, text: c.shape.text, zones: c.shape.zones, up: c.shape.up }, start: c.start.slice(), sport: c.sport, km: c.km, mode: c.mode, reach: c.approachKm, rotFix: S.rotFix, flex: S.flex !== false, want: keep + 1, budget: (deep ? 30000 : 11000) * (c.km > 45 ? 1.4 : 1) }, m => {
+      if (m.s === 'tiles') { if (m.n) { bar(0.05 + 0.3 * m.d / m.n); say(t('p_tiles', { i: m.d, n: m.n })); } }
+      else if (m.s === 'search') { bar(0.35 + 0.3 * m.i / m.n); say(t('p_search', { i: m.i, n: m.n }) + (m.f ? t('p_best', { f: m.f }) : '')); if (m.ll) { L.polyline(m.ll, { color: '#12343b', weight: 2, opacity: .28 }).addTo(candLayer); const g = candLayer.getLayers(); if (g.length > 8) candLayer.removeLayer(g[0]); } }
+      else if (m.s === 'polish') { bar(0.65 + 0.3 * m.i / m.n); say(t('p_polish', { i: m.i, n: m.n }) + (m.f ? t('p_best', { f: m.f }) : '')); }
+    });
+    results = list; detour = Math.max(1.05, Math.min(1.9, list[0].routeShapeKm / list[0].shapeKm));
+  } catch (e) { fail = e.message; }
+  // 2. Reserve: öffentliche Routing-Server
+  if (!results.length && !stop) { server = true; say(t('p_fallback')); candLayer.clearLayers(); try { await serverRoutes(c, keep); } catch (e) { fail = e.message; } }
+  // 3. Höhenmeter
+  const val = Core.client(SRV.valhalla, SRV.pause); let touched = false;
+  if (results.length) {
+    $('resSec').hidden = false; const first = rankList(c)[0]; select(first, c, true); candLayer.clearLayers(); stopRunner(); say(t('p_heights'));
+    for (const r of results) { if (stop) break; if (r.hm == null) { await Core.addHeights(val, r); if (sel >= 0 && results[sel] !== first) touched = true; renderRes(c); } }
+    const cur = results[sel]; results = rankList(c).slice(0, keep); sel = results.indexOf(cur);
+  }
+  if (!results.length && !stop) { results = [{ fail: fail || '' }]; $('resSec').hidden = false; renderRes(c); }
+  stopClock(); stopRunner(); candLayer.clearLayers(); status(''); bar(0);
+  lastSum = { stop, okN: results.filter(r => !r.fail).length, s: Math.round((Date.now() - t0) / 1000), server };
+  running = false; setGo(t('goAgain'), false); $('prog').textContent = runKey() === key0 ? sumText() : t('changed');
+  if (mobile()) setSheet('half');
+  const best = results.find(x => !x.fail); if (best && !(touched && sel >= 0)) select(best, c, true);
+  if (results.length) $('resSec').scrollIntoView({ block: 'start', behavior: 'smooth' });
+};
+// Reserveweg: Wegpunkte auf der Figur, Valhalla und BRouter verbinden sie; die formtreuere Route gewinnt
+async function serverRoutes(c, keep) {
+  const val = Core.client(SRV.valhalla, SRV.pause), br = Core.brClient(SRV.brouter, SRV.pause, c.sport), lim = c.km;
+  const base = { ...c, chunk: SRV.chunk };
+  let d = Core.SPORTS[c.sport].detour, cl = val, bad = 0, err = null; const ratios = [], pool = [], vs = Core.variants(Math.max(6, keep), c.shape, c.mode, S.rotFix);
+  const learn = x => { ratios.push(x.routeShapeKm / x.shapeKm); d = Math.min(2.4, Math.max(1.05, ratios.reduce((a, b) => a + b, 0) / ratios.length)); };
+  const pre = x => x.fid - 60 * Math.max(0, x.km / lim - 1), top = () => pool.slice().sort((a, b) => pre(b) - pre(a));
+  for (let i = 0; i < vs.length && !stop; i++) {
+    bar(0.7 * i / vs.length); say(t('p_search', { i: i + 1, n: vs.length }) + (pool.length ? t('p_best', { f: top()[0].fid }) : ''));
+    try { const used = d, r = await Core.runVariant(cl, { ...base, coarse: true }, vs[i], used); r.dUsed = used; if (r.km < lim * 0.4) throw new Error(t('tooShort', { km: fmt(r.km) })); learn(r); pool.push(r); L.polyline(r.route, { color: '#12343b', weight: 2, opacity: .28 }).addTo(candLayer); }
+    catch (e) { err = e; if (!pool.length && ++bad === 2 && cl === val) { cl = br; i = -1; } }
+  }
+  if (!pool.length) throw err || new Error('');
+  const best = top().slice(0, keep);
+  for (let i = 0; i < best.length && !stop; i++) {
+    let r = best[i]; bar(0.7 + 0.3 * i / best.length); say(t('p_polish', { i: i + 1, n: best.length }));
+    const alts = [r]; for (const k of r.engine === 'brouter' ? [br] : [val, br]) { if (stop) break; try { const g = await Core.runVariant(k, base, r.v, r.dUsed); g.dUsed = r.dUsed; if (g.km >= lim * 0.4) alts.push(g); } catch (e) { /* anderer Dienst reicht */ } }
+    r = alts.sort((a, b) => pre(b) - pre(a))[0];
+    if ((r.km > lim || r.km < lim * 0.75) && !stop) { const f = Math.min(1.6, Math.max(0.45, lim * 0.92 / r.km)); try { const g = await Core.runVariant(r.engine === 'brouter' ? br : val, base, { ...r.v, sc: r.v.sc * f }, r.dUsed); g.dUsed = r.dUsed; if (g.km >= lim * 0.4 && (r.km > lim ? pre(g) > pre(r) : g.km <= lim && g.fid > r.fid)) r = g; } catch (e) { /* erste Version behalten */ } }
+    results.push(r);
+  }
+}
+function rankList(c) { return [...Core.rank(results.filter(r => !r.fail), c), ...results.filter(r => r.fail)]; }
+
+// Wegarten der Route als Balken: 0 Straße/Asphalt, 1 Wald-/Feldweg, 2 Pfad oder ohne Angabe
+function kindsHtml(k) { let [a, b, x] = k.map(v => Math.round(v * 100)); a = 100 - b - x; return `<div class="kinds" aria-hidden="true"><i style="flex:${a}"></i><i style="flex:${b}"></i><i style="flex:${x}"></i></div><div class="facts kkey">${t('f_kinds', { a, b, c: x }).split(' · ').map((p, i) => [a, b, x][i] ? `<span class="k${i}">${p}</span>` : '').join('')}</div>${x >= 12 ? `<p class="tip">${t('f_kindsTip')}</p>` : ''}`; }
+function mini(r, c) {
+  const P = Core.proj(c.start), pts = r.route.map(P.xy), sh = r.shapeLL.map(P.xy);
+  let a = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of pts.concat(sh)) a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)];
+  const W = 64, H = 50, k = Math.min((W - 8) / (a[2] - a[0] || 1), (H - 8) / (a[3] - a[1] || 1)), ox = (W - (a[2] - a[0]) * k) / 2, oy = (H - (a[3] - a[1]) * k) / 2;
+  const step = Math.max(1, Math.floor(pts.length / 300));
+  const pth = q => 'M' + q.map(([x, y]) => ((x - a[0]) * k + ox).toFixed(1) + ' ' + (H - ((y - a[1]) * k + oy)).toFixed(1)).join('L');
+  return `<svg class="mini" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${pth(sh)}" fill="none" stroke="var(--mute)" stroke-width="1" stroke-dasharray="2.5 2.5"/><path d="${pth(pts.filter((_, i) => i % step === 0))}" fill="none" stroke="#ff6a2b" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+}
+const DL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>';
+function renderRes(c) {
+  lastC = c;
+  const list = rankList(c), firstOk = list.find(x => !x.fail && x.ok && x.fid >= 55), weak = list.length && !list[0].fail && Math.max(...list.map(x => x.fid || 0)) < 55;
+  let n = 0;
+  $('res').innerHTML = (weak ? `<p class="hint">${t('weakFit')}</p>` : '') + list.map(r => r.fail
+    ? `<div class="card fail"><div><div class="t">${t('noRoute')}</div><div class="s">${escapeHtml(trErr(r.fail))}</div></div></div>`
+    : `<div class="card" role="button" tabindex="0" data-i="${results.indexOf(r)}" aria-pressed="${results.indexOf(r) === sel}">${mini(r, c)}
+        <div><div class="t">${t('routeN', { n: ++n })}${r === firstOk ? `<span class="tag best">${t('bestTag')}</span>` : ''}${r.tooLong ? `<span class="tag bad">${t('tooLong')}</span>` : ''}${r.tooHigh ? `<span class="tag bad">${t('tooHigh')}</span>` : ''}</div>
+          <div class="s num">${fmt(r.km)} km · ↑ ${r.hm == null ? '–' : r.hm} m${c.mode === 'B' && r.entryKm != null ? ' · ' + t('entryKm', { km: fmt(r.entryKm) }) : ''}</div></div>
+        <div class="ring" style="--p:${r.fid}" title="${t('fidTitle')}"><b class="num">${r.fid}%</b></div>
+        <div class="more2"><div class="facts"><span>${t('f_avg', { m: r.avgM })}</span>${r.p90M != null ? `<span title="${t('f_p90title')}">${t('f_p90', { m: r.p90M })}</span>` : ''}</div>${r.kinds ? kindsHtml(r.kinds) : ''}
+${c.mode === 'B' && r.entry ? `<p class="tip">${t('entryTip')}</p>` : ''}${r.off > 150 ? `<p class="tip">${t('offTip', { m: Math.round(r.off / 10) * 10 })}</p>` : r.stem >= 150 ? `<p class="tip">${t('stemTip', { m: r.stem })}</p>` : ''}
+          <button type="button" class="gpx" data-gpx="${results.indexOf(r)}">${DL}${t('gpx')}</button>${c.mode === 'B' && r.entry ? `<button type="button" class="gpx sec" data-appr="${results.indexOf(r)}">${DL}${t('apprGpx')}</button>` : ''}</div>
+      </div>`).join('');
+  $('res').querySelectorAll('.card[data-i]').forEach(b => {
+    const go = () => select(results[+b.dataset.i], c, true);
+    b.onclick = e => { if (e.target.closest('button')) return; go(); };
+    b.onkeydown = e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === b) { e.preventDefault(); go(); } };
+  });
+  $('res').querySelectorAll('[data-gpx]').forEach(b => b.onclick = () => gpxDownload(results[+b.dataset.gpx], c));
+  $('res').querySelectorAll('[data-appr]').forEach(b => b.onclick = () => approachGpx(results[+b.dataset.appr], c, b));
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
+function gpxDownload(r, c) { saveGpx(`${shapeLabel(c)} – ${t('sport_' + c.sport)} ${fmt(r.km)} km`, r.route); }
+// Weg vom Start zum Einstieg – getrennte Datei, damit das Bild der Figur sauber bleibt (nur auf Wunsch, 1 Anfrage)
+async function approachGpx(r, c, btn) {
+  if (btn.disabled) return; const old = btn.innerHTML; btn.disabled = true; btn.innerHTML = DL + t('apprLoading');
+  try {
+    let pts; try { pts = await Core.client(SRV.valhalla, SRV.pause).route([c.start, r.entry], Core.costing(c.sport)); }
+    catch (e) { pts = await Core.brClient(SRV.brouter, SRV.pause, c.sport).route([c.start, r.entry]); }
+    saveGpx(`${t('apprName')} – ${shapeLabel(c)} ${fmt(Core.plenLL(pts) / 1000)} km`, pts); btn.innerHTML = old;
+  } catch (e) { btn.innerHTML = DL + t('apprFail'); setTimeout(() => { btn.innerHTML = old; }, 4000); }
+  btn.disabled = false;
+}
+function entryLine(a, b) { return L.polyline([a, b], { color: '#12343b', weight: 2.5, dashArray: '1 7', lineCap: 'round', opacity: .7, interactive: false }); }
+function saveGpx(name, pts) {
+  const blob = new Blob([Core.gpx(name, pts)], { type: 'application/gpx+xml' }), a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name.replace(/[^\wäöüÄÖÜß ,.-]/g, '').replace(/\s+/g, '_') + '.gpx'; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function select(r, c, fit) {
+  sel = results.indexOf(r); routeLayer.clearLayers();
+  L.polyline(r.shapeLL, { color: '#12343b', weight: 2.5, dashArray: '6 7', opacity: .55 }).addTo(routeLayer);
+  L.polyline(r.route, { color: '#fff', weight: 8, opacity: .9 }).addTo(routeLayer);
+  const line = L.polyline(r.route, { color: '#ff6a2b', weight: 4.5, opacity: 1 }).addTo(routeLayer), bnd = line.getBounds();
+  if (c.mode === 'B' && r.entry) {
+    entryLine(c.start, r.entry).addTo(routeLayer);
+    L.circleMarker(r.entry, { radius: 7, color: '#ff6a2b', weight: 3, fillColor: '#fff', fillOpacity: 1 }).addTo(routeLayer).bindTooltip(t('entry') + ' · ' + t('entryKm', { km: fmt(r.entryKm) }));
+    bnd.extend(c.start);
+  }
+  if (r.stem >= 150 || r.off > 150) { entryLine(c.start, r.route[0]).addTo(routeLayer); L.circleMarker(r.route[0], { radius: 7, color: '#ff6a2b', weight: 3, fillColor: '#fff', fillOpacity: 1 }).addTo(routeLayer).bindTooltip(t('entry')); }
+  shapeLayer.clearLayers();
+  if (fit) fitTo(bnd);
+  renderRes(c);
+}
+
+// ---------- Eigene Figur ----------
+const EMOJIS = ['🐶', '🐱', '🦖', '🐟', '🦄', '🐘', '🦋', '🐌', '🚲', '🍕', '🍄', '⭐', '🌵', '🎸', '⚓', '🚀'];
+$('emoList').innerHTML = EMOJIS.map(e => `<button type="button" data-e="${e}" aria-label="${e}">${e}</button>`).join('');
+let src = null;
+const CW = 240;
+function loadCanvas(drawFn, w, h) {
+  const k = Math.min(CW / w, CW / h, 1e9), W = Math.max(8, Math.round(w * k)) + 8, H = Math.max(8, Math.round(h * k)) + 8;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d', { willReadFrequently: true });
+  drawFn(g, 4, 4, W - 8, H - 8); return g.getImageData(0, 0, W, H);
+}
+function otsu(d) {
+  const hist = new Array(256).fill(0); let n = 0;
+  for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 128) continue; hist[Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2])]++; n++; }
+  let sum = 0; for (let i = 0; i < 256; i++) sum += i * hist[i];
+  let sB = 0, wB = 0, best = 0, thr = 128;
+  for (let i = 0; i < 256; i++) { wB += hist[i]; if (!wB) continue; const wF = n - wB; if (!wF) break; sB += i * hist[i]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best) { best = v; thr = i; } }
+  return thr + 1;
+}
+function borderDark(d, w, h) { let dark = 0, n = 0; const px = i => { const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; if (d[i + 3] > 128) { n++; if (lum < 110) dark++; } };
+  for (let x = 4; x < w - 4; x++) { px((4 * w + x) * 4); px(((h - 5) * w + x) * 4); } for (let y = 4; y < h - 4; y++) { px((y * w + 4) * 4); px((y * w + w - 5) * 4); } return n && dark / n > 0.6; }
+function setSource(img, kind, name) {
+  src = { img, kind, name };
+  const hasAlpha = (() => { const { data, width: w, height: h } = img; let n = 0;
+    for (let y = 5; y < h - 5; y++) for (let x = 5; x < w - 5; x++) if (data[(y * w + x) * 4 + 3] < 200) n++;
+    return n > 0.02 * (w - 10) * (h - 10); })();
+  src.alpha = hasAlpha;
+  if (!hasAlpha) { $('cthr').value = otsu(img.data); $('cinv').checked = borderDark(img.data, img.width, img.height); }
+  else $('cinv').checked = false;
+  $('cthr').disabled = hasAlpha; extract();
+}
+function extract() {
+  if (!src) return drawPrev(null);
+  const { data, width: w, height: h } = src.img;
+  const m = Outline.maskFromRGBA(data, w, h, +$('cthr').value, $('cinv').checked, src.alpha ? 'alpha' : 'dark');
+  const r = Outline.fromMask(m.mask, w, h, S.cdet);
+  drawPrev(m.mask, w, h, r);
+  if (!r) { $('cinfo').textContent = t('cNone'); return; }
+  S.custom = { name: src.name, pts: r.pts.map(([x, y]) => [+x.toFixed(2), +y.toFixed(2)]) };
+  $('cinfo').textContent = t('cFound', { n: r.pts.length - 1 }) + (src.alpha ? t('cAlpha') : t('cOuter'));
+  save(); renderChips(); preview();
+}
+function drawPrev(mask, w, h, r) {
+  const cv = $('cprev'), g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); if (!mask) return;
+  const k = Math.min(cv.width / w, cv.height / h), ox = (cv.width - w * k) / 2, oy = (cv.height - h * k) / 2;
+  const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h; const tg = tmp.getContext('2d'), id = tg.createImageData(w, h);
+  for (let i = 0; i < w * h; i++) { const on = mask[i]; id.data[i * 4] = 18; id.data[i * 4 + 1] = 52; id.data[i * 4 + 2] = 59; id.data[i * 4 + 3] = on ? 70 : 0; }
+  tg.putImageData(id, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(tmp, ox, oy, w * k, h * k);
+  if (r) { g.strokeStyle = '#ff6a2b'; g.lineWidth = 3; g.lineJoin = 'round'; g.beginPath(); r.pts.forEach(([x, y], i) => { const X = ox + x * k, Y = oy + (h - y) * k; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.stroke();
+    const [sx, sy] = r.pts[0]; g.fillStyle = '#ff6a2b'; g.beginPath(); g.arc(ox + sx * k, oy + (h - sy) * k, 5, 0, 7); g.fill(); }
+}
+function fromEmoji(e) {
+  e = (e || '').trim(); if (!e) return;
+  const img = loadCanvas((g, x, y, w, h) => { g.font = `${Math.round(h * 0.82)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#000'; g.fillText(e, x + w / 2, y + h / 2 + h * 0.04); }, CW, CW);
+  setSource(img, 'emoji', e);
+}
+function fromFile(f) {
+  if (!f || !/^image\//.test(f.type)) { $('cinfo').textContent = t('cBadFile'); return; }
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => { const w = im.naturalWidth || 300, h = im.naturalHeight || 300; setSource(loadCanvas((g, x, y, W, H) => g.drawImage(im, x, y, W, H), w, h), 'bild', ''); URL.revokeObjectURL(url); };
+  im.onerror = () => { $('cinfo').textContent = t('cReadErr'); URL.revokeObjectURL(url); };
+  im.src = url;
+}
+$('cfile').onchange = e => { fromFile(e.target.files[0]); e.target.value = ''; };
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+drop.addEventListener('drop', e => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) fromFile(f); else { const s = e.dataTransfer.getData('text'); if (s) fromEmoji(s); } });
+drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('cfile').click(); } });
+document.addEventListener('paste', e => {
+  if (S.shape !== 'eigene') return;
+  const it = [...(e.clipboardData || {}).items || []].find(i => i.type.startsWith('image/'));
+  if (it) { e.preventDefault(); fromFile(it.getAsFile()); }
+});
+$('cemoGo').onclick = () => fromEmoji($('cemo').value);
+$('cemo').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fromEmoji($('cemo').value); } });
+$('emoList').onclick = e => { const b = e.target.closest('[data-e]'); if (b) { $('cemo').value = b.dataset.e; fromEmoji(b.dataset.e); } };
+$('cthr').oninput = extract; $('cinv').onchange = extract;
+$('cdet').value = S.cdet; $('cdetV').textContent = S.cdet;
+$('cdet').oninput = e => { S.cdet = +e.target.value; $('cdetV').textContent = S.cdet; if (src) extract(); else save(); };
+$('cinfo').textContent = t('cinfoDefault');
+if (S.custom) { $('cinfo').textContent = t('cSaved'); const P = S.custom.pts; let a = [1e9, 1e9, -1e9, -1e9]; for (const [x, y] of P) a = [Math.min(a[0], x), Math.min(a[1], y), Math.max(a[2], x), Math.max(a[3], y)];
+  const w = Math.ceil(a[2]) + 4, h = Math.ceil(a[3]) + 4; drawPrev(new Uint8Array(w * h), w, h, { pts: P }); }
+
+// ---------- Sprache ----------
+function applyLang(first) {
+  applyStatic(); renderChips(); renderSports(); syncUI(); if (fit) renderFit();
+  startMk.unbindTooltip(); startMk.bindTooltip(t('start'));
+  for (const [k, ly] of Object.entries(base)) { const old = ly.options.attribution, nw = t('osm') + (k === 'Standard' ? '' : k === 'Topo' ? ', SRTM | © OpenTopoMap' : ', CyclOSM');
+    if (old !== nw) { ly.options.attribution = nw; if (map.hasLayer(ly)) { map.attributionControl.removeAttribution(old); map.attributionControl.addAttribution(nw); } } }
+  if (!running) setGo(t(results.length ? 'goAgain' : 'go'), false);
+  if (results.length && lastC) { renderRes(lastC); if (lastSum) $('prog').textContent = sumText(); }
+  if (!first) { const c = cfg(); if (c) { const keep = results.length; if (!keep) preview(); else updateHint(); } else preview(); }
+  if (!src && !S.custom) $('cinfo').textContent = t('cinfoDefault');
+}
+$('lang').value = LANG;
+$('lang').onchange = e => { LANG = e.target.value; S.lang = LANG; save(); applyLang(false); };
+applyLang(true);
+syncUI(); setSheet('half'); preview();
+}
+</script>
+</body>
+</html>
